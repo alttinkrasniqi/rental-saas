@@ -54,7 +54,7 @@ export const SQ: Record<string, string> = {
   "Validity & usage limits": "Vlefshmëri & limite përdorimi",
   "Percent or fixed amount": "Përqindje ose vlerë fikse",
   "Optional minimum rental": "Minimum rente (opsional)",
-  "Keep the ones who come back and win back the ones who've been away — from data you already have.": "Shndërro klientët e rastit në klientë të rregullt. I gjejmë vetë ata që kthehen shpesh dhe ata që kanë munguar — ti veç dërgon një ofertë dhe i kthen te ti.",
+  "Keep the ones who come back and win back the ones who've been away — from data you already have.": "Vlerëso klientët që kthehen përsëri duke i shpërblyer për besimin e tyre. Krijo një përvojë që i bën të zgjedhin biznesin tënd sa herë që kanë nevojë për një veturë me qira.",
   "Your best customers + a discount": "Klientët më të mirë, me zbritje automatike",
   "A 'bring them back' list": "Listë e gatshme 'për t'u rikthyer'",
   "One-tap WhatsApp offer": "Ofertë në WhatsApp me një klik",
