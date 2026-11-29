@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/submit-button";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatDate } from "@/lib/format";
 import { Trash2, Tags, CalendarRange } from "lucide-react";
 import { useT } from "@/lib/i18n/provider";
 import { createPriceRule, deletePriceRule, type PriceRuleState } from "./actions";
@@ -43,7 +43,7 @@ export function PriceRules({
       ? `${r.adjust_value > 0 ? "+" : ""}${r.adjust_value}%`
       : `${formatMoney(r.adjust_value, currency)}${t("/day")}`;
   const period = (r: PriceRule) =>
-    r.end_date ? `${r.start_date} → ${r.end_date}` : `${r.start_date} — ${t("onward")}`;
+    r.end_date ? `${formatDate(r.start_date)} → ${formatDate(r.end_date)}` : `${formatDate(r.start_date)} — ${t("onward")}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">

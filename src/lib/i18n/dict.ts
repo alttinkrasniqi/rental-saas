@@ -44,7 +44,11 @@ export const SQ: Record<string, string> = {
   // reviews (2.V.4)
   "Reviews": "Vlerësime",
   "Pricing & promos": "Çmime & promo",
-  "Reward regulars": "Shpërble klientët e rregullt",
+  "Regular client after": "Klient i rregullt pas",
+  "rentals · inactive after": "rentave · joaktiv pas",
+  "days · discount": "ditësh · zbritje",
+  "Earned from your best": "Fituar nga më të mirët",
+  "Reward regulars": "Shpërblej klientët e rregulltë",
   "Keep the regulars who come back close, and win back the ones who've been away — all from rentals you already have.": "Mba afër klientët që kthehen shpesh dhe rikthe ata që s'kanë ardhur ka kohë — gjitha nga rentat që i ke.",
   "Good client after (rentals)": "Klient i mirë pas (renta)",
   "Inactive after (days)": "Joaktiv pas (ditë)",
