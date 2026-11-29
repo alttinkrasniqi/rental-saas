@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { Tags, Ticket } from "lucide-react";
+import { Tags, Ticket, Gift } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { PriceRules } from "../pricing/price-rules";
 import { PromoCodes } from "./promo-codes";
+import { LoyaltyPanel } from "./loyalty-panel";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
 
 const TABS = [
   { key: "pricing", label: "Price rules", icon: Tags },
   { key: "discounts", label: "Discount codes", icon: Ticket },
+  { key: "loyalty", label: "Reward regulars", icon: Gift },
 ] as const;
 
 export default async function MarketingPage({ searchParams }: { searchParams: { tab?: string } }) {
@@ -37,7 +39,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: { 
     ]);
     cars = c ?? [];
     rules = r ?? [];
-  } else {
+  } else if (tab === "discounts") {
     const { data } = await supabase.from("promo_codes").select("*").order("created_at", { ascending: false });
     codes = data ?? [];
   }
@@ -84,8 +86,10 @@ export default async function MarketingPage({ searchParams }: { searchParams: { 
 
       {tab === "pricing" ? (
         <PriceRules cars={cars} rules={rules} currency={currency} />
-      ) : (
+      ) : tab === "discounts" ? (
         <PromoCodes codes={codes} currency={currency} />
+      ) : (
+        <LoyaltyPanel />
       )}
     </div>
   );

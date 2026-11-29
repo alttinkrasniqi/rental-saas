@@ -16,5 +16,5 @@ export async function saveLoyaltySettings(formData: FormData) {
   const winback_days = clampInt(formData.get("winback_days"), 7, 365, 60);
   const loyalty_discount_pct = clampInt(formData.get("discount_pct"), 0, 90, 10);
   await supabase.from("businesses").update({ loyalty_min_rentals, winback_days, loyalty_discount_pct }).eq("id", business.id);
-  revalidatePath("/loyalty");
+  revalidatePath("/marketing");
 }
