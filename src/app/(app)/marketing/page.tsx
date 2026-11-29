@@ -72,7 +72,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: { 
 
   return (
     <div>
-      <PageHeader title={t("Pricing & promos")} subtitle={t("Scheduled pricing and discount codes — in one place.")} />
+      <PageHeader title={t("Pricing & promos")} subtitle={t("Three tools to sell more: change prices for a set period, create discount coupons, and reward regular customers.")} />
 
       {/* Segmented control */}
       <div className="mb-6">

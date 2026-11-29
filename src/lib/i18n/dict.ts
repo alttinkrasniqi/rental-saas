@@ -44,6 +44,7 @@ export const SQ: Record<string, string> = {
   // reviews (2.V.4)
   "Reviews": "Vlerësime",
   "Pricing & promos": "Çmime & promo",
+  "Three tools to sell more: change prices for a set period, create discount coupons, and reward regular customers.": "Menaxho ofertat dhe çmimet, krijo zbritje promocionale dhe shpërble klientët besnikë. Tërhiq klientë të rinj, motivoji ata të rikthehen dhe rrit numrin e rezervimeve.",
   "Turn on to start": "Aktivizo",
   "Seasonal pricing": "Çmime sezonale",
   "Change prices automatically by period — pricier in summer, discounts in winter. Set it once, it applies itself.": "Ndrysho çmimet vetë sipas periudhës — verës më shtrenjtë, dimrit zbritje. Vendose një herë, zbatohet vetë.",
