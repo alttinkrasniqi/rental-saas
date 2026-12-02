@@ -1,5 +1,8 @@
+import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { pickLocale } from "@/lib/i18n";
 import { SiteChrome } from "./site-chrome";
+import { LangProvider } from "./i18n";
 
 // Per-tenant public booking site shell (header/footer). The business is
 // resolved from the URL slug; nothing here is business-specific in code.
@@ -31,9 +34,19 @@ export default async function PublicLayout({
   params: { slug: string };
 }) {
   const biz = await getBiz(params.slug);
+
+  // Default language from the visitor's location + browser (manual switch still wins).
+  let initialLang: "en" | "sq" = "en";
+  try {
+    const h = headers();
+    initialLang = pickLocale(h.get("x-vercel-ip-country"), h.get("accept-language"));
+  } catch {}
+
   return (
-    <SiteChrome biz={biz} slug={params.slug}>
-      {children}
-    </SiteChrome>
+    <LangProvider initial={initialLang}>
+      <SiteChrome biz={biz} slug={params.slug}>
+        {children}
+      </SiteChrome>
+    </LangProvider>
   );
 }

@@ -1,17 +1,20 @@
-import { cookies } from "next/headers";
-import { LOCALE_COOKIE, type Locale } from "./dict";
-import { translate, type TFunc } from "./index";
+import { cookies, headers } from "next/headers";
+import { LOCALE_COOKIE, DEFAULT_LOCALE, type Locale } from "./dict";
+import { translate, pickLocale, SUPPORTED, type TFunc } from "./index";
 
-// Current locale from the cookie (server components / actions). Default: Albanian.
+// Order: explicit user choice (cookie) → viewer's location + browser language → default.
 export function getLocale(): Locale {
   try {
-    return cookies().get(LOCALE_COOKIE)?.value === "en" ? "en" : "sq";
-  } catch {
-    return "sq";
-  }
+    const c = cookies().get(LOCALE_COOKIE)?.value;
+    if (c && SUPPORTED.includes(c)) return c;
+  } catch {}
+  try {
+    const h = headers();
+    return pickLocale(h.get("x-vercel-ip-country"), h.get("accept-language"));
+  } catch {}
+  return DEFAULT_LOCALE;
 }
 
-// Translator for server components.
 export function getT(): TFunc {
   const locale = getLocale();
   return (key, vars) => translate(locale, key, vars);

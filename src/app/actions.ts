@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { LOCALE_COOKIE } from "@/lib/i18n/dict";
+import { LOCALE_COOKIE, DEFAULT_LOCALE } from "@/lib/i18n/dict";
+import { SUPPORTED } from "@/lib/i18n";
 
 export async function logout() {
   const supabase = createClient();
@@ -29,8 +30,8 @@ export async function logout() {
 }
 
 // Persist the chosen UI language in a cookie (read by getLocale / the provider).
-export async function setLocale(locale: "sq" | "en") {
-  cookies().set(LOCALE_COOKIE, locale === "en" ? "en" : "sq", {
+export async function setLocale(locale: string) {
+  cookies().set(LOCALE_COOKIE, SUPPORTED.includes(locale) ? locale : DEFAULT_LOCALE, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });

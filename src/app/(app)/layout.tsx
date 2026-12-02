@@ -8,6 +8,7 @@ import { SupportWidget } from "@/components/support-widget";
 import { AppToaster } from "@/components/app-toaster";
 import { GlobalSearch } from "@/components/global-search";
 import { LocaleProvider } from "@/lib/i18n/provider";
+import { isRTL } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -27,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <LocaleProvider locale={locale}>
-    <div className="min-h-screen">
+    <div className="min-h-screen" dir={isRTL(locale) ? "rtl" : "ltr"}>
       <Sidebar businessName={business.name} badges={badges} />
       <MobileTopBar businessName={business.name} badges={badges} />
       <main className="md:pl-64">

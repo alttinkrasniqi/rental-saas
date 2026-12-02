@@ -2,10 +2,20 @@
 // Anything not found here falls back to the English key, so the app never breaks.
 // {name} placeholders are filled by translate(..., vars).
 
-export type Locale = "sq" | "en";
+export type Locale = string; // a locale code, e.g. "en", "sq", "es", "ar"
 export const LOCALES: Locale[] = ["sq", "en"];
 export const DEFAULT_LOCALE: Locale = "sq";
 export const LOCALE_COOKIE = "mr_locale";
+// Native display name per locale (used by the language picker).
+export const LANG_NAMES: Record<string, string> = {
+  en: "English", sq: "Shqip", es: "Español", fr: "Français", de: "Deutsch",
+  it: "Italiano", pt: "Português", nl: "Nederlands", pl: "Polski", ru: "Русский",
+  tr: "Türkçe", ar: "العربية", zh: "中文", sr: "Srpski", mk: "Македонски",
+};
+
+// Right-to-left locales (flip the layout direction).
+export const RTL_LOCALES = new Set(["ar", "he", "fa", "ur"]);
+
 
 export const SQ: Record<string, string> = {
   // nav

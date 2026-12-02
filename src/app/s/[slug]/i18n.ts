@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type Lang = "en" | "sq";
 
@@ -202,19 +202,21 @@ export const dict: Record<Lang, Record<string, string>> = {
 };
 
 const KEY = "app_lang";
-const EVT = "app_lang_change";
 
-export function useLang(): [Lang, (l: Lang) => void] {
-  const [lang, setLangState] = useState<Lang>("en");
+type LangCtx = [Lang, (l: Lang) => void];
+const Ctx = createContext<LangCtx>(["en", () => {}]);
+
+// Seeds the visitor's language from the server (detected by location + browser),
+// then lets a saved manual choice (localStorage) override it. Shared via context
+// so the header toggle and the page stay in sync.
+export function LangProvider({ initial, children }: { initial: Lang; children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(initial);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(KEY);
       if (saved === "en" || saved === "sq") setLangState(saved);
     } catch {}
-    const handler = (e: any) => setLangState(e.detail as Lang);
-    window.addEventListener(EVT, handler);
-    return () => window.removeEventListener(EVT, handler);
   }, []);
 
   const set = (l: Lang) => {
@@ -222,10 +224,11 @@ export function useLang(): [Lang, (l: Lang) => void] {
       window.localStorage.setItem(KEY, l);
     } catch {}
     setLangState(l);
-    try {
-      window.dispatchEvent(new CustomEvent(EVT, { detail: l }));
-    } catch {}
   };
 
-  return [lang, set];
+  return createElement(Ctx.Provider, { value: [lang, set] }, children);
+}
+
+export function useLang(): [Lang, (l: Lang) => void] {
+  return useContext(Ctx);
 }
