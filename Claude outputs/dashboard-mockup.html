@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MenaxhoRentin — Dashboard (reservations-first)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cherry:#B12A32; --burgundy:#7A1E24; --ink:#1A1A1A; --gray:#6B7280;
+    --bg:#F6F6F8; --card:#FFFFFF; --border:#ECECEF; --border2:#E4E4E8;
+    --success:#16A344; --info:#3B82F6; --warning:#F59E0B; --error:#EF4444;
+    --emerald-100:#D1FAE5; --emerald-600:#059669;
+    --blue-100:#DBEAFE; --blue-600:#2563EB;
+    --amber-100:#FEF3C7; --amber-600:#D97706;
+    --violet-100:#EDE9FE; --violet-600:#7C3AED;
+    --rose-100:#FFE4E6; --rose-700:#BE123C;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);
+    -webkit-font-smoothing:antialiased;line-height:1.45;padding:0 16px}
+  .wrap{max-width:1040px;margin:0 auto;padding:22px 0 60px}
+
+  /* header */
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{height:42px;width:42px;border-radius:12px;background:var(--cherry);color:#fff;display:flex;
+    align-items:center;justify-content:center;font-weight:800;font-size:17px;letter-spacing:.5px}
+  h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .sub{font-size:13px;color:var(--gray);margin-top:2px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;border-radius:12px;
+    padding:9px 14px;cursor:pointer;border:1px solid transparent;text-decoration:none;white-space:nowrap}
+  .btn-primary{background:var(--cherry);color:#fff}
+  .btn-primary:hover{background:var(--burgundy)}
+  .btn-ghost{background:#fff;border-color:var(--border2);color:var(--ink)}
+  .btn-ghost:hover{background:#fafafa}
+  .ico{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+  /* section caption */
+  .cap{display:flex;align-items:center;gap:9px;margin:24px 2px 11px}
+  .cap:first-of-type{margin-top:4px}
+  .cap h2{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--gray)}
+  .cap .count{font-size:11px;font-weight:700;color:#fff;background:var(--cherry);border-radius:999px;padding:1px 8px}
+  .cap .count.warn{background:var(--warning)}
+  .cap .count.rose{background:var(--error)}
+  .cap .spacer{flex:1}
+  .cap a{font-size:12px;font-weight:600;color:var(--cherry);text-decoration:none}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card:hover{box-shadow:0 4px 14px rgba(16,24,40,.06)}
+
+  /* list rows */
+  .rows{padding:8px}
+  .row{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:12px;
+    padding:11px 13px;margin:6px;transition:background .15s}
+  .row:hover{background:#fafafb}
+  .avatar{height:38px;width:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:13px;flex:none}
+  .a-cherry{background:#F7E3E4;color:var(--burgundy)} .a-blue{background:var(--blue-100);color:var(--blue-600)}
+  .a-emerald{background:var(--emerald-100);color:var(--emerald-600)} .a-amber{background:var(--amber-100);color:var(--amber-600)}
+  .a-violet{background:var(--violet-100);color:var(--violet-600)} .a-rose{background:var(--rose-100);color:var(--rose-700)}
+  .row .main{flex:1;min-width:0}
+  .row .name{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .meta{font-size:12.5px;color:var(--gray);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .meta b{color:#374151;font-weight:600}
+  .when{text-align:right;flex:none}
+  .when .time{font-weight:700;font-size:14px}
+  .when .day{font-size:11.5px;color:var(--gray);margin-top:1px}
+  .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700}
+  .p-pickup{background:var(--blue-100);color:var(--blue-600)}
+  .p-return{background:var(--emerald-100);color:var(--emerald-600)}
+  .p-late{background:var(--rose-100);color:var(--rose-700)}
+  .dot{height:7px;width:7px;border-radius:50%;flex:none}
+
+  /* two col */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .hcard{padding:15px 16px 6px}
+  .hcard .htitle{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px}
+  .chip{height:30px;width:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none}
+  .c-blue{background:var(--blue-100);color:var(--blue-600)} .c-emerald{background:var(--emerald-100);color:var(--emerald-600)}
+  .c-amber{background:var(--amber-100);color:var(--amber-600)}
+  .empty{color:var(--gray);font-size:13px;padding:14px 6px 18px;text-align:center}
+
+  /* fleet strip */
+  .fleet{display:flex;gap:10px;flex-wrap:wrap;padding:13px 15px;align-items:center}
+  .fleet .lab{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gray);margin-right:4px}
+  .fchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border2);border-radius:999px;
+    padding:6px 12px;font-size:13px;font-weight:600}
+  .fchip b{font-weight:800}
+  .fleet .total{margin-left:auto;font-size:12.5px;color:var(--gray)}
+  .fleet .total b{color:var(--ink);font-weight:800}
+
+  /* divider */
+  .divider{display:flex;align-items:center;gap:12px;margin:34px 2px 6px}
+  .divider .line{flex:1;height:1px;background:var(--border2)}
+  .divider span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9AA0A6}
+
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+  .kpi{border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;border:1px solid var(--border);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .kpi.hero{background:var(--cherry);border-color:transparent;color:#fff}
+  .kpi .khead{display:flex;align-items:flex-start;justify-content:space-between}
+  .kpi .kchip{height:34px;width:34px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+  .kpi .delta{font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px;background:var(--emerald-100);color:var(--emerald-600)}
+  .kpi.hero .kchip{background:rgba(255,255,255,.18)} .kpi.hero .delta{background:rgba(255,255,255,.2);color:#fff}
+  .kpi .klab{font-size:12.5px;font-weight:600;color:var(--gray);margin-top:12px}
+  .kpi.hero .klab{color:rgba(255,255,255,.85)}
+  .kpi .kval{font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+  .kpi .spark{margin-top:8px;display:block;width:100%;height:30px}
+
+  .two2{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}
+  .scard{padding:16px;display:flex;align-items:center;gap:13px}
+  .scard .big{font-size:24px;font-weight:800;letter-spacing:-.02em}
+  .scard .lab{font-size:12.5px;font-weight:600;color:var(--gray)}
+  .scard .lab b{color:var(--error)}
+
+  /* bar chart */
+  .chart{padding:16px}
+  .chart .ctitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .chart .ctitle h3{font-size:14px;font-weight:700}
+  .chart .ctitle span{font-size:11.5px;color:var(--gray)}
+  .bars{display:flex;align-items:flex-end;gap:12px;height:120px;padding-top:6px}
+  .barcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:46px;border-radius:7px 7px 3px 3px;background:#F0D3D5}
+  .barcol.on .bar{background:var(--cherry)}
+  .barcol .m{font-size:11px;color:var(--gray);font-weight:600}
+
+  @media(max-width:720px){
+    .two,.two2{grid-template-columns:1fr}
+    .kpis{grid-template-columns:1fr 1fr}
+    h1{font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="top">
+    <div class="brand">
+      <div class="logo">MR</div>
+      <div>
+        <h1>Rent Prishtina</h1>
+        <div class="sub">E hënë · 30 Nëntor 2026 · Ja çfarë po ndodh sot.</div>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn btn-primary"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Rezervim i ri</a>
+      <a class="btn btn-ghost"><svg class="ico" viewBox="0 0 24 24"><path d="M5 17h14M5 17l1.5-5h11L19 17M7 17v2M17 17v2M8 12l.8-3h6.4l.8 3"/></svg> Shto makinë</a>
+    </div>
+  </div>
+
+  <!-- 1. NEEDS ATTENTION -->
+  <div class="cap">
+    <h2>Kërkon vëmendje</h2><span class="count rose">2</span>
+    <div class="spacer"></div>
+  </div>
+  <div class="card rows">
+    <div class="row" style="border-color:#F7CDD2;background:#FFF7F8">
+      <div class="avatar a-rose">DH</div>
+      <div class="main">
+        <div class="name">Driton Hoxha</div>
+        <div class="meta">Audi A6 · <b>01-777-KS</b> · duhej kthyer 28 Nën</div>
+      </div>
+      <div class="when"><span class="pill p-late">2 ditë vonesë</span></div>
+    </div>
+    <div class="row" style="border-color:#F7CDD2;background:#FFF7F8">
+      <div class="avatar a-rose">BM</div>
+      <div class="main">
+        <div class="name">Blerta Morina</div>
+        <div class="meta">VW Passat · <b>01-998-KS</b> · duhej kthyer 29 Nën</div>
+      </div>
+      <div class="when"><span class="pill p-late">1 ditë vonesë</span></div>
+    </div>
+  </div>
+
+  <!-- 2. TODAY -->
+  <div class="cap"><h2>Sot</h2><div class="spacer"></div></div>
+  <div class="two">
+    <div class="card">
+      <div class="hcard"><div class="htitle"><span class="chip c-blue"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span> Marrjet <span style="color:var(--gray);font-weight:600">· 2</span></div></div>
+      <div class="rows" style="padding-top:2px">
+        <div class="row">
+          <div class="when" style="text-align:left;width:52px"><div class="time">10:00</div></div>
+          <div class="main"><div class="name">VW Golf 7</div><div class="meta">02-345-AB · Arben Krasniqi</div></div>
+          <span class="pill p-pickup">Marrja</span>
+        </div>
+        <div class="row">
+          <div class="when" style="text-align:left;width:52px"><div class="time">14:30</div></div>
+          <div class="main"><div class="name">BMW 320d</div><div class="meta">01-456-PR · Valon Rexhepi</div></div>
+          <span class="pill p-pickup">Marrja</span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="hcard"><div class="htitle"><span class="chip c-emerald"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></span> Kthimet <span style="color:var(--gray);font-weight:600">· 2</span></div></div>
+      <div class="rows" style="padding-top:2px">
+        <div class="row">
+          <div class="when" style="text-align:left;width:52px"><div class="time">12:00</div></div>
+          <div class="main"><div class="name">Škoda Octavia</div><div class="meta">03-120-GJ · Leonora Gashi</div></div>
+          <span class="pill p-return">Kthimi</span>
+        </div>
+        <div class="row">
+          <div class="when" style="text-align:left;width:52px"><div class="time">17:00</div></div>
+          <div class="main"><div class="name">Mercedes C220</div><div class="meta">02-889-FE · Fatmir Berisha</div></div>
+          <span class="pill p-return">Kthimi</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. UPCOMING RESERVATIONS (hero list) -->
+  <div class="cap">
+    <h2>Rezervimet e ardhshme</h2><span class="count">6</span>
+    <div class="spacer"></div>
+    <a href="#">Shiko kalendarin →</a>
+  </div>
+  <div class="card rows">
+    <div class="row">
+      <div class="avatar a-blue">AK</div>
+      <div class="main"><div class="name">VW Golf 7 <span style="color:var(--gray);font-weight:600">· Arben Krasniqi</span></div>
+        <div class="meta">02-345-AB</div></div>
+      <span class="pill p-pickup">Marrja</span>
+      <div class="when"><div class="time">10:00</div><div class="day">Sot</div></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-amber">VR</div>
+      <div class="main"><div class="name">BMW 320d <span style="color:var(--gray);font-weight:600">· Valon Rexhepi</span></div>
+        <div class="meta">01-456-PR</div></div>
+      <span class="pill p-pickup">Marrja</span>
+      <div class="when"><div class="time">14:30</div><div class="day">Sot</div></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-emerald">EG</div>
+      <div class="main"><div class="name">Dacia Duster <span style="color:var(--gray);font-weight:600">· Egzon Shala</span></div>
+        <div class="meta">05-334-MI</div></div>
+      <span class="pill p-pickup">Marrja</span>
+      <div class="when"><div class="time">09:00</div><div class="day">Nesër</div></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-violet">LG</div>
+      <div class="main"><div class="name">Škoda Octavia <span style="color:var(--gray);font-weight:600">· Leonora Gashi</span></div>
+        <div class="meta">03-120-GJ</div></div>
+      <span class="pill p-return">Kthimi</span>
+      <div class="when"><div class="time">18:00</div><div class="day">Nesër</div></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-cherry">AK</div>
+      <div class="main"><div class="name">VW Golf 8 <span style="color:var(--gray);font-weight:600">· Arben Krasniqi</span></div>
+        <div class="meta">04-210-PZ</div></div>
+      <span class="pill p-pickup">Marrja</span>
+      <div class="when"><div class="time">11:00</div><div class="day">2 Dhj</div></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-blue">FB</div>
+      <div class="main"><div class="name">Mercedes C220 <span style="color:var(--gray);font-weight:600">· Fatmir Berisha</span></div>
+        <div class="meta">02-889-FE</div></div>
+      <span class="pill p-return">Kthimi</span>
+      <div class="when"><div class="time">16:00</div><div class="day">3 Dhj</div></div>
+    </div>
+  </div>
+
+  <!-- 4. FLEET STRIP -->
+  <div class="cap"><h2>Flota</h2><div class="spacer"></div><a href="#">Makinat →</a></div>
+  <div class="card fleet">
+    <span class="lab">Statusi</span>
+    <span class="fchip"><span class="dot" style="background:var(--success)"></span> E lirë <b>3</b></span>
+    <span class="fchip"><span class="dot" style="background:var(--info)"></span> E zënë <b>4</b></span>
+    <span class="fchip"><span class="dot" style="background:var(--warning)"></span> E rezervuar <b>2</b></span>
+    <span class="fchip"><span class="dot" style="background:#F97316"></span> Mirëmbajtje <b>1</b></span>
+    <span class="total">Makina gjithsej <b>10</b></span>
+  </div>
+
+  <!-- divider -->
+  <div class="divider"><div class="line"></div><span>Përmbledhje &amp; financat</span><div class="line"></div></div>
+
+  <!-- 5. KPIs / scoreboard -->
+  <div class="kpis">
+    <div class="kpi hero">
+      <div class="khead">
+        <span class="kchip"><svg class="ico" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>
+        <span class="delta">↑ 12%</span>
+      </div>
+      <div class="klab">Të ardhurat këtë muaj</div>
+      <div class="kval">€4,820</div>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,24 20,20 40,22 60,13 80,9 100,5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="kpi">
+      <div class="khead"><span class="kchip c-blue"><svg class="ico" viewBox="0 0 24 24"><path d="M8 2v4M16 2v4M3 10h18M5 6h14a2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg></span><span class="delta">↑ 8%</span></div>
+      <div class="klab">Rezervime</div><div class="kval">38</div>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,20 20,22 40,15 60,17 80,10 100,8" fill="none" stroke="var(--cherry)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="kpi">
+      <div class="khead"><span class="kchip c-amber"><svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6"/></svg></span><span class="delta">↑ 5%</span></div>
+      <div class="klab">Klientë të rinj</div><div class="kval">11</div>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,22 20,18 40,20 60,14 80,15 100,10" fill="none" stroke="var(--cherry)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="kpi">
+      <div class="khead"><span class="kchip" style="background:var(--emerald-100);color:var(--emerald-600)"><svg class="ico" viewBox="0 0 24 24"><path d="M5 17h14M5 17l1.5-5h11L19 17M7 17v2M17 17v2M8 12l.8-3h6.4l.8 3"/></svg></span></div>
+      <div class="klab">Makina në përdorim</div><div class="kval">6 / 10</div>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,16 20,14 40,18 60,12 80,13 100,11" fill="none" stroke="var(--cherry)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+
+  <div class="two2">
+    <div class="card scard">
+      <span class="chip c-blue" style="height:44px;width:44px;border-radius:12px"><svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M5 17h14M5 17l1.5-5h11L19 17M7 17v2M17 17v2M8 12l.8-3h6.4l.8 3"/></svg></span>
+      <div><div class="big">6</div><div class="lab">Qira aktive · makina jashtë tani</div></div>
+    </div>
+    <div class="card scard">
+      <span class="chip" style="height:44px;width:44px;border-radius:12px;background:var(--rose-100);color:var(--rose-700)"><svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>
+      <div><div class="big">€640</div><div class="lab">Pagesa të papërfunduara · <b>3 të papaguara</b></div></div>
+    </div>
+  </div>
+
+  <div class="card chart" style="margin-top:13px">
+    <div class="ctitle"><h3>Të ardhurat — 6 muajt e fundit</h3><span>sipas datës së arkëtimit</span></div>
+    <div class="bars">
+      <div class="barcol"><div class="bar" style="height:44%"></div><div class="m">Qer</div></div>
+      <div class="barcol"><div class="bar" style="height:52%"></div><div class="m">Kor</div></div>
+      <div class="barcol"><div class="bar" style="height:48%"></div><div class="m">Gush</div></div>
+      <div class="barcol"><div class="bar" style="height:66%"></div><div class="m">Sht</div></div>
+      <div class="barcol"><div class="bar" style="height:78%"></div><div class="m">Tet</div></div>
+      <div class="barcol on"><div class="bar" style="height:92%"></div><div class="m">Nën</div></div>
+    </div>
+  </div>
+
+  <!-- 6. MAINTENANCE DUE -->
+  <div class="cap"><h2>Mirëmbajtje që afrohet</h2><span class="count warn">3</span><div class="spacer"></div><a href="#">Raporti →</a></div>
+  <div class="card rows">
+    <div class="row">
+      <div class="avatar a-amber"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+      <div class="main"><div class="name">Siguracioni · Audi A6</div><div class="meta">01-777-KS</div></div>
+      <div class="when"><span class="pill" style="background:var(--amber-100);color:var(--amber-600)">skadon për 8 ditë</span></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-amber"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M9 12l2 2 4-4M7.5 4.2A9 9 0 1119.8 16.5"/></svg></div>
+      <div class="main"><div class="name">Kontrolli teknik · VW Golf 7</div><div class="meta">02-345-AB</div></div>
+      <div class="when"><span class="pill" style="background:var(--amber-100);color:var(--amber-600)">skadon për 21 ditë</span></div>
+    </div>
+    <div class="row">
+      <div class="avatar a-rose"><svg class="ico" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2-2 2.6-2.6z"/></svg></div>
+      <div class="main"><div class="name">Servisi · BMW 320d</div><div class="meta">01-456-PR</div></div>
+      <div class="when"><span class="pill p-late">sot</span></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
