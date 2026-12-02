@@ -167,7 +167,7 @@ export function CarPhotos({
         </div>
       </div>
 
-      {err && <p className="mb-2 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
+      {err && <p className="mb-2 rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{err}</p>}
 
       {/* Reposition panel — WYSIWYG card frame, drag to choose the focal point */}
       {repos && cover && (
@@ -213,7 +213,7 @@ export function CarPhotos({
               )}
               <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/55 p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
                 {i !== 0 ? (
-                  <button type="button" onClick={() => onCover(url)} className="rounded bg-white/90 px-2 py-1 text-[11px] font-semibold text-black hover:bg-white">
+                  <button type="button" onClick={() => onCover(url)} className="rounded bg-white/90 px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-card">
                     {t("Make cover")}
                   </button>
                 ) : <span />}

@@ -154,7 +154,7 @@ export default async function CarsReportPage({
       </Card>
 
       {showInsight && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 p-4 text-amber-900">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <p className="text-sm">
             {t("{car} was used only {pct}% this period — consider a promo price or resting it.", { car: worst.name, pct: worst.utilization })}

@@ -10,6 +10,7 @@ import { NavLinks } from "@/components/nav/nav-links";
 import { SearchTrigger } from "@/components/search-trigger";
 import { useT } from "@/lib/i18n/provider";
 import { LanguageSwitch } from "@/components/language-switch";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function MobileTopBar({ businessName, badges }: { businessName: string; badges?: Record<string, number> }) {
   const [open, setOpen] = useState(false);
@@ -18,7 +19,7 @@ export function MobileTopBar({ businessName, badges }: { businessName: string; b
   return (
     <>
       {/* Top bar (mobile only) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white px-4 md:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2" onClick={() => setOpen(false)}>
           <Logo className="h-7 w-7" />
           <span className="font-semibold">{APP_NAME}</span>
@@ -39,7 +40,7 @@ export function MobileTopBar({ businessName, badges }: { businessName: string; b
       {open && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-0 flex h-full w-72 max-w-[85%] flex-col bg-white shadow-xl">
+          <div className="absolute right-0 top-0 flex h-full w-72 max-w-[85%] flex-col bg-card shadow-xl">
             <div className="flex h-14 items-center justify-between border-b border-border px-4">
               <span className="truncate font-semibold">{businessName}</span>
               <button
@@ -66,6 +67,7 @@ export function MobileTopBar({ businessName, badges }: { businessName: string; b
             </nav>
 
             <div className="border-t border-border p-3">
+              <ThemeToggle />
               <LanguageSwitch />
               <form action={logout}>
                 <button

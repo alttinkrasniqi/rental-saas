@@ -104,7 +104,7 @@ export function PromoCodes({ codes, currency }: { codes: PromoCode[]; currency: 
               </div>
             </div>
 
-            {state.error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{t(state.error)}</p>}
+            {state.error && <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{t(state.error)}</p>}
             <SubmitButton className="w-full">{t("Add code")}</SubmitButton>
           </form>
         </CardContent>
@@ -157,7 +157,7 @@ export function PromoCodes({ codes, currency }: { codes: PromoCode[]; currency: 
                     <button
                       type="submit"
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                        c.active ? "text-emerald-600 hover:bg-emerald-50" : "text-muted-foreground hover:bg-muted"
+                        c.active ? "text-emerald-600 hover:bg-emerald-50 dark:bg-emerald-950/40" : "text-muted-foreground hover:bg-muted"
                       }`}
                       aria-label={t("Turn on/off")}
                       title={c.active ? t("Turn off") : t("Turn on")}
@@ -169,7 +169,7 @@ export function PromoCodes({ codes, currency }: { codes: PromoCode[]; currency: 
                     <input type="hidden" name="id" value={c.id} />
                     <button
                       type="submit"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-rose-50 dark:bg-rose-950/40 hover:text-rose-600 group-hover:opacity-100"
                       aria-label={t("Delete")}
                     >
                       <Trash2 className="h-4 w-4" />

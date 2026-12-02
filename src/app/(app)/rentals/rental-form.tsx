@@ -452,7 +452,7 @@ export function RentalForm({
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>{t("Discount code")}</Label>
                 {applied ? (
-                  <div className="flex items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2">
                     <span className="text-sm font-medium text-emerald-800">
                       <span className="font-mono font-bold">{applied.code}</span>{" "}
                       {belowMin ? (
@@ -592,7 +592,7 @@ export function RentalForm({
               {!openEnded && <SummaryRow label={t("Remaining")} value={formatMoney(remainingCents, currency)} strong />}
 
               {state.error && (
-                <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</p>
+                <p className="rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{state.error}</p>
               )}
               <SubmitButton className="mt-2 w-full">{t("Confirm rental")}</SubmitButton>
             </CardContent>

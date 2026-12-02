@@ -486,7 +486,7 @@ export function CalendarMatrix({
               className="mb-3 h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-primary"
             />
 
-            {bErr && <p className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">{bErr}</p>}
+            {bErr && <p className="mb-3 rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700">{bErr}</p>}
 
             <div className="flex justify-end gap-2">
               <button

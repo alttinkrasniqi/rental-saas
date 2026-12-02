@@ -83,7 +83,7 @@ export function VerifiedToast() {
         onClick={dismiss}
       />
       <div
-        className={`relative w-full max-w-sm rounded-2xl bg-white p-7 text-center shadow-2xl transition-all duration-300 ${
+        className={`relative w-full max-w-sm rounded-2xl bg-card p-7 text-center shadow-2xl transition-all duration-300 ${
           mounted ? "translate-y-0 scale-100 opacity-100" : "translate-y-3 scale-95 opacity-0"
         }`}
         style={{ fontFamily: "'Plus Jakarta Sans',system-ui,Arial,sans-serif" }}

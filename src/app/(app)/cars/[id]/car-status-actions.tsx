@@ -23,7 +23,7 @@ export function CarStatusActions({ id, current }: { id: string; current: Vehicle
             "h-9 rounded-md border px-3 text-sm font-medium transition-colors disabled:opacity-60",
             s === current
               ? "border-primary bg-primary/10 text-primary"
-              : "border-input bg-white text-muted-foreground hover:bg-muted"
+              : "border-input bg-card text-muted-foreground hover:bg-muted"
           )}
         >
           {t(VEHICLE_STATUS_META[s].label)}

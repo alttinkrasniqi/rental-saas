@@ -55,7 +55,7 @@ export function GettingStarted({ details, car, website, client }: Props) {
             <div
               key={i}
               className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${
-                s.done ? "border-border bg-white/60" : isNext ? "border-primary/30 bg-white" : "border-border bg-white/40"
+                s.done ? "border-border bg-white/60" : isNext ? "border-primary/30 bg-card" : "border-border bg-white/40"
               }`}
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -79,7 +79,7 @@ export function GettingStarted({ details, car, website, client }: Props) {
                   className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold ${
                     isNext
                       ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                      : "border border-input bg-white text-foreground hover:bg-muted"
+                      : "border border-input bg-card text-foreground hover:bg-muted"
                   }`}
                 >
                   {t("Continue")} <ArrowRight className="h-4 w-4" />

@@ -150,7 +150,7 @@ export default async function MaintenanceReportPage({
               const Icon = r.icon;
               return (
                 <Link key={r.id} href={`/cars/${r.vid}`} className="flex items-center gap-3 border-t border-border/60 p-3.5 transition-colors first:border-t-0 hover:bg-muted/40">
-                  <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", r.overdue ? "bg-rose-50 text-rose-600" : "bg-muted text-muted-foreground")}>
+                  <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", r.overdue ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600" : "bg-muted text-muted-foreground")}>
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">

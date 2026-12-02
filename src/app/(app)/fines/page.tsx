@@ -137,13 +137,13 @@ export default async function FinesPage({ searchParams }: { searchParams: { f?: 
                         <select
                           name="status"
                           defaultValue={f.status}
-                          className="h-8 rounded-md border border-input bg-white px-2 text-xs"
+                          className="h-8 rounded-md border border-input bg-card px-2 text-xs"
                         >
                           {NEXT_STATUSES.map((s) => (
                             <option key={s} value={s}>{t(STATUS_META[s].label)}</option>
                           ))}
                         </select>
-                        <button type="submit" className="h-8 rounded-md border border-input bg-white px-2.5 text-xs font-semibold hover:bg-muted">
+                        <button type="submit" className="h-8 rounded-md border border-input bg-card px-2.5 text-xs font-semibold hover:bg-muted">
                           {t("Save")}
                         </button>
                       </form>
@@ -151,7 +151,7 @@ export default async function FinesPage({ searchParams }: { searchParams: { f?: 
                         action={deleteFine}
                         id={f.id}
                         message={t("Delete this fine?")}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40"
                       >
                         <Trash2 className="h-4 w-4" />
                       </ConfirmButton>

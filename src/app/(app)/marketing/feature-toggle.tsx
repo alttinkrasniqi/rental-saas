@@ -17,7 +17,7 @@ function Switch({ on }: { on: boolean }) {
     >
       <span
         className={
-          "inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform " +
+          "inline-block h-5 w-5 transform rounded-full bg-card shadow-sm transition-transform " +
           (on ? "translate-x-6" : "translate-x-1")
         }
       />

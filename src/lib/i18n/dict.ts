@@ -263,6 +263,9 @@ export const SQ: Record<string, string> = {
   "New Rental": "Rezervim i ri",
   "New rental": "Rezervim i ri",
   "Log out": "Dil",
+  "Dark mode": "Tema e errët",
+  "Light mode": "Tema e ndritshme",
+  "Toggle theme": "Ndërro temën",
   "Language": "Gjuha",
   "Choose the language of the app.": "Zgjidh gjuhën e aplikacionit.",
 

@@ -75,7 +75,7 @@ export function WelcomeModal({ seen, startHref }: { seen: boolean; startHref?: s
         onClick={dismiss}
       />
       <div
-        className={`relative w-full max-w-md rounded-2xl bg-white p-7 text-center shadow-2xl transition-all duration-200 ${
+        className={`relative w-full max-w-md rounded-2xl bg-card p-7 text-center shadow-2xl transition-all duration-200 ${
           mounted ? "translate-y-0 opacity-100 scale-100" : "translate-y-3 opacity-0 scale-95"
         }`}
       >

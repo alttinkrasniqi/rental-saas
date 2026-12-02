@@ -130,7 +130,7 @@ export default async function ClientsReportPage({
       </div>
 
       {inactiveCount > 0 && (
-        <Link href={hrefFor("inactive")} className="flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-900 transition hover:bg-blue-100/70">
+        <Link href={hrefFor("inactive")} className="flex items-start gap-3 rounded-2xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/40 p-4 text-blue-900 transition hover:bg-blue-100/70">
           <MoonStar className="mt-0.5 h-5 w-5 shrink-0" />
           <p className="text-sm">
             {t("{n} clients haven't rented in 90+ days — a good list to win back.", { n: inactiveCount })}

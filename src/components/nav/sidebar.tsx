@@ -7,13 +7,14 @@ import { APP_NAME } from "@/lib/brand";
 import { Logo } from "@/components/logo";
 import { NavLinks } from "@/components/nav/nav-links";
 import { SearchTrigger } from "@/components/search-trigger";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useT } from "@/lib/i18n/provider";
 
 export function Sidebar({ businessName, badges }: { businessName: string; badges?: Record<string, number> }) {
   const t = useT();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-white md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-card md:flex">
       <div className="flex h-16 items-center gap-2.5 px-5">
         <Logo className="h-8 w-8" />
         <span className="text-lg font-semibold">{APP_NAME}</span>
@@ -38,7 +39,8 @@ export function Sidebar({ businessName, badges }: { businessName: string; badges
       </nav>
 
       <div className="border-t border-border p-3">
-        <div className="mb-2 truncate px-3 text-sm font-medium">{businessName}</div>
+        <ThemeToggle />
+        <div className="mb-2 mt-1 truncate px-3 text-sm font-medium">{businessName}</div>
         <form action={logout}>
           <button
             type="submit"

@@ -45,7 +45,7 @@ export function SupportWidget() {
     <>
       {/* Panel */}
       {open && (
-        <div className="fixed bottom-36 right-4 z-40 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-border bg-white shadow-2xl md:bottom-24 md:right-6">
+        <div className="fixed bottom-36 right-4 z-40 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-border bg-card shadow-2xl md:bottom-24 md:right-6">
           {/* Header */}
           <div className="bg-primary px-5 py-4 text-primary-foreground">
             <div className="flex items-center gap-2 text-base font-semibold">
@@ -96,7 +96,7 @@ export function SupportWidget() {
               {mailHref && (
                 <a
                   href={mailHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-input bg-white text-sm font-semibold text-foreground transition hover:bg-muted"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-input bg-card text-sm font-semibold text-foreground transition hover:bg-muted"
                 >
                   <Mail className="h-4 w-4" /> Na shkruaj email
                 </a>

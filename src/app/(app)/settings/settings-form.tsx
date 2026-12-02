@@ -133,10 +133,10 @@ export function SettingsForm({ business }: { business: Business }) {
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton>{t("Save changes")}</SubmitButton>
         {state.error && (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{state.error}</p>
+          <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm font-medium text-rose-700">{state.error}</p>
         )}
         {state.ok && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">{t("Saved.")}</p>
+          <p className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm font-medium text-emerald-700">{t("Saved.")}</p>
         )}
       </div>
     </form>

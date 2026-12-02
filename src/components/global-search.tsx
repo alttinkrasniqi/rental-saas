@@ -80,7 +80,7 @@ export function GlobalSearch() {
     <div className="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]" onClick={() => setOpen(false)}>
       <div className="absolute inset-0 bg-black/40" />
       <div
-        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-white shadow-2xl"
+        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 border-b border-border px-4">

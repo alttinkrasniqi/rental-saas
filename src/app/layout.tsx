@@ -21,9 +21,15 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
+// Applies the saved theme (or the OS preference) before paint, so there is no flash.
+const themeScript = `(function(){try{if(localStorage.getItem('theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={jakarta.className}>{children}</body>
     </html>
   );

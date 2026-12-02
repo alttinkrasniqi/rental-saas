@@ -35,7 +35,7 @@ export function DateFilter({ defaultPreset = "this_month" }: { defaultPreset?: R
               "h-9 rounded-md border px-3 text-sm font-medium transition-colors",
               range === p.value
                 ? "border-primary bg-primary/10 text-primary"
-                : "border-input bg-white text-muted-foreground hover:bg-muted"
+                : "border-input bg-card text-muted-foreground hover:bg-muted"
             )}
           >
             {p.label}

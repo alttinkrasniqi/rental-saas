@@ -110,7 +110,7 @@ export function PriceRules({
               <Input name="label" placeholder={t("e.g. Summer season")} />
             </div>
 
-            {state.error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{t(state.error)}</p>}
+            {state.error && <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{t(state.error)}</p>}
             <SubmitButton className="w-full">{t("Add rule")}</SubmitButton>
           </form>
         </CardContent>
@@ -166,7 +166,7 @@ export function PriceRules({
                     <input type="hidden" name="id" value={r.id} />
                     <button
                       type="submit"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground opacity-0 transition-all hover:bg-rose-50 dark:bg-rose-950/40 hover:text-rose-600 group-hover:opacity-100"
                       aria-label={t("Delete")}
                     >
                       <Trash2 className="h-4 w-4" />

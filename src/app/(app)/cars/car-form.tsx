@@ -151,14 +151,14 @@ export function CarForm({
       </Card>
 
       {state.error && (
-        <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</p>
+        <p className="rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{state.error}</p>
       )}
 
       <div className="flex items-center gap-3">
         <SubmitButton>{submitLabel}</SubmitButton>
         <Link
           href={vehicle ? `/cars/${vehicle.id}` : "/cars"}
-          className="inline-flex h-10 items-center justify-center rounded-md border border-input bg-white px-4 text-sm font-medium hover:bg-muted"
+          className="inline-flex h-10 items-center justify-center rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted"
         >
           {t("Cancel")}
         </Link>

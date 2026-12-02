@@ -137,7 +137,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: { f
                       href={`/invoice/${r.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-md border border-input bg-white px-3 text-xs font-semibold hover:bg-muted"
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-input bg-card px-3 text-xs font-semibold hover:bg-muted"
                     >
                       <ExternalLink className="h-3.5 w-3.5" /> {t("Open")}
                     </a>

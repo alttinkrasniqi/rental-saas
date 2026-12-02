@@ -71,7 +71,7 @@ export function TwoFactorSection({ enabled: initialEnabled }: { enabled: boolean
         </span>
       </div>
 
-      {err && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</p>}
+      {err && <p className="mt-3 rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{err}</p>}
 
       {mode === "idle" && (
         <div className="mt-3">
@@ -80,7 +80,7 @@ export function TwoFactorSection({ enabled: initialEnabled }: { enabled: boolean
               type="button"
               onClick={onDisable}
               disabled={pending}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+              className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:bg-rose-950/40 disabled:opacity-50"
             >
               {t("Turn off")}
             </button>

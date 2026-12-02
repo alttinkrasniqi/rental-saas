@@ -210,7 +210,7 @@ export function PhaseBlock({
         </div>
       )}
 
-      {err && <p className="mb-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">{err}</p>}
+      {err && <p className="mb-2 rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs text-rose-700">{err}</p>}
 
       <button
         type="button"

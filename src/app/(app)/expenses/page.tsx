@@ -173,7 +173,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: { m
                   action={deleteExpense}
                   id={e.id}
                   message={t("Delete this expense?")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40"
                 >
                   <Trash2 className="h-4 w-4" />
                 </ConfirmButton>

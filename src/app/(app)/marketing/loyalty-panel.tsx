@@ -53,9 +53,9 @@ export async function LoyaltyPanel() {
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Tile icon={Crown} value={String(vip.length)} label={t("Your best customers")} ring="ring-amber-200" bg="bg-amber-50" fg="text-amber-600" />
-        <Tile icon={Clock} value={String(winback.length)} label={t("Haven't been around")} ring="ring-sky-200" bg="bg-sky-50" fg="text-sky-600" />
-        <Tile icon={Wallet} value={formatMoney(topSpent, currency)} label={t("Earned from your best")} ring="ring-emerald-200" bg="bg-emerald-50" fg="text-emerald-600" />
+        <Tile icon={Crown} value={String(vip.length)} label={t("Your best customers")} ring="ring-amber-200" bg="bg-amber-50 dark:bg-amber-950/40" fg="text-amber-600" />
+        <Tile icon={Clock} value={String(winback.length)} label={t("Haven't been around")} ring="ring-sky-200" bg="bg-sky-50 dark:bg-sky-950/40" fg="text-sky-600" />
+        <Tile icon={Wallet} value={formatMoney(topSpent, currency)} label={t("Earned from your best")} ring="ring-emerald-200" bg="bg-emerald-50 dark:bg-emerald-950/40" fg="text-emerald-600" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">

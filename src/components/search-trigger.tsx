@@ -27,7 +27,7 @@ export function SearchTrigger({ variant = "field" }: { variant?: "field" | "icon
     >
       <Search className="h-4 w-4" />
       <span className="flex-1 text-left">{t("Search…")}</span>
-      <kbd className="hidden rounded border border-border bg-white px-1.5 text-[10px] font-medium md:inline">⌘K</kbd>
+      <kbd className="hidden rounded border border-border bg-card px-1.5 text-[10px] font-medium md:inline">⌘K</kbd>
     </button>
   );
 }

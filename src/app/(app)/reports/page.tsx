@@ -201,7 +201,7 @@ export default async function ReportsPage({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
+                  <span className="shrink-0 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 font-bold text-emerald-700">
                     {formatMoney(c.spent, currency)}
                   </span>
                 </div>

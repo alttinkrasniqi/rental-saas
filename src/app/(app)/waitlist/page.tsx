@@ -97,7 +97,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: { stat
                   {l.status !== "new" && <StatusBtn id={l.id} status="new" label={t("Reopen")} />}
                   <form action={deleteLead} className="ml-auto">
                     <input type="hidden" name="id" value={l.id} />
-                    <button className="rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50">{t("Delete")}</button>
+                    <button className="rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40">{t("Delete")}</button>
                   </form>
                 </div>
               </div>

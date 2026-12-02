@@ -230,7 +230,7 @@ export default async function DashboardPage() {
       <GettingStarted details={gsDetails} car={gsCar} website={gsWebsite} client={gsClient} />
 
       {recentOnline.length > 0 && (
-        <Link href="#online" className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+        <Link href="#online" className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 p-4 text-amber-900">
           <BellRing className="h-5 w-5 shrink-0" />
           <span className="text-sm font-medium">
             {t(
@@ -246,7 +246,7 @@ export default async function DashboardPage() {
       {/* ====== OPERATIONS (reservations-first) ====== */}
 
       {attention.length > 0 && (
-        <Card className="border-rose-200">
+        <Card className="border-rose-200 dark:border-rose-900/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-rose-700">
               <AlertTriangle className="h-4 w-4" />
@@ -438,7 +438,7 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <KpiTile href="/rentals?status=ACTIVE" label={t("Active rentals")} value={String(activeCount)} sub={t("cars out now")} icon={ClipboardList} />
-        <KpiTile href="/rentals?unpaid=1" label={t("To collect")} value={formatMoney(toCollect, currency)} sub={unpaidCount > 0 ? t("{n} unpaid", { n: unpaidCount }) : t("Unpaid on open rentals")} icon={Wallet} iconTone={toCollect > 0 ? "bg-rose-50 text-rose-600" : undefined} valueTone={toCollect > 0 ? "text-rose-600" : undefined} />
+        <KpiTile href="/rentals?unpaid=1" label={t("To collect")} value={formatMoney(toCollect, currency)} sub={unpaidCount > 0 ? t("{n} unpaid", { n: unpaidCount }) : t("Unpaid on open rentals")} icon={Wallet} iconTone={toCollect > 0 ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600" : undefined} valueTone={toCollect > 0 ? "text-rose-600" : undefined} />
       </div>
 
       <GoalCard target={business?.monthly_revenue_target_cents ?? 0} earned={revMonth} currency={currency} dayOfMonth={now.getDate()} daysInMonth={endOfMonth(now).getDate()} />
@@ -470,7 +470,7 @@ export default async function DashboardPage() {
       </Card>
 
       {reminders.length > 0 && (
-        <Card className="border-amber-200">
+        <Card className="border-amber-200 dark:border-amber-900/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-amber-700">
               <Wrench className="h-4 w-4" />
@@ -542,8 +542,8 @@ function TrendBadge({ delta, onDark }: { delta: number; onDark?: boolean }) {
   const cls = onDark
     ? "bg-white/20 text-white"
     : up
-      ? "bg-emerald-50 text-emerald-600"
-      : "bg-rose-50 text-rose-600";
+      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+      : "bg-rose-50 dark:bg-rose-950/40 text-rose-600";
   return (
     <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${cls}`}>
       <Arrow className="h-3 w-3" /> {Math.abs(delta)}%
@@ -625,7 +625,7 @@ function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; 
   return (
     <div
       className={`flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${
-        isOverdue ? "border-rose-200 bg-rose-50/60" : "border-amber-200 bg-amber-50/60"
+        isOverdue ? "border-rose-200 dark:border-rose-900/50 bg-rose-50/60 dark:bg-rose-950/40" : "border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/40"
       }`}
     >
       <div className="min-w-0">
@@ -667,7 +667,7 @@ function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; 
         </form>
         <Link
           href={`/rentals/${r.id}`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-white px-3 text-sm font-medium hover:bg-muted"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-muted"
         >
           <CalendarPlus className="h-4 w-4" /> {t("Extend")}
         </Link>

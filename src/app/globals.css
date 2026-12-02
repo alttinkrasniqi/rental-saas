@@ -21,6 +21,28 @@
   --input: 214 32% 91%;
   --ring: 356 62% 43%;
   --radius: 0.65rem;
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: 222 24% 9%;
+  --foreground: 210 20% 96%;
+  --card: 222 22% 12%;
+  --card-foreground: 210 20% 96%;
+  --primary: 356 72% 56%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 217 20% 18%;
+  --secondary-foreground: 210 20% 96%;
+  --muted: 217 20% 16%;
+  --muted-foreground: 215 18% 66%;
+  --accent: 217 20% 18%;
+  --accent-foreground: 210 20% 96%;
+  --destructive: 0 70% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 217 18% 22%;
+  --input: 217 18% 24%;
+  --ring: 356 72% 56%;
 }
 
 * {

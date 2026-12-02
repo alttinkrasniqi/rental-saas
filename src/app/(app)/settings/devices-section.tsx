@@ -77,7 +77,7 @@ export function DevicesSection({ devices }: { devices: TrustedDevice[] }) {
                   type="button"
                   onClick={() => onRevoke(d.id)}
                   disabled={pending && busyId === d.id}
-                  className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                  className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:bg-rose-950/40 disabled:opacity-50"
                 >
                   {t("Remove")}
                 </button>
