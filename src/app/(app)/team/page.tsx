@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getBusiness, getCurrentRole, getCurrentUser } from "@/lib/business";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/page-header";
 import { TeamSection } from "../settings/team-section";
@@ -18,15 +19,30 @@ export default async function TeamPage() {
   const supabase = createClient();
   const { data } = await supabase
     .from("business_memberships")
-    .select("id, user_id, name, email, role, permissions, phone, position, avatar_url")
+    .select("id, user_id, name, email, role, permissions, phone, position, avatar_url, created_at")
     .eq("business_id", business.id)
     .order("created_at", { ascending: true });
+
+  const rows = (data ?? []) as any[];
+
+  // Attach each member's last sign-in (Active vs. not-logged-in-yet) via the admin API.
+  const admin = createAdminClient();
+  const members = await Promise.all(
+    rows.map(async (r) => {
+      let last_sign_in: string | null = null;
+      try {
+        const { data: u } = await admin.auth.admin.getUserById(r.user_id);
+        last_sign_in = (u?.user?.last_sign_in_at as string) ?? null;
+      } catch {}
+      return { ...r, last_sign_in };
+    })
+  );
 
   return (
     <div>
       <PageHeader title={t("Team")} subtitle={t("Manage who can access your business and what they can do.")} />
       <div className="max-w-2xl">
-        <TeamSection members={(data ?? []) as any} currentUserId={user?.id ?? ""} />
+        <TeamSection members={members as any} currentUserId={user?.id ?? ""} />
       </div>
     </div>
   );

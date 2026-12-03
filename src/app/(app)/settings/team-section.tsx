@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
-  Plus, Trash2, Copy, Check, Crown, X, Settings2,
+  Plus, Trash2, Copy, Check, Crown, X, Settings2, Search, Phone, Clock,
   ClipboardList, CalendarDays, Users, Car, Megaphone, Wallet, Globe,
-  Settings as SettingsIcon, UserPlus,
+  ShieldCheck, UserRound, Settings as SettingsIcon, UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
@@ -18,7 +18,12 @@ import {
   type StaffResult,
 } from "./staff-actions";
 
-type Member = { id: string; user_id: string; name: string | null; email: string | null; role: string; permissions: any; phone?: string | null; position?: string | null; avatar_url?: string | null };
+type Member = {
+  id: string; user_id: string; name: string | null; email: string | null;
+  role: string; permissions: any;
+  phone?: string | null; position?: string | null; avatar_url?: string | null;
+  created_at?: string | null; last_sign_in?: string | null;
+};
 type T = (k: string, v?: any) => string;
 
 const PERM_ICON: Record<Permission, any> = {
@@ -46,6 +51,22 @@ function initials(m: Member) {
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return base.slice(0, 2).toUpperCase();
 }
+function fmtDate(iso?: string | null) {
+  if (!iso) return "";
+  try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+  catch { return ""; }
+}
+function relTime(t: T, iso?: string | null) {
+  if (!iso) return null;
+  const diff = Date.now() - new Date(iso).getTime();
+  if (isNaN(diff)) return null;
+  const m = Math.floor(diff / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (m < 1) return t("just now");
+  if (h < 1) return t("{n}m ago", { n: m });
+  if (d < 1) return t("{n}h ago", { n: h });
+  if (d < 30) return t("{n}d ago", { n: d });
+  return fmtDate(iso);
+}
 
 function Avatar({ m }: { m: Member }) {
   if (m.avatar_url) {
@@ -71,6 +92,55 @@ function RolePill({ role, t }: { role: string; t: T }) {
   return <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">{t("Staff")}</span>;
 }
 
+// ---- stats ----
+
+function StatTiles({ members, t }: { members: Member[]; t: T }) {
+  const total = members.length;
+  const managers = members.filter((m) => m.role === "manager").length;
+  const staff = members.filter((m) => m.role === "staff").length;
+  const pending = members.filter((m) => !m.last_sign_in).length;
+  const tiles = [
+    { label: t("Members"), value: total, Icon: Users, accent: false },
+    { label: t("Managers"), value: managers, Icon: ShieldCheck, accent: false },
+    { label: t("Staff"), value: staff, Icon: UserRound, accent: false },
+    { label: t("Awaiting first login"), value: pending, Icon: Clock, accent: pending > 0 },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {tiles.map((x) => (
+        <div key={x.label} className="rounded-2xl border border-border bg-card p-3.5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{x.label}</span>
+            <x.Icon className={cn("h-4 w-4", x.accent ? "text-amber-500" : "text-muted-foreground/60")} />
+          </div>
+          <p className={cn("mt-1 text-2xl font-extrabold tracking-tight", x.accent ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>{x.value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SearchBar({ query, setQuery, roleF, setRoleF, t }: { query: string; setQuery: (s: string) => void; roleF: string; setRoleF: (s: string) => void; t: T }) {
+  const chips: [string, string][] = [["all", t("All")], ["owner", t("Owner")], ["manager", t("Manager")], ["staff", t("Staff")]];
+  return (
+    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative sm:w-72">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search members…")}
+          className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" />
+      </div>
+      <div className="inline-flex rounded-xl bg-muted p-0.5">
+        {chips.map(([v, label]) => (
+          <button key={v} type="button" onClick={() => setRoleF(v)}
+            className={cn("rounded-lg px-3 py-1.5 text-xs font-bold transition", roleF === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ---- access panel (role + permission toggles, auto-saving) ----
 
 function SavedState({ t }: { t: T }) {
@@ -86,7 +156,6 @@ function AccessPanel({ m, t }: { m: Member; t: T }) {
   const eff = effectivePermissions(m.role, m.permissions);
   return (
     <div className="border-t border-border bg-muted/20">
-      {/* role */}
       <form action={updateStaffRole} className="flex items-center justify-between gap-3 px-4 pt-3.5">
         <input type="hidden" name="membership_id" value={m.id} />
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t("Role")}</span>
@@ -100,7 +169,6 @@ function AccessPanel({ m, t }: { m: Member; t: T }) {
         </div>
       </form>
 
-      {/* permissions — remounts when role changes so defaults refresh */}
       <form key={m.role} action={updateStaffPermissions} className="px-4 pb-4 pt-3">
         <input type="hidden" name="membership_id" value={m.id} />
         <div className="mb-1 flex items-center justify-between">
@@ -137,6 +205,8 @@ function AccessPanel({ m, t }: { m: Member; t: T }) {
 function MemberCard({ m, isSelf, t }: { m: Member; isSelf: boolean; t: T }) {
   const [open, setOpen] = useState(false);
   const isOwner = m.role === "owner";
+  const active = !!m.last_sign_in;
+  const last = relTime(t, m.last_sign_in);
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <div className="flex items-center gap-3 p-4">
@@ -148,9 +218,18 @@ function MemberCard({ m, isSelf, t }: { m: Member; isSelf: boolean; t: T }) {
           </p>
           {(m.position || (m.name && m.email)) && (
             <p className="truncate text-[13px] text-muted-foreground">
-              {[m.position, m.name ? m.email : null].filter(Boolean).join(" \u00b7 ")}
+              {[m.position, m.name ? m.email : null].filter(Boolean).join(" · ")}
             </p>
           )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-medium">
+            <span className={cn("inline-flex items-center gap-1.5", active ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-500")}>
+              <span className={cn("h-1.5 w-1.5 rounded-full", active ? "bg-emerald-500" : "bg-amber-500")} />
+              {active ? t("Active") : t("Not logged in yet")}
+            </span>
+            {m.phone && <span className="inline-flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" />{m.phone}</span>}
+            {m.created_at && <span className="inline-flex items-center gap-1 text-muted-foreground"><CalendarDays className="h-3 w-3" />{t("Added {date}", { date: fmtDate(m.created_at) })}</span>}
+            {active && last && <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3 w-3" />{last}</span>}
+          </div>
         </div>
         <RolePill role={m.role} t={t} />
         {!isOwner && (
@@ -298,12 +377,27 @@ function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
 export function TeamSection({ members, currentUserId }: { members: Member[]; currentUserId: string }) {
   const t = useT();
   const [addOpen, setAddOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [roleF, setRoleF] = useState("all");
+
   const total = members.length;
   const countLabel = total === 1 ? t("1 member") : t("{count} members", { count: total });
 
+  const q = query.trim().toLowerCase();
+  const filtered = members.filter((m) => {
+    if (roleF !== "all" && m.role !== roleF) return false;
+    if (q) {
+      const hay = `${m.name || ""} ${m.email || ""} ${m.position || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <StatTiles members={members} t={t} />
+
+      <div className="flex items-center justify-between gap-3 pt-1">
         <p className="text-sm font-medium text-muted-foreground">{countLabel}</p>
         <button type="button" onClick={() => setAddOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-sm transition hover:bg-primary/90">
@@ -311,10 +405,19 @@ export function TeamSection({ members, currentUserId }: { members: Member[]; cur
         </button>
       </div>
 
+      {total > 3 && <SearchBar query={query} setQuery={setQuery} roleF={roleF} setRoleF={setRoleF} t={t} />}
+
       <div className="space-y-2.5">
-        {members.map((m) => (
+        {filtered.map((m) => (
           <MemberCard key={m.id} m={m} isSelf={m.user_id === currentUserId} t={t} />
         ))}
+        {filtered.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center">
+            <p className="text-sm font-medium text-muted-foreground">
+              {total === 0 ? t("No team members yet.") : t("No members match your search.")}
+            </p>
+          </div>
+        )}
       </div>
 
       {addOpen && <AddModal onClose={() => setAddOpen(false)} t={t} />}
