@@ -18,6 +18,18 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   settings: "Settings",
 };
 
+// One-line descriptions shown under each access toggle (translated via t()).
+export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
+  rentals: "Create and manage bookings",
+  calendar: "View the booking calendar",
+  clients: "Manage customer records",
+  cars: "Add and edit vehicles",
+  marketing: "Pricing, promos, reviews, posts",
+  finance: "Revenue, invoices, expenses",
+  website: "Edit the public booking site",
+  settings: "Business settings",
+};
+
 // Default access per role (the owner can override per member).
 export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   owner: [...PERMISSIONS],

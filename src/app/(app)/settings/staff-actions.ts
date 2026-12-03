@@ -68,7 +68,7 @@ export async function createStaff(_prev: StaffResult, formData: FormData): Promi
     return { error: mErr.message };
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/team");
   return { ok: true, tempPassword, email };
 }
 
@@ -86,7 +86,7 @@ export async function updateStaffRole(formData: FormData) {
     .eq("id", membershipId)
     .eq("business_id", business.id)
     .neq("role", "owner");
-  revalidatePath("/settings");
+  revalidatePath("/team");
 }
 
 // Remove a member (never an owner). Keeps the auth account; just revokes access.
@@ -102,7 +102,7 @@ export async function removeStaff(formData: FormData) {
     .eq("id", membershipId)
     .eq("business_id", business.id)
     .neq("role", "owner");
-  revalidatePath("/settings");
+  revalidatePath("/team");
 }
 
 // Owner sets exactly what a member can access (checkbox map).
