@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
-  Plus, Trash2, Copy, Check, Crown, X, Settings2, Search, Phone, Clock,
+  Plus, Trash2, Copy, Check, Crown, X, Settings2, Search, Phone, Clock, ChevronDown,
   ClipboardList, CalendarDays, Users, Car, Megaphone, Wallet, Globe,
   ShieldCheck, UserRound, Settings as SettingsIcon, UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 import {
-  PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
+  PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS, ROLE_DEFAULTS,
   effectivePermissions, type Permission,
 } from "@/lib/permissions";
 import {
@@ -372,6 +372,89 @@ function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
   );
 }
 
+function RoleCell({ on }: { on: boolean }) {
+  return (
+    <td className="px-2 text-center align-middle">
+      {on ? <Check className="mx-auto h-4 w-4 text-primary" /> : <span className="text-muted-foreground/30">—</span>}
+    </td>
+  );
+}
+
+function RolesOverview({ t }: { t: T }) {
+  const [open, setOpen] = useState(false);
+  const cols = [
+    { id: "owner", label: t("Owner"), Icon: Crown, cls: "bg-primary/10 text-primary" },
+    { id: "manager", label: t("Manager"), Icon: ShieldCheck, cls: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+    { id: "staff", label: t("Staff"), Icon: UserRound, cls: "bg-muted text-muted-foreground" },
+  ];
+  const rows = PERMISSIONS.map((k) => ({
+    key: k, label: PERMISSION_LABELS[k], Icon: PERM_ICON[k],
+    owner: true, manager: ROLE_DEFAULTS.manager.includes(k), staff: ROLE_DEFAULTS.staff.includes(k),
+  }));
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left">
+        <div>
+          <p className="text-sm font-extrabold">{t("How roles work")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("Default access per role — you can still fine-tune any member.")}</p>
+        </div>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="border-t border-border">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className="py-3 pl-4 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{t("Access")}</th>
+                  {cols.map((c) => (
+                    <th key={c.id} className="px-2 py-3">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className={cn("flex h-6 w-6 items-center justify-center rounded-lg", c.cls)}><c.Icon className="h-3.5 w-3.5" /></span>
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{c.label}</span>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key} className="border-t border-border/50">
+                    <td className="py-2.5 pl-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><r.Icon className="h-3.5 w-3.5" /></span>
+                        <span className="text-sm font-semibold">{t(r.label)}</span>
+                      </div>
+                    </td>
+                    <RoleCell on={r.owner} />
+                    <RoleCell on={r.manager} />
+                    <RoleCell on={r.staff} />
+                  </tr>
+                ))}
+                <tr className="border-t border-border/50">
+                  <td className="py-2.5 pl-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Users className="h-3.5 w-3.5" /></span>
+                      <span className="text-sm font-semibold">{t("Team & billing")}</span>
+                    </div>
+                  </td>
+                  <RoleCell on={true} />
+                  <RoleCell on={false} />
+                  <RoleCell on={false} />
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+            {t("Tip: override any of these per person with the toggles on their card.")}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---- section ----
 
 export function TeamSection({ members, currentUserId }: { members: Member[]; currentUserId: string }) {
@@ -419,6 +502,8 @@ export function TeamSection({ members, currentUserId }: { members: Member[]; cur
           </div>
         )}
       </div>
+
+      <RolesOverview t={t} />
 
       {addOpen && <AddModal onClose={() => setAddOpen(false)} t={t} />}
     </div>

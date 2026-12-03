@@ -465,6 +465,11 @@ export const SQ: Record<string, string> = {
   "{n}m ago": "{n}min më parë",
   "{n}h ago": "{n}h më parë",
   "{n}d ago": "{n}d më parë",
+  // roles overview
+  "How roles work": "Si funksionojnë rolet",
+  "Default access per role — you can still fine-tune any member.": "Qasja parazgjedhur për çdo rol — çdo anëtar mund ta rregullosh veç e veç.",
+  "Team & billing": "Ekipi & faturimi",
+  "Tip: override any of these per person with the toggles on their card.": "Këshillë: ndrysho secilën për person me çelësat te kartela e tij.",
   "Renter's signature": "Nënshkrimi i qiramarrësit",
   "Save signature": "Ruaj nënshkrimin",
   "Signed by": "Nënshkruar nga",
