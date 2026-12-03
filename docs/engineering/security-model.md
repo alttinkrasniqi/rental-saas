@@ -1,0 +1,51 @@
+# Security model
+
+## Threat model (who we defend against)
+
+1. **Another tenant** trying to read or change a different business's data.
+2. **A staff member** exceeding their role (seeing revenue, exporting clients, deleting history,
+   editing prices or the public site).
+3. **Anonymous internet users** abusing public endpoints (booking spam, blocking inventory,
+   scraping, review spam).
+4. **Account takeover** (stolen password, new device).
+5. **Operator mistakes** (deleting history, wrong migration).
+
+## Layers — as built (verified by code inspection 2026-12-03)
+
+| Layer | What exists | Assessment |
+|---|---|---|
+| Authentication | Supabase email+password, 6-digit email code, password policy + HIBP, TOTP 2FA, trusted devices (signed cookie + DB row), unusual-country login challenge, rate limits | Good. Several checks **fail open** on errors (MFA lookup, device lookup, rate limit) |
+| Tenant isolation (RLS) | Owner policies `business_id in (select id from businesses where owner_id = auth.uid())`; membership policies via `my_business_ids()` (security definer, filters by `auth.uid()`); memberships are read-only to users | **Holds in code** for cross-tenant reads/writes `[needs live DB check]`. Composite FKs not enforced (a row of A can reference an id of B via direct REST insert) |
+| Role permissions | `business_memberships.role/permissions`, `role_permissions`; enforced by middleware on URL paths; nav hides sections | **Not a security boundary.** `members_access` is `FOR ALL` on every business table → staff can do anything via the REST API. Middleware fails open, treats "no membership" as owner, and does not guard Server Actions posted to allowed pages |
+| Server Actions | `requireBusiness()` everywhere; `requireRole` only in staff actions; `requirePermission()` unused | **Gap** — no role/permission checks on payments, refunds, deletes, pricing, website, expenses, fines |
+| Export | `/export` JSON/CSV | Any member; includes business IBAN; incomplete; CSV formula injection not escaped |
+| Service role | Public booking/leads/reviews, cron, staff admin, storage operations | Row ownership mostly checked; **storage keys not** (owner can delete another business's public photo by URL; document paths not validated) |
+| Audit | `audit_log` (members read-only) | Good base; deletes keep only ids |
+| Secrets | Env vars on Vercel; service key server-only | OK; never commit `.env*` |
+
+## Target model (proposed ADR-0003)
+
+1. **RLS is the boundary.** Policies are role-aware: e.g. `has_perm(business_id, 'finance')`
+   (security definer helper reading membership + role defaults). Financial tables and settings
+   are not writable by staff; deletes of financial records are not allowed for anyone (void /
+   archive instead).
+2. **Every Server Action** starts with one guard: `authorize(permission)` → user, membership
+   (deterministic business), role, permission, tenant ownership of every referenced id; fails closed.
+3. **Middleware is UX only** (redirects), fails closed for MFA/permissions, reads role from JWT
+   custom claims to avoid per-request queries.
+4. **Service-role use** limited to: anonymous public flows, cron, auth admin. Every query scoped by
+   `business_id`; storage keys must start with `${business_id}/` and be present in the owning row.
+5. **Public endpoints:** date bounds, max duration, pending requests don't hold inventory (or hold
+   with short expiry), rate limits per IP and per slug.
+6. **Exports:** owner (or explicit permission) only; complete; paged; CSV-safe; logged.
+7. **Personal data:** ID/licence scans in private buckets with signed URLs; never in URLs or logs;
+   retention and deletion rules to be defined (Kosovo Law No. 06/L-082 — see industry research).
+
+## Rules for every change
+
+- New table → RLS enabled + explicit policies in the same migration + isolation test.
+- Never weaken a policy without an approved ADR. Never disable a security check to fix a bug.
+- Classify findings by evidence; never assert a production vulnerability without live verification.
+- No personal data in URLs, logs, docs or test fixtures.
+
+_Owner: Technical Lead · Last reviewed: 2026-12-03_
