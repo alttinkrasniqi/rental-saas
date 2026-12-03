@@ -38,6 +38,8 @@ export async function createStaff(_prev: StaffResult, formData: FormData): Promi
   const business = await requireBusiness();
   const name = String(formData.get("name") || "").trim();
   const email = String(formData.get("email") || "").trim().toLowerCase();
+  const phone = String(formData.get("phone") || "").trim();
+  const position = String(formData.get("position") || "").trim();
   const role = String(formData.get("role") || "staff");
   if (!EMAIL_RE.test(email)) return { error: "Enter a valid email." };
   if (role !== "manager" && role !== "staff") return { error: "Invalid role." };
@@ -62,6 +64,8 @@ export async function createStaff(_prev: StaffResult, formData: FormData): Promi
     role,
     email,
     name: name || null,
+    phone: phone || null,
+    position: position || null,
   });
   if (mErr) {
     await admin.auth.admin.deleteUser(created.user.id); // avoid an orphan auth user

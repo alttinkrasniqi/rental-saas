@@ -18,7 +18,7 @@ export default async function TeamPage() {
   const supabase = createClient();
   const { data } = await supabase
     .from("business_memberships")
-    .select("id, user_id, name, email, role, permissions")
+    .select("id, user_id, name, email, role, permissions, phone, position, avatar_url")
     .eq("business_id", business.id)
     .order("created_at", { ascending: true });
 

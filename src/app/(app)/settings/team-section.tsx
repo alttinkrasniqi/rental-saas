@@ -18,7 +18,7 @@ import {
   type StaffResult,
 } from "./staff-actions";
 
-type Member = { id: string; user_id: string; name: string | null; email: string | null; role: string; permissions: any };
+type Member = { id: string; user_id: string; name: string | null; email: string | null; role: string; permissions: any; phone?: string | null; position?: string | null; avatar_url?: string | null };
 type T = (k: string, v?: any) => string;
 
 const PERM_ICON: Record<Permission, any> = {
@@ -48,6 +48,10 @@ function initials(m: Member) {
 }
 
 function Avatar({ m }: { m: Member }) {
+  if (m.avatar_url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={m.avatar_url} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />;
+  }
   return (
     <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-extrabold uppercase", avatarClass(m.email || m.name || "?"))}>
       {initials(m)}
@@ -142,7 +146,11 @@ function MemberCard({ m, isSelf, t }: { m: Member; isSelf: boolean; t: T }) {
             {m.name || m.email}
             {isSelf && <span className="font-medium text-muted-foreground"> · {t("You")}</span>}
           </p>
-          {m.name && m.email && <p className="truncate text-[13px] text-muted-foreground">{m.email}</p>}
+          {(m.position || (m.name && m.email)) && (
+            <p className="truncate text-[13px] text-muted-foreground">
+              {[m.position, m.name ? m.email : null].filter(Boolean).join(" \u00b7 ")}
+            </p>
+          )}
         </div>
         <RolePill role={m.role} t={t} />
         {!isOwner && (
@@ -211,6 +219,22 @@ function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
                   <label className="mb-1.5 block text-xs font-bold text-foreground">{t("Email")}</label>
                   <input name="email" type="email" required autoComplete="off"
                     className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-foreground">
+                      {t("Phone")} <span className="font-medium text-muted-foreground">({t("optional")})</span>
+                    </label>
+                    <input name="phone" autoComplete="off"
+                      className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-foreground">
+                      {t("Position")} <span className="font-medium text-muted-foreground">({t("optional")})</span>
+                    </label>
+                    <input name="position" autoComplete="off" placeholder={t("e.g. Agent")}
+                      className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                  </div>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-foreground">{t("Role")}</label>
