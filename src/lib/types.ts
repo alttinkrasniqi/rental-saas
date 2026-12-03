@@ -100,6 +100,9 @@ export interface Rental {
   payment_method: PaymentMethod | null;
   returned_at: string | null;
   return_mileage: number | null;
+  signature: string | null;
+  signed_at: string | null;
+  signer_name: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;

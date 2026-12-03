@@ -62,3 +62,25 @@ export async function updateClientDocs(_prev: DocsResult, formData: FormData): P
   revalidatePath(`/rentals`);
   return { ok: true };
 }
+
+export type SignResult = { ok?: boolean; error?: string };
+
+// Store the renter's drawn signature (PNG data URL) on the rental. Owner-scoped.
+export async function saveSignature(rentalId: string, dataUrl: string, signerName: string): Promise<SignResult> {
+  const business = await requireBusiness();
+  const supabase = createClient();
+  if (!rentalId) return { error: "Missing rental." };
+  if (!/^data:image\/png;base64,/.test(dataUrl) || dataUrl.length > 500000) {
+    return { error: "Invalid signature." };
+  }
+  const nowIso = new Date().toISOString();
+  const { error } = await supabase
+    .from("rentals")
+    .update({ signature: dataUrl, signed_at: nowIso, signer_name: (signerName || "").trim() || null, updated_at: nowIso })
+    .eq("id", rentalId)
+    .eq("business_id", business.id);
+  if (error) return { error: error.message };
+  revalidatePath(`/rentals/${rentalId}`);
+  revalidatePath(`/contract/${rentalId}`);
+  return { ok: true };
+}

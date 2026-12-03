@@ -190,7 +190,15 @@ export default async function ContractPage({ params }: { params: { id: string } 
           </div>
           <div>
             <p className="who">Qiramarrësi — {val(c.full_name)}</p>
-            <div className="line">Nënshkrimi &amp; data</div>
+            {r.signature ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={r.signature} alt="" style={{ height: 56, maxWidth: "100%", objectFit: "contain", display: "block", margin: "10px 0 2px" }} />
+                <div className="line" style={{ marginTop: 4 }}>{r.signer_name || val(c.full_name)}{r.signed_at ? ` · ${formatDate(r.signed_at)}` : ""}</div>
+              </>
+            ) : (
+              <div className="line">Nënshkrimi &amp; data</div>
+            )}
           </div>
         </div>
 

@@ -24,7 +24,7 @@ export default async function HandoverPage({
 
   const { data: rData } = await supabase
     .from("rentals")
-    .select("id, status, pickup_at, return_at, returned_at, open_ended, total_cents, paid_cents, deposit_cents, vehicle:vehicles(id, make, model, plate), client:clients(id, full_name, phone, email, id_number, license_number)")
+    .select("id, status, pickup_at, return_at, returned_at, open_ended, total_cents, paid_cents, deposit_cents, signed_at, vehicle:vehicles(id, make, model, plate), client:clients(id, full_name, phone, email, id_number, license_number)")
     .eq("id", params.id)
     .maybeSingle();
   if (!rData) notFound();
@@ -82,6 +82,7 @@ export default async function HandoverPage({
         depositsEnabled={depositsEnabled}
         depositHeld={depositHeld}
         depositOutstanding={depositOutstanding}
+        signedAt={!!r.signed_at}
       />
     </div>
   );

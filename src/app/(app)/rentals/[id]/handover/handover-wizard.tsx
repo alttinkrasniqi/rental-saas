@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { PhaseBlock, type Cond } from "@/components/rental-condition";
+import { SignaturePad } from "@/components/signature-pad";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -37,9 +38,10 @@ export function HandoverWizard(props: {
   depositsEnabled: boolean;
   depositHeld: number;
   depositOutstanding: number;
+  signedAt?: boolean;
 }) {
   const t = useT();
-  const { rentalId, vehicleId, car, clientName, client, phase, pickup, ret, currency } = props;
+  const { rentalId, vehicleId, car, clientName, client, phase, pickup, ret, currency, signedAt } = props;
   const isReturn = phase === "return";
   const [step, setStep] = useState(0);
 
@@ -85,6 +87,8 @@ export function HandoverWizard(props: {
           note={t("This marks the car handed over to the client.")}
           finishLabel={t("Finish pickup")}
           docs={["contract", "authorization"]}
+          clientName={clientName}
+          signed={!!signedAt}
         />
       )}
 
@@ -220,7 +224,7 @@ function CompareSettleStep(props: any) {
 }
 
 // ---- Final step (documents + the real finish action) ----
-function FinishStep({ t, rentalId, isReturn, vehicleId, note, finishLabel, docs }: any) {
+function FinishStep({ t, rentalId, isReturn, vehicleId, note, finishLabel, docs, clientName, signed }: any) {
   const docMap: Record<string, { href: string; label: string }> = {
     contract: { href: `/contract/${rentalId}`, label: t("Contract") },
     authorization: { href: `/authorization/${rentalId}`, label: t("Cross-border authorization") },
@@ -230,6 +234,11 @@ function FinishStep({ t, rentalId, isReturn, vehicleId, note, finishLabel, docs 
     <Card className="rounded-2xl">
       <StepHead icon={FileText} title={isReturn ? t("Finish") : t("Documents & finish")} />
       <CardContent className="p-5">
+        {!isReturn && (
+          <div className="mb-5 border-b border-border/60 pb-5">
+            <SignaturePad rentalId={rentalId} signerName={clientName} initialSigned={signed} />
+          </div>
+        )}
         <p className="mb-3 text-sm text-muted-foreground">{t("Print and sign before the car leaves.")}</p>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {docs.map((d: string) => (

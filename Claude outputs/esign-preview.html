@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-signature</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F6F8;--card:#fff;--ink:#1A1A1A;--gray:#6B7280;--border:#E6E6EA;--cherry:#B12A32}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);padding:26px;display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.col{flex:1;min-width:340px;max-width:460px}
+h3{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--gray);margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.head{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
+.chip{height:34px;width:34px;border-radius:10px;background:rgba(177,42,50,.1);color:var(--cherry);display:flex;align-items:center;justify-content:center;font-size:16px}
+.head b{font-size:14px}
+.body{padding:18px}
+.lab{font-size:13.5px;font-weight:600;margin-bottom:7px}
+canvas{width:100%;height:150px;border:1px solid var(--border);border-radius:12px;background:#fff;touch-action:none;display:block}
+.btns{display:flex;gap:9px;margin-top:11px}
+.btn{border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;gap:6px}
+.btn.g{background:#fff;border-color:var(--border);color:var(--ink)}
+.btn.p{background:var(--cherry);color:#fff}
+.signed{display:flex;align-items:center;gap:9px;background:#ECFDF3;border:1px solid #AEE9C9;border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:600;color:#067647;margin-top:14px}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+.doc{border:1px solid var(--border);border-radius:11px;padding:11px;text-align:center;font-size:13px;font-weight:600;color:var(--cherry)}
+.muted{color:var(--gray);font-size:12.5px;margin-top:14px}
+/* contract */
+.sheet{background:#fff;border:1px solid var(--border);border-radius:14px;padding:26px}
+.sheet .biz{font-weight:800;font-size:15px}
+.sheet .ttl{text-align:center;font-weight:800;font-size:16px;margin:14px 0 18px;letter-spacing:.01em}
+.sheet .sec{font-size:13px;color:#444;line-height:1.6}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.sign .who{font-size:12px;color:#777;margin-bottom:2px}
+.sign .line{border-top:1px solid #1c1c1c;margin-top:52px;padding-top:6px;font-size:12px;color:#555;text-align:center}
+.sign img{height:54px;display:block;margin:10px 0 2px}
+.sign .filled{margin-top:6px;padding-top:6px;border-top:1px solid #1c1c1c;font-size:12px;color:#333;text-align:center;font-weight:600}
+.foot{margin-top:26px;font-size:11px;color:#999;text-align:center}
+</style></head>
+<body>
+<div class="col">
+  <h3>Handover · pickup — Documents &amp; finish</h3>
+  <div class="card">
+    <div class="head"><span class="chip">✍️</span><b>Dokumente &amp; përfundim</b></div>
+    <div class="body">
+      <div class="lab">Nënshkrimi i qiramarrësit</div>
+      <canvas id="pad"></canvas>
+      <div class="btns">
+        <button class="btn g" onclick="clr()">🧽 Pastro</button>
+        <button class="btn p" onclick="sv()">✓ Ruaj nënshkrimin</button>
+      </div>
+      <div class="signed" id="done" style="display:none">✓ Nënshkruar nga Arben Krasniqi · <span style="text-decoration:underline;cursor:pointer" onclick="again()">Nënshkruaj përsëri</span></div>
+      <p class="muted">Print and sign before the car leaves. (The printed contract below now carries the saved signature too.)</p>
+      <div class="docs"><div class="doc">📄 Kontrata</div><div class="doc">📄 Autorizim ndërkufitar</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <h3>…flows onto the printed contract</h3>
+  <div class="sheet">
+    <div class="biz">Rent Prishtina</div>
+    <div class="ttl">Kontratë Qiraje Automjeti</div>
+    <div class="sec">Qiramarrësi: <b>Arben Krasniqi</b> · Audi A6 · 01-777-KS · 3 ditë …</div>
+    <div class="sign">
+      <div><p class="who">Qiradhënësi</p><div class="line">Nënshkrimi &amp; data</div></div>
+      <div><p class="who">Qiramarrësi — Arben Krasniqi</p>
+        <img id="sigout" alt="">
+        <div class="filled">Arben Krasniqi · 03/12/2026</div>
+      </div>
+    </div>
+    <div class="foot">Kontratë nr. 7F3A9C21 · Gjeneruar nga MenaxhoRentin</div>
+  </div>
+</div>
+
+<script>
+const pad=document.getElementById('pad');const ctx=pad.getContext('2d');
+function fit(){const r=pad.getBoundingClientRect();const dpr=window.devicePixelRatio||1;pad.width=r.width*dpr;pad.height=r.height*dpr;ctx.scale(dpr,dpr);ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#111827';}
+fit();
+let draw=false;
+pad.addEventListener('pointerdown',e=>{draw=true;const r=pad.getBoundingClientRect();ctx.beginPath();ctx.moveTo(e.clientX-r.left,e.clientY-r.top);});
+pad.addEventListener('pointermove',e=>{if(!draw)return;const r=pad.getBoundingClientRect();ctx.lineTo(e.clientX-r.left,e.clientY-r.top);ctx.stroke();});
+window.addEventListener('pointerup',()=>draw=false);
+function clr(){ctx.clearRect(0,0,pad.width,pad.height);}
+function sv(){document.getElementById('sigout').src=pad.toDataURL('image/png');document.getElementById('done').style.display='flex';}
+function again(){document.getElementById('done').style.display='none';clr();}
+// pre-draw a sample signature for the screenshot
+function sample(){ctx.beginPath();const pts=[[40,95],[55,55],[70,100],[88,60],[105,100],[120,70],[150,85],[185,55],[205,100],[235,70],[270,95],[300,65]];ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++){const[x,y]=pts[i];ctx.quadraticCurveTo(pts[i-1][0],pts[i-1][1],x,y);}ctx.stroke();ctx.beginPath();ctx.moveTo(40,112);ctx.lineTo(300,112);ctx.stroke();sv();}
+setTimeout(sample,120);
+</script>
+</body></html>
