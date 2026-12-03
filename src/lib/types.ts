@@ -123,3 +123,15 @@ export interface RentalWithRefs extends Rental {
   vehicle: Vehicle | null;
   client: Client | null;
 }
+
+export type Role = "owner" | "manager" | "staff";
+
+export type BusinessMembership = {
+  id: string;
+  business_id: string;
+  user_id: string;
+  role: Role;
+  email: string | null;
+  name: string | null;
+  created_at: string;
+};

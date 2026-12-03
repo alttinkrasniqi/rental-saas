@@ -62,7 +62,7 @@ export async function createBusiness(
 
   const slug = await uniqueSlug(slugify(name));
 
-  const { error } = await supabase.from("businesses").insert({
+  const { data: created, error } = await supabase.from("businesses").insert({
     owner_id: user.id,
     name,
     slug,
@@ -71,8 +71,20 @@ export async function createBusiness(
     phone,
     address,
     email,
-  });
+  }).select("id").single();
   if (error) return { error: error.message };
+
+  // Owner membership (so staff/role resolution works from day one).
+  if (created?.id) {
+    const admin = createAdminClient();
+    await admin.from("business_memberships").insert({
+      business_id: created.id,
+      user_id: user.id,
+      role: "owner",
+      email: user.email ?? null,
+      name: (user.user_metadata?.full_name as string) ?? null,
+    });
+  }
 
   redirect("/dashboard");
 }

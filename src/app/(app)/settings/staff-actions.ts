@@ -1,0 +1,87 @@
+"use server";
+
+import { randomBytes } from "crypto";
+import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireBusiness, requireRole } from "@/lib/business";
+
+export type StaffResult = { ok?: boolean; error?: string; tempPassword?: string; email?: string };
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// Owner adds a staff member: creates their login (temp password) + a membership.
+export async function createStaff(_prev: StaffResult, formData: FormData): Promise<StaffResult> {
+  try {
+    await requireRole(["owner"]);
+  } catch {
+    return { error: "Only the owner can add staff." };
+  }
+  const business = await requireBusiness();
+  const name = String(formData.get("name") || "").trim();
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const role = String(formData.get("role") || "staff");
+  if (!EMAIL_RE.test(email)) return { error: "Enter a valid email." };
+  if (role !== "manager" && role !== "staff") return { error: "Invalid role." };
+
+  const admin = createAdminClient();
+  const tempPassword = randomBytes(6).toString("hex"); // 12 chars, letters + digits
+
+  const { data: created, error: cErr } = await admin.auth.admin.createUser({
+    email,
+    password: tempPassword,
+    email_confirm: true,
+    user_metadata: { full_name: name || null },
+  });
+  if (cErr || !created?.user) {
+    const msg = cErr?.message || "";
+    return { error: /already|exists|registered/i.test(msg) ? "That email already has an account." : (msg || "Couldn't create the account.") };
+  }
+
+  const { error: mErr } = await admin.from("business_memberships").insert({
+    business_id: business.id,
+    user_id: created.user.id,
+    role,
+    email,
+    name: name || null,
+  });
+  if (mErr) {
+    await admin.auth.admin.deleteUser(created.user.id); // avoid an orphan auth user
+    return { error: mErr.message };
+  }
+
+  revalidatePath("/settings");
+  return { ok: true, tempPassword, email };
+}
+
+// Change a member's role (never an owner).
+export async function updateStaffRole(formData: FormData) {
+  await requireRole(["owner"]);
+  const business = await requireBusiness();
+  const membershipId = String(formData.get("membership_id") || "");
+  const role = String(formData.get("role") || "");
+  if (!membershipId || (role !== "manager" && role !== "staff")) return;
+  const admin = createAdminClient();
+  await admin
+    .from("business_memberships")
+    .update({ role })
+    .eq("id", membershipId)
+    .eq("business_id", business.id)
+    .neq("role", "owner");
+  revalidatePath("/settings");
+}
+
+// Remove a member (never an owner). Keeps the auth account; just revokes access.
+export async function removeStaff(formData: FormData) {
+  await requireRole(["owner"]);
+  const business = await requireBusiness();
+  const membershipId = String(formData.get("membership_id") || "");
+  if (!membershipId) return;
+  const admin = createAdminClient();
+  await admin
+    .from("business_memberships")
+    .delete()
+    .eq("id", membershipId)
+    .eq("business_id", business.id)
+    .neq("role", "owner");
+  revalidatePath("/settings");
+}
