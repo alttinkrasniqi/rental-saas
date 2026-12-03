@@ -5,11 +5,20 @@ import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MOBILE_NAV_ITEMS } from "@/lib/nav";
+import { requiredPermissionForPath } from "@/lib/permissions";
 import { useT } from "@/lib/i18n/provider";
 
-export function BottomNav({ badges }: { badges?: Record<string, number> }) {
+export function BottomNav({ badges, allowed, isOwner }: { badges?: Record<string, number>; allowed?: string[]; isOwner?: boolean }) {
   const pathname = usePathname();
   const t = useT();
+  const allowSet = allowed ? new Set(allowed) : null;
+  const items = MOBILE_NAV_ITEMS.filter((i) => {
+    const need = requiredPermissionForPath(i.href);
+    if (!need) return true;
+    if (need === "owner") return !!isOwner;
+    if (!allowSet) return true;
+    return allowSet.has(need);
+  });
 
   return (
     <>
@@ -22,8 +31,8 @@ export function BottomNav({ badges }: { badges?: Record<string, number> }) {
         <Plus className="h-6 w-6" />
       </Link>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-border bg-card md:hidden">
-        {MOBILE_NAV_ITEMS.map((item) => {
+      <nav className="fixed bottom-0 left-0 right-0 z-30 grid border-t border-border bg-card md:hidden" style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}>
+        {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
           return (

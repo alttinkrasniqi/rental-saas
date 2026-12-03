@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F6F8;--card:#fff;--ink:#1A1A1A;--gray:#6B7280;--border:#E6E6EA;--cherry:#B12A32}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);padding:26px}
+.wrap{max-width:620px;margin:0 auto}
+h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--gray);font-size:13.5px;margin:3px 0 20px}
+.row{border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--card)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.av{height:36px;width:36px;border-radius:50%;background:rgba(177,42,50,.1);color:var(--cherry);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.nm{font-weight:700;font-size:14px}.em{font-size:12px;color:var(--gray)}
+.grow{flex:1;min-width:0}
+.badge{display:inline-flex;align-items:center;gap:5px;background:rgba(177,42,50,.1);color:var(--cherry);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.sel{border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700;background:#fff}
+.ico{height:32px;width:32px;border-radius:8px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--gray);cursor:pointer}
+.perms{border-top:1px solid #eee;margin-top:12px;padding-top:12px}
+.perms .h{font-size:12px;font-weight:700;color:var(--gray);margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+@media(min-width:560px){.grid{grid-template-columns:1fr 1fr 1fr 1fr}}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.box{height:17px;width:17px;border-radius:4px;border:1.5px solid #cbd5e1;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.box.on{background:var(--cherry);border-color:var(--cherry);color:#fff;font-size:12px;font-weight:800}
+.save{margin-top:12px;background:var(--cherry);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer}
+.add{border:1px dashed var(--border);border-radius:14px;padding:14px;background:var(--card)}
+.add .h{font-size:14px;font-weight:600;margin-bottom:10px}
+.fields{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.inp{border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:13px}
+.hint{font-size:12px;color:var(--gray);margin-top:8px}
+.addbtn{margin-top:10px;background:var(--cherry);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.creds{border:1px solid #AEE9C9;background:#ECFDF3;border-radius:12px;padding:14px;margin-bottom:10px}
+.creds .t{font-size:13.5px;font-weight:700;color:#067647}.creds .s{font-size:12px;color:#067647;opacity:.85;margin-top:2px}
+.kv{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}.kv span{width:120px;color:var(--gray)}
+code{background:#fff;border-radius:5px;padding:3px 7px;font-size:12px;font-family:monospace}
+</style></head>
+<body><div class="wrap">
+<h1>Ekipi</h1>
+<div class="sub">Menaxho kush ka qasje në biznes dhe çfarë mund të bëjë.</div>
+
+<div class="creds">
+  <div class="t">Llogaria u krijua</div>
+  <div class="s">Jepja këto — e ndërron fjalëkalimin në hyrjen e parë.</div>
+  <div class="kv"><span>Email</span><code>valon@rentprishtina.com</code></div>
+  <div class="kv"><span>Fjalëkalim i përkohshëm</span><code>a3f9c2b10d4e</code> <button class="ico" style="width:auto;padding:0 8px;font-size:12px;font-weight:600;color:var(--ink)">⧉ Kopjo</button></div>
+</div>
+
+<div class="row">
+  <div class="top">
+    <span class="av">AL</span>
+    <div class="grow"><div class="nm">Altin Krasniqi <span style="color:var(--gray);font-weight:500">· Ti</span></div><div class="em">altin@rentprishtina.com</div></div>
+    <span class="badge">🛡 Pronar</span>
+  </div>
+</div>
+
+<div class="row">
+  <div class="top">
+    <span class="av" style="background:#DBEAFE;color:#2563EB">VR</span>
+    <div class="grow"><div class="nm">Valon Rexhepi</div><div class="em">valon@rentprishtina.com</div></div>
+    <select class="sel"><option>Menaxher</option><option selected>Staf</option></select>
+    <span class="ico" style="color:var(--cherry);border-color:rgba(177,42,50,.3)">⚙</span>
+    <span class="ico">🗑</span>
+  </div>
+  <div class="perms">
+    <div class="h">Çfarë mund të qaset ky anëtar</div>
+    <div class="grid">
+      <label class="chk"><span class="box on">✓</span> Rezervimet</label>
+      <label class="chk"><span class="box on">✓</span> Kalendari</label>
+      <label class="chk"><span class="box on">✓</span> Klientët</label>
+      <label class="chk"><span class="box">&nbsp;</span> Flota (Makinat)</label>
+      <label class="chk"><span class="box">&nbsp;</span> Marketing</label>
+      <label class="chk"><span class="box">&nbsp;</span> Financat & raportet</label>
+      <label class="chk"><span class="box">&nbsp;</span> Website</label>
+      <label class="chk"><span class="box">&nbsp;</span> Cilësimet</label>
+    </div>
+    <button class="save">Ruaj</button>
+  </div>
+</div>
+
+<div class="row">
+  <div class="top">
+    <span class="av" style="background:#EDE9FE;color:#7C3AED">LG</span>
+    <div class="grow"><div class="nm">Leonora Gashi</div><div class="em">leonora@rentprishtina.com</div></div>
+    <select class="sel"><option selected>Menaxher</option><option>Staf</option></select>
+    <span class="ico">⚙</span>
+    <span class="ico">🗑</span>
+  </div>
+</div>
+
+<div class="add">
+  <div class="h">Shto staf</div>
+  <div class="fields">
+    <input class="inp" placeholder="Emri">
+    <input class="inp" placeholder="Email">
+    <select class="inp"><option>Staf</option><option>Menaxher</option></select>
+  </div>
+  <div class="hint">Qasjen e tyre mund ta rregullosh pasi i shton.</div>
+  <button class="addbtn">👤 Shto staf</button>
+</div>
+</div></body></html>

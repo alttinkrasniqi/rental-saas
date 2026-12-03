@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_TREE, isGroup, type NavItem, type NavGroup } from "@/lib/nav";
+import { requiredPermissionForPath } from "@/lib/permissions";
 import { useT } from "@/lib/i18n/provider";
 
 // Shared nav body for the desktop sidebar and the mobile drawer. Renders the
@@ -14,33 +15,52 @@ export function NavLinks({
   badges,
   onNavigate,
   dense,
+  allowed,
+  isOwner,
 }: {
   badges?: Record<string, number>;
   onNavigate?: () => void;
   dense?: boolean;
+  allowed?: string[];
+  isOwner?: boolean;
 }) {
   const pathname = usePathname();
   const t = useT();
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const pad = dense ? "py-2" : "py-2.5";
 
+  const allowSet = allowed ? new Set(allowed) : null;
+  const can = (href: string) => {
+    const need = requiredPermissionForPath(href);
+    if (!need) return true;
+    if (need === "owner") return !!isOwner;
+    if (!allowSet) return true; // undefined -> show all (owner / pre-migration)
+    return allowSet.has(need);
+  };
+
   return (
     <div className="space-y-1">
-      {NAV_TREE.map((entry) =>
-        isGroup(entry) ? (
-          <GroupSection
-            key={entry.label}
-            group={entry}
-            badges={badges}
-            onNavigate={onNavigate}
-            isActive={isActive}
-            t={t}
-            pad={pad}
-          />
-        ) : (
+      {NAV_TREE.map((entry) => {
+        if (isGroup(entry)) {
+          const items = entry.items.filter((i) => can(i.href));
+          if (items.length === 0) return null;
+          return (
+            <GroupSection
+              key={entry.label}
+              group={{ ...entry, items }}
+              badges={badges}
+              onNavigate={onNavigate}
+              isActive={isActive}
+              t={t}
+              pad={pad}
+            />
+          );
+        }
+        if (!can(entry.href)) return null;
+        return (
           <ItemLink key={entry.href} item={entry} active={isActive(entry.href)} badge={badges?.[entry.href]} onNavigate={onNavigate} t={t} pad={pad} />
-        )
-      )}
+        );
+      })}
     </div>
   );
 }

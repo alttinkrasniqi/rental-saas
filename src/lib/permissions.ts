@@ -1,0 +1,63 @@
+import type { Role } from "./types";
+
+// Toggleable access areas. Each maps to one or more nav sections / routes.
+export const PERMISSIONS = [
+  "rentals", "calendar", "clients", "cars", "marketing", "finance", "website", "settings",
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+// English labels (translated in the UI via t()).
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  rentals: "Rentals",
+  calendar: "Calendar",
+  clients: "Clients",
+  cars: "Fleet (Cars)",
+  marketing: "Marketing",
+  finance: "Finances & reports",
+  website: "Website",
+  settings: "Settings",
+};
+
+// Default access per role (the owner can override per member).
+export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
+  owner: [...PERMISSIONS],
+  manager: ["rentals", "calendar", "clients", "cars", "marketing", "finance", "website", "settings"],
+  staff: ["rentals", "calendar", "clients"],
+};
+
+export type PermMap = Partial<Record<string, boolean>> | null | undefined;
+
+function asRole(role: string): Role {
+  return role === "owner" || role === "manager" || role === "staff" ? (role as Role) : "staff";
+}
+
+// Does this member have a given permission? Owner always yes. An explicit
+// per-member override wins; otherwise the role's default applies.
+export function hasPermission(role: string, perms: PermMap, key: Permission): boolean {
+  if (role === "owner") return true;
+  const r = asRole(role);
+  if (perms && typeof perms === "object" && Object.prototype.hasOwnProperty.call(perms, key)) {
+    return !!perms[key];
+  }
+  return ROLE_DEFAULTS[r].includes(key);
+}
+
+export function effectivePermissions(role: string, perms: PermMap): Record<Permission, boolean> {
+  const out = {} as Record<Permission, boolean>;
+  for (const k of PERMISSIONS) out[k] = hasPermission(role, perms, k);
+  return out;
+}
+
+// The permission a back-office path needs ("owner" = owner-only, null = always).
+export function requiredPermissionForPath(path: string): Permission | "owner" | null {
+  if (path.startsWith("/team")) return "owner";
+  if (path.startsWith("/reports") || path.startsWith("/invoices") || path.startsWith("/expenses") || path.startsWith("/fines")) return "finance";
+  if (path.startsWith("/cars")) return "cars";
+  if (path.startsWith("/marketing") || path.startsWith("/reviews") || path.startsWith("/studio") || path.startsWith("/pricing") || path.startsWith("/loyalty")) return "marketing";
+  if (path.startsWith("/website")) return "website";
+  if (path.startsWith("/settings")) return "settings";
+  if (path.startsWith("/rentals") || path.startsWith("/requests")) return "rentals";
+  if (path.startsWith("/calendar")) return "calendar";
+  if (path.startsWith("/clients")) return "clients";
+  return null;
+}

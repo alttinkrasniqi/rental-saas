@@ -15,6 +15,7 @@ import {
   Star,
   Tag,
   Sparkles,
+  UserCog,
   type LucideIcon,
 } from "lucide-react";
 
@@ -53,6 +54,7 @@ export const MARKETING_GROUP: NavGroup = {
   items: [MARKETING_PRICING, REVIEWS, STUDIO],
 };
 const WEBSITE: NavItem = { href: "/website", label: "Website", icon: Globe };
+const TEAM: NavItem = { href: "/team", label: "Team", icon: UserCog };
 const SETTINGS: NavItem = { href: "/settings", label: "Settings", icon: Settings };
 
 const INVOICES: NavItem = { href: "/invoices", label: "Invoices", icon: FileText };
@@ -77,6 +79,7 @@ export const NAV_TREE: NavEntry[] = [
   MARKETING_GROUP,
   FINANCE_GROUP,
   WEBSITE,
+  TEAM,
   SETTINGS,
 ];
 

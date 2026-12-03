@@ -10,7 +10,7 @@ import { SearchTrigger } from "@/components/search-trigger";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useT } from "@/lib/i18n/provider";
 
-export function Sidebar({ businessName, badges }: { businessName: string; badges?: Record<string, number> }) {
+export function Sidebar({ businessName, badges, allowed, isOwner }: { businessName: string; badges?: Record<string, number>; allowed?: string[]; isOwner?: boolean }) {
   const t = useT();
 
   return (
@@ -35,7 +35,7 @@ export function Sidebar({ businessName, badges }: { businessName: string; badges
       </div>
 
       <nav className="mt-4 flex-1 overflow-y-auto px-3">
-        <NavLinks badges={badges} dense />
+        <NavLinks badges={badges} dense allowed={allowed} isOwner={isOwner} />
       </nav>
 
       <div className="border-t border-border p-3">

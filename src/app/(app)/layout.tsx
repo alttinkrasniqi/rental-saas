@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getBusiness } from "@/lib/business";
+import { getBusiness, getCurrentMembership } from "@/lib/business";
+import { effectivePermissions, PERMISSIONS } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/nav/sidebar";
 import { BottomNav } from "@/components/nav/bottom-nav";
@@ -26,15 +27,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .neq("status", "CANCELLED");
   const badges = { "/rentals": count ?? 0 };
 
+  const membership = await getCurrentMembership();
+  const eff = membership ? effectivePermissions(membership.role, membership.permissions) : null;
+  const allowed = eff ? PERMISSIONS.filter((k) => eff[k]) : [...PERMISSIONS];
+  const isOwner = !membership || membership.role === "owner";
+
   return (
     <LocaleProvider locale={locale}>
     <div className="min-h-screen" dir={isRTL(locale) ? "rtl" : "ltr"}>
-      <Sidebar businessName={business.name} badges={badges} />
-      <MobileTopBar businessName={business.name} badges={badges} />
+      <Sidebar businessName={business.name} badges={badges} allowed={allowed} isOwner={isOwner} />
+      <MobileTopBar businessName={business.name} badges={badges} allowed={allowed} isOwner={isOwner} />
       <main className="md:pl-64">
         <div className="w-full px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</div>
       </main>
-      <BottomNav badges={badges} />
+      <BottomNav badges={badges} allowed={allowed} isOwner={isOwner} />
       <SupportWidget />
       <AppToaster />
       <GlobalSearch />

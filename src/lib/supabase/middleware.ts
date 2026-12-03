@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEVICE_COOKIE, verifyDeviceToken, sha256hex } from "@/lib/device";
+import { requiredPermissionForPath, hasPermission } from "@/lib/permissions";
 
 // Single-domain, multi-tenant routing:
 //  • PUBLIC (no login): the customer booking sites at /s/<slug>, plus /login,
@@ -141,6 +142,30 @@ export async function updateSession(request: NextRequest) {
       url.pathname = "/dashboard";
       url.search = "";
       return NextResponse.redirect(url);
+    }
+  }
+
+  // Section permissions: keep staff/managers out of areas they lack. Fails open
+  // (missing membership, uncertainty, or error -> allow) so it never locks out.
+  if (user && !isPublic && path !== "/dashboard" && path !== "/verify-2fa" && path !== "/verify-device" && path !== "/onboarding") {
+    const needed = requiredPermissionForPath(path);
+    if (needed) {
+      try {
+        const { data: mem } = await supabase
+          .from("business_memberships")
+          .select("role, permissions")
+          .eq("user_id", user.id)
+          .limit(1)
+          .maybeSingle();
+        const role = (mem?.role as string) ?? "owner"; // no membership yet -> owner
+        const ok = needed === "owner" ? role === "owner" : hasPermission(role, (mem?.permissions as any) ?? null, needed);
+        if (!ok) {
+          const url = request.nextUrl.clone();
+          url.pathname = "/dashboard";
+          url.search = "";
+          return NextResponse.redirect(url);
+        }
+      } catch {}
     }
   }
 

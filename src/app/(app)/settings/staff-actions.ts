@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireBusiness, requireRole } from "@/lib/business";
+import { PERMISSIONS } from "@/lib/permissions";
 
 export type StaffResult = { ok?: boolean; error?: string; tempPassword?: string; email?: string };
 
@@ -84,4 +85,22 @@ export async function removeStaff(formData: FormData) {
     .eq("business_id", business.id)
     .neq("role", "owner");
   revalidatePath("/settings");
+}
+
+// Owner sets exactly what a member can access (checkbox map).
+export async function updateStaffPermissions(formData: FormData) {
+  await requireRole(["owner"]);
+  const business = await requireBusiness();
+  const membershipId = String(formData.get("membership_id") || "");
+  if (!membershipId) return;
+  const perms: Record<string, boolean> = {};
+  for (const k of PERMISSIONS) perms[k] = formData.get(`perm_${k}`) === "on";
+  const admin = createAdminClient();
+  await admin
+    .from("business_memberships")
+    .update({ permissions: perms })
+    .eq("id", membershipId)
+    .eq("business_id", business.id)
+    .neq("role", "owner");
+  revalidatePath("/team");
 }

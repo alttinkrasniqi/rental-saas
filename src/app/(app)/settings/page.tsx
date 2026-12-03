@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { Globe, Languages, Download, ExternalLink, Tag, Star, Users } from "lucide-react";
-import { getCurrentRole, getCurrentUser } from "@/lib/business";
-import { TeamSection } from "./team-section";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { SettingsForm } from "./settings-form";
@@ -80,17 +78,6 @@ export default async function SettingsPage() {
   const reviewAvg = reviewCount ? (reviewRows as any[]).reduce((sum, r) => sum + (r.rating ?? 0), 0) / reviewCount : 0;
   const reviewLink = publicUrl ? `${publicUrl}/review` : null;
 
-  const role = await getCurrentRole();
-  const currentUser = await getCurrentUser();
-  let members: any[] = [];
-  if (role === "owner") {
-    const { data: memberRows } = await supabase
-      .from("business_memberships")
-      .select("id, user_id, name, email, role")
-      .eq("business_id", business.id)
-      .order("created_at", { ascending: true });
-    members = memberRows ?? [];
-  }
 
   return (
     <div>
@@ -121,17 +108,6 @@ export default async function SettingsPage() {
         )}
 
         <SettingsForm business={business} />
-
-        {role === "owner" && (
-          <SettingsCard
-            icon={Users}
-            tone="blue"
-            title={t("Team")}
-            subtitle={t("Manage who can access your business and what they can do.")}
-          >
-            <TeamSection members={members} currentUserId={currentUser?.id ?? ""} />
-          </SettingsCard>
-        )}
 
         <TwoFactorSection enabled={mfa.enabled} />
 

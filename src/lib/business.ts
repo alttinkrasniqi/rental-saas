@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Business, Role } from "./types";
+import { hasPermission, type Permission } from "./permissions";
 
 // Resolves the currently logged-in Supabase user.
 export async function getCurrentUser() {
@@ -63,4 +65,29 @@ export async function getCurrentRole(): Promise<Role | null> {
 export async function requireRole(roles: Role[]): Promise<void> {
   const role = await getCurrentRole();
   if (!role || !roles.includes(role)) throw new Error("FORBIDDEN");
+}
+
+
+// The current user's membership (role + per-member permission overrides).
+export async function getCurrentMembership(): Promise<{ role: Role; permissions: any } | null> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const business = await getBusiness();
+  if (!business) return null;
+  const { data } = await supabase
+    .from("business_memberships")
+    .select("role, permissions")
+    .eq("user_id", user.id)
+    .eq("business_id", business.id)
+    .maybeSingle();
+  if (data?.role) return { role: data.role as Role, permissions: data.permissions ?? null };
+  return business.owner_id === user.id ? { role: "owner", permissions: null } : null;
+}
+
+// Redirect away if the current user lacks a section permission.
+export async function requirePermission(key: Permission): Promise<void> {
+  const m = await getCurrentMembership();
+  if (!m) redirect("/login");
+  if (!hasPermission(m.role, m.permissions, key)) redirect("/dashboard");
 }

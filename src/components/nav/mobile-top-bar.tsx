@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n/provider";
 import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export function MobileTopBar({ businessName, badges }: { businessName: string; badges?: Record<string, number> }) {
+export function MobileTopBar({ businessName, badges, allowed, isOwner }: { businessName: string; badges?: Record<string, number>; allowed?: string[]; isOwner?: boolean }) {
   const [open, setOpen] = useState(false);
   const t = useT();
 
@@ -63,7 +63,7 @@ export function MobileTopBar({ businessName, badges }: { businessName: string; b
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 pb-4">
-              <NavLinks badges={badges} onNavigate={() => setOpen(false)} />
+              <NavLinks badges={badges} onNavigate={() => setOpen(false)} allowed={allowed} isOwner={isOwner} />
             </nav>
 
             <div className="border-t border-border p-3">
