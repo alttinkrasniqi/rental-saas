@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Business, Role } from "./types";
-import { hasPermission, type Permission } from "./permissions";
+import { hasPermission, parseRoleDefaults, type Permission, type RoleDefaultsMap } from "./permissions";
 
 // Resolves the currently logged-in Supabase user.
 export async function getCurrentUser() {
@@ -85,9 +85,22 @@ export async function getCurrentMembership(): Promise<{ role: Role; permissions:
   return business.owner_id === user.id ? { role: "owner", permissions: null } : null;
 }
 
+// A business's customized role defaults (empty map => built-in defaults apply).
+export async function getRoleDefaults(businessId: string): Promise<RoleDefaultsMap> {
+  const supabase = createClient();
+  const { data } = await supabase
+    .from("role_permissions")
+    .select("role, permissions")
+    .eq("business_id", businessId);
+  return parseRoleDefaults(data ?? []);
+}
+
 // Redirect away if the current user lacks a section permission.
 export async function requirePermission(key: Permission): Promise<void> {
   const m = await getCurrentMembership();
   if (!m) redirect("/login");
-  if (!hasPermission(m.role, m.permissions, key)) redirect("/dashboard");
+  if (m.role === "owner") return;
+  const business = await getBusiness();
+  const rd = business ? await getRoleDefaults(business.id) : null;
+  if (!hasPermission(m.role, m.permissions, key, rd)) redirect("/dashboard");
 }

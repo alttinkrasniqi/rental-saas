@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getBusiness, getCurrentRole, getCurrentUser } from "@/lib/business";
+import { getBusiness, getCurrentRole, getCurrentUser, getRoleDefaults } from "@/lib/business";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getT } from "@/lib/i18n/server";
@@ -38,11 +38,13 @@ export default async function TeamPage() {
     })
   );
 
+  const roleDefaults = await getRoleDefaults(business.id);
+
   return (
     <div>
       <PageHeader title={t("Team")} subtitle={t("Manage who can access your business and what they can do.")} />
       <div className="max-w-2xl">
-        <TeamSection members={members as any} currentUserId={user?.id ?? ""} />
+        <TeamSection members={members as any} currentUserId={user?.id ?? ""} roleDefaults={roleDefaults} />
       </div>
     </div>
   );

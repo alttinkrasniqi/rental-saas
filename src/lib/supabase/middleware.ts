@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEVICE_COOKIE, verifyDeviceToken, sha256hex } from "@/lib/device";
-import { requiredPermissionForPath, hasPermission } from "@/lib/permissions";
+import { requiredPermissionForPath, hasPermission, parseRoleDefaults } from "@/lib/permissions";
 
 // Single-domain, multi-tenant routing:
 //  • PUBLIC (no login): the customer booking sites at /s/<slug>, plus /login,
@@ -153,12 +153,23 @@ export async function updateSession(request: NextRequest) {
       try {
         const { data: mem } = await supabase
           .from("business_memberships")
-          .select("role, permissions")
+          .select("role, permissions, business_id")
           .eq("user_id", user.id)
           .limit(1)
           .maybeSingle();
         const role = (mem?.role as string) ?? "owner"; // no membership yet -> owner
-        const ok = needed === "owner" ? role === "owner" : hasPermission(role, (mem?.permissions as any) ?? null, needed);
+        // Resolve the business's customized role defaults (fallback: built-in).
+        let rd = null as ReturnType<typeof parseRoleDefaults>;
+        if (role !== "owner" && mem?.business_id) {
+          const { data: rdRow } = await supabase
+            .from("role_permissions")
+            .select("role, permissions")
+            .eq("business_id", mem.business_id)
+            .eq("role", role)
+            .maybeSingle();
+          rd = rdRow ? parseRoleDefaults([rdRow]) : null;
+        }
+        const ok = needed === "owner" ? role === "owner" : hasPermission(role, (mem?.permissions as any) ?? null, needed, rd);
         if (!ok) {
           const url = request.nextUrl.clone();
           url.pathname = "/dashboard";

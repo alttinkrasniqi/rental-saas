@@ -126,3 +126,28 @@ export async function updateStaffPermissions(formData: FormData) {
     .neq("role", "owner");
   revalidatePath("/team");
 }
+
+// Owner edits the DEFAULT access for the Manager and Staff roles (applies to
+// everyone in that role unless a member has a per-person override). Owner is
+// always full access; Team & billing stays owner-only, so neither is editable.
+export async function updateRoleDefaults(formData: FormData) {
+  await requireRole(["owner"]);
+  const business = await requireBusiness();
+  const build = (prefix: string) => {
+    const p: Record<string, boolean> = {};
+    for (const k of PERMISSIONS) p[k] = formData.get(`${prefix}_${k}`) === "on";
+    return p;
+  };
+  const admin = createAdminClient();
+  await admin
+    .from("role_permissions")
+    .upsert(
+      [
+        { business_id: business.id, role: "manager", permissions: build("m"), updated_at: new Date().toISOString() },
+        { business_id: business.id, role: "staff", permissions: build("s"), updated_at: new Date().toISOString() },
+      ],
+      { onConflict: "business_id,role" }
+    );
+  revalidatePath("/team");
+  revalidatePath("/dashboard");
+}

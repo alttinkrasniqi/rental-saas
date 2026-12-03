@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getBusiness, getCurrentMembership } from "@/lib/business";
+import { getBusiness, getCurrentMembership, getRoleDefaults } from "@/lib/business";
 import { effectivePermissions, PERMISSIONS } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/nav/sidebar";
@@ -28,7 +28,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const badges = { "/rentals": count ?? 0 };
 
   const membership = await getCurrentMembership();
-  const eff = membership ? effectivePermissions(membership.role, membership.permissions) : null;
+  const roleDefaults = await getRoleDefaults(business.id);
+  const eff = membership ? effectivePermissions(membership.role, membership.permissions, roleDefaults) : null;
   const allowed = eff ? PERMISSIONS.filter((k) => eff[k]) : [...PERMISSIONS];
   const isOwner = !membership || membership.role === "owner";
 

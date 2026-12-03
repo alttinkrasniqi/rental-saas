@@ -467,6 +467,9 @@ export const SQ: Record<string, string> = {
   "{n}d ago": "{n}d më parë",
   // roles overview
   "How roles work": "Si funksionojnë rolet",
+  "Role permissions": "Lejet e roleve",
+  "Set what Manager and Staff can access by default. Owner always has full access.": "Cakto çfarë qasin Menaxheri dhe Stafi si parazgjedhje. Pronari ka gjithmonë qasje të plotë.",
+  "Saved": "U ruajt",
   "Default access per role — you can still fine-tune any member.": "Qasja parazgjedhur për çdo rol — çdo anëtar mund ta rregullosh veç e veç.",
   "Team & billing": "Ekipi & faturimi",
   "Tip: override any of these per person with the toggles on their card.": "Këshillë: ndrysho secilën për person me çelësat te kartela e tij.",

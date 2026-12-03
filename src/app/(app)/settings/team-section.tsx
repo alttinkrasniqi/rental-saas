@@ -10,11 +10,11 @@ import {
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 import {
-  PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS, ROLE_DEFAULTS,
-  effectivePermissions, type Permission,
+  PERMISSIONS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
+  effectivePermissions, defaultsForRole, type Permission, type RoleDefaultsMap,
 } from "@/lib/permissions";
 import {
-  createStaff, updateStaffRole, updateStaffPermissions, removeStaff,
+  createStaff, updateStaffRole, updateStaffPermissions, removeStaff, updateRoleDefaults,
   type StaffResult,
 } from "./staff-actions";
 
@@ -152,8 +152,8 @@ function SavedState({ t }: { t: T }) {
   );
 }
 
-function AccessPanel({ m, t }: { m: Member; t: T }) {
-  const eff = effectivePermissions(m.role, m.permissions);
+function AccessPanel({ m, t, roleDefaults }: { m: Member; t: T; roleDefaults: RoleDefaultsMap }) {
+  const eff = effectivePermissions(m.role, m.permissions, roleDefaults);
   return (
     <div className="border-t border-border bg-muted/20">
       <form action={updateStaffRole} className="flex items-center justify-between gap-3 px-4 pt-3.5">
@@ -202,7 +202,7 @@ function AccessPanel({ m, t }: { m: Member; t: T }) {
 
 // ---- member card ----
 
-function MemberCard({ m, isSelf, t }: { m: Member; isSelf: boolean; t: T }) {
+function MemberCard({ m, isSelf, t, roleDefaults }: { m: Member; isSelf: boolean; t: T; roleDefaults: RoleDefaultsMap }) {
   const [open, setOpen] = useState(false);
   const isOwner = m.role === "owner";
   const active = !!m.last_sign_in;
@@ -248,7 +248,7 @@ function MemberCard({ m, isSelf, t }: { m: Member; isSelf: boolean; t: T }) {
           </>
         )}
       </div>
-      {!isOwner && open && <AccessPanel m={m} t={t} />}
+      {!isOwner && open && <AccessPanel m={m} t={t} roleDefaults={roleDefaults} />}
     </div>
   );
 }
@@ -380,29 +380,46 @@ function RoleCell({ on }: { on: boolean }) {
   );
 }
 
-function RolesOverview({ t }: { t: T }) {
+function CellToggle({ name, defaultOn }: { name: string; defaultOn: boolean }) {
+  return (
+    <td className="px-2 text-center align-middle">
+      <label className="relative inline-flex cursor-pointer items-center align-middle">
+        <input type="checkbox" name={name} defaultChecked={defaultOn} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="peer sr-only" />
+        <span className="relative block h-5 w-9 rounded-full bg-zinc-200 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-primary peer-checked:after:translate-x-4 dark:bg-zinc-700" />
+      </label>
+    </td>
+  );
+}
+
+function RoleSaved({ t }: { t: T }) {
+  const { pending } = useFormStatus();
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold", pending ? "text-muted-foreground" : "text-emerald-600 dark:text-emerald-400")}>
+      {pending ? t("Saving…") : (<><Check className="h-3.5 w-3.5" /> {t("Saved")}</>)}
+    </span>
+  );
+}
+
+function RolesOverview({ t, roleDefaults }: { t: T; roleDefaults: RoleDefaultsMap }) {
   const [open, setOpen] = useState(false);
+  const managerDef = defaultsForRole("manager", roleDefaults);
+  const staffDef = defaultsForRole("staff", roleDefaults);
   const cols = [
     { id: "owner", label: t("Owner"), Icon: Crown, cls: "bg-primary/10 text-primary" },
     { id: "manager", label: t("Manager"), Icon: ShieldCheck, cls: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
     { id: "staff", label: t("Staff"), Icon: UserRound, cls: "bg-muted text-muted-foreground" },
   ];
-  const rows = PERMISSIONS.map((k) => ({
-    key: k, label: PERMISSION_LABELS[k], Icon: PERM_ICON[k],
-    owner: true, manager: ROLE_DEFAULTS.manager.includes(k), staff: ROLE_DEFAULTS.staff.includes(k),
-  }));
-
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left">
         <div>
-          <p className="text-sm font-extrabold">{t("How roles work")}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("Default access per role — you can still fine-tune any member.")}</p>
+          <p className="text-sm font-extrabold">{t("Role permissions")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("Set what Manager and Staff can access by default. Owner always has full access.")}</p>
         </div>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="border-t border-border">
+        <form key={JSON.stringify(roleDefaults)} action={updateRoleDefaults} className="border-t border-border">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -419,19 +436,22 @@ function RolesOverview({ t }: { t: T }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.key} className="border-t border-border/50">
-                    <td className="py-2.5 pl-4">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><r.Icon className="h-3.5 w-3.5" /></span>
-                        <span className="text-sm font-semibold">{t(r.label)}</span>
-                      </div>
-                    </td>
-                    <RoleCell on={r.owner} />
-                    <RoleCell on={r.manager} />
-                    <RoleCell on={r.staff} />
-                  </tr>
-                ))}
+                {PERMISSIONS.map((k) => {
+                  const Icon = PERM_ICON[k];
+                  return (
+                    <tr key={k} className="border-t border-border/50">
+                      <td className="py-2.5 pl-4">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="h-3.5 w-3.5" /></span>
+                          <span className="text-sm font-semibold">{t(PERMISSION_LABELS[k])}</span>
+                        </div>
+                      </td>
+                      <RoleCell on={true} />
+                      <CellToggle name={`m_${k}`} defaultOn={managerDef.includes(k)} />
+                      <CellToggle name={`s_${k}`} defaultOn={staffDef.includes(k)} />
+                    </tr>
+                  );
+                })}
                 <tr className="border-t border-border/50">
                   <td className="py-2.5 pl-4">
                     <div className="flex items-center gap-2.5">
@@ -446,10 +466,11 @@ function RolesOverview({ t }: { t: T }) {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
-            {t("Tip: override any of these per person with the toggles on their card.")}
-          </p>
-        </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-2.5">
+            <p className="text-xs text-muted-foreground">{t("Tip: override any of these per person with the toggles on their card.")}</p>
+            <RoleSaved t={t} />
+          </div>
+        </form>
       )}
     </div>
   );
@@ -457,7 +478,7 @@ function RolesOverview({ t }: { t: T }) {
 
 // ---- section ----
 
-export function TeamSection({ members, currentUserId }: { members: Member[]; currentUserId: string }) {
+export function TeamSection({ members, currentUserId, roleDefaults }: { members: Member[]; currentUserId: string; roleDefaults: RoleDefaultsMap }) {
   const t = useT();
   const [addOpen, setAddOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -492,7 +513,7 @@ export function TeamSection({ members, currentUserId }: { members: Member[]; cur
 
       <div className="space-y-2.5">
         {filtered.map((m) => (
-          <MemberCard key={m.id} m={m} isSelf={m.user_id === currentUserId} t={t} />
+          <MemberCard key={m.id} m={m} isSelf={m.user_id === currentUserId} t={t} roleDefaults={roleDefaults} />
         ))}
         {filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border px-4 py-10 text-center">
@@ -503,7 +524,7 @@ export function TeamSection({ members, currentUserId }: { members: Member[]; cur
         )}
       </div>
 
-      <RolesOverview t={t} />
+      <RolesOverview t={t} roleDefaults={roleDefaults} />
 
       {addOpen && <AddModal onClose={() => setAddOpen(false)} t={t} />}
     </div>

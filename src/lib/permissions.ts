@@ -30,7 +30,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   settings: "Business settings",
 };
 
-// Default access per role (the owner can override per member).
+// Built-in default access per role (used when a business hasn't customized it).
 export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   owner: [...PERMISSIONS],
   manager: ["rentals", "calendar", "clients", "cars", "marketing", "finance", "website", "settings"],
@@ -39,25 +39,48 @@ export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
 
 export type PermMap = Partial<Record<string, boolean>> | null | undefined;
 
+// A business's customized role defaults (owner edits these on the Team page).
+// A role that's absent falls back to ROLE_DEFAULTS.
+export type RoleDefaultsMap = { manager?: Permission[] | null; staff?: Permission[] | null } | null | undefined;
+
 function asRole(role: string): Role {
   return role === "owner" || role === "manager" || role === "staff" ? (role as Role) : "staff";
 }
 
-// Does this member have a given permission? Owner always yes. An explicit
-// per-member override wins; otherwise the role's default applies.
-export function hasPermission(role: string, perms: PermMap, key: Permission): boolean {
-  if (role === "owner") return true;
+// The default permission list for a role — custom (per business) if provided, else built-in.
+export function defaultsForRole(role: string, rd?: RoleDefaultsMap): Permission[] {
+  if (role === "owner") return [...PERMISSIONS];
   const r = asRole(role);
+  const custom = rd ? rd[r as "manager" | "staff"] : null;
+  if (custom && Array.isArray(custom)) return custom;
+  return ROLE_DEFAULTS[r];
+}
+
+// Does this member have a given permission? Owner always yes. An explicit
+// per-member override wins; otherwise the role's (possibly customized) default applies.
+export function hasPermission(role: string, perms: PermMap, key: Permission, rd?: RoleDefaultsMap): boolean {
+  if (role === "owner") return true;
   if (perms && typeof perms === "object" && Object.prototype.hasOwnProperty.call(perms, key)) {
     return !!perms[key];
   }
-  return ROLE_DEFAULTS[r].includes(key);
+  return defaultsForRole(role, rd).includes(key);
 }
 
-export function effectivePermissions(role: string, perms: PermMap): Record<Permission, boolean> {
+export function effectivePermissions(role: string, perms: PermMap, rd?: RoleDefaultsMap): Record<Permission, boolean> {
   const out = {} as Record<Permission, boolean>;
-  for (const k of PERMISSIONS) out[k] = hasPermission(role, perms, k);
+  for (const k of PERMISSIONS) out[k] = hasPermission(role, perms, k, rd);
   return out;
+}
+
+// Turn role_permissions rows ({ role, permissions:{key:bool} }) into a RoleDefaultsMap.
+export function parseRoleDefaults(rows: { role: string; permissions: any }[] | null | undefined): RoleDefaultsMap {
+  const map: { manager?: Permission[]; staff?: Permission[] } = {};
+  for (const r of rows ?? []) {
+    if ((r.role === "manager" || r.role === "staff") && r.permissions && typeof r.permissions === "object") {
+      map[r.role] = PERMISSIONS.filter((k) => !!r.permissions[k]);
+    }
+  }
+  return map;
 }
 
 // The permission a back-office path needs ("owner" = owner-only, null = always).
