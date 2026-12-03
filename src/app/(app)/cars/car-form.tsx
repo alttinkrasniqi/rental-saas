@@ -130,6 +130,12 @@ export function CarForm({
             <Field label={t("Next service")}>
               <Input name="service_due" type="date" defaultValue={vehicle?.service_due ?? ""} />
             </Field>
+            <Field label={t("Service interval (km)")}>
+              <Input name="service_interval_km" type="number" defaultValue={vehicle?.service_interval_km ?? ""} placeholder="10000" />
+            </Field>
+            <Field label={t("Last service at (km)")}>
+              <Input name="last_service_km" type="number" defaultValue={vehicle?.last_service_km ?? ""} placeholder="90000" />
+            </Field>
           </div>
         </CardContent>
       </Card>

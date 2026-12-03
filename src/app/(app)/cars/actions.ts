@@ -56,6 +56,8 @@ function parseVehicle(formData: FormData) {
     registration_expiry: dateOrNull(formData.get("registration_expiry")),
     inspection_expiry: dateOrNull(formData.get("inspection_expiry")),
     service_due: dateOrNull(formData.get("service_due")),
+    service_interval_km: intOrNull(formData.get("service_interval_km")),
+    last_service_km: intOrNull(formData.get("last_service_km")),
     notes: String(formData.get("notes") || "").trim() || null,
   };
 }

@@ -61,6 +61,8 @@ export interface Vehicle {
   registration_expiry: string | null;
   inspection_expiry: string | null;
   service_due: string | null;
+  service_interval_km: number | null;
+  last_service_km: number | null;
   notes: string | null;
   archived: boolean;
   created_at: string;

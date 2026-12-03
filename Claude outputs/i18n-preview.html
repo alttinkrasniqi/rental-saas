@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>15 languages</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F6F8;--card:#fff;--ink:#1A1A1A;--gray:#6B7280;--border:#ECECEF;--cherry:#B12A32}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);padding:24px}
+.wrap{max-width:1060px;margin:0 auto}
+h1{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+.sub{color:var(--gray);font-size:13.5px;margin-bottom:20px}
+.top{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-bottom:22px}
+.picker{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:230px}
+.picker .lab{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--gray);margin-bottom:8px}
+.sel{width:100%;border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:14px;font-weight:600;background:#fff;color:var(--ink)}
+.note{flex:1;min-width:240px;background:#F0F7FF;border:1px solid #CFE3FF;border-radius:14px;padding:14px 16px;font-size:13px;color:#1e3a5f}
+.matrix{background:var(--card);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:22px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{background:#1F2937;color:#fff;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;position:sticky;top:0}
+td:first-child{font-weight:700;color:var(--gray)}
+tr:last-child td{border-bottom:none}
+.rtl td.ar{font-family:'Noto Sans Arabic',sans-serif;direction:rtl;text-align:right}
+.zh{font-family:'Noto Sans SC',sans-serif}
+/* RTL arabic dashboard panel */
+.panel{background:#0f1720;border-radius:18px;padding:0;overflow:hidden;display:flex;max-width:720px;color:#eaf0f6}
+.panel .side{width:150px;background:#131c27;border-left:1px solid #22303d;padding:16px 12px;font-family:'Noto Sans Arabic';direction:rtl;text-align:right}
+.panel .logo{height:30px;width:30px;border-radius:8px;background:var(--cherry);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;margin-bottom:12px;margin-right:auto}
+.panel .nav div{padding:7px 8px;border-radius:7px;font-size:13px;color:#9fb0c0;margin-bottom:2px}
+.panel .nav div.on{background:#1c2836;color:#fff;font-weight:700}
+.panel .main{flex:1;padding:18px;direction:rtl;text-align:right;font-family:'Noto Sans Arabic'}
+.panel h2{font-size:17px;font-weight:800}
+.panel .psub{color:#8aa0b4;font-size:12px;margin:3px 0 14px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:#172230;border:1px solid #22303d;border-radius:12px;padding:12px}
+.kpi.hero{background:var(--cherry);border-color:transparent}
+.kpi .k{font-size:12px;color:#9fb0c0}.kpi.hero .k{color:#fff}
+.kpi .v{font-size:20px;font-weight:800;margin-top:3px}.kpi.hero .v{color:#fff}
+.attn{margin-top:12px;background:rgba(76,5,25,.5);border:1px solid rgba(190,18,60,.5);border-radius:11px;padding:10px 12px;font-size:12.5px;color:#fecdd3}
+.cap{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8aa0b4;margin-bottom:6px}
+</style></head>
+<body><div class="wrap">
+<h1>MenaxhoRentin — now in 15 languages</h1>
+<div class="sub">Auto-selected by the viewer's location &amp; browser · switchable anytime · right-to-left ready</div>
+
+<div class="top">
+  <div class="picker">
+    <div class="lab">Language</div>
+    <select class="sel">
+      <option>English</option><option>Shqip</option><option>Español</option><option>Français</option>
+      <option>Deutsch</option><option>Italiano</option><option>Português</option><option>Nederlands</option>
+      <option>Polski</option><option>Русский</option><option>Türkçe</option><option selected>العربية</option>
+      <option>中文</option><option>Srpski</option><option>Македонски</option>
+    </select>
+  </div>
+  <div class="note"><b>How it picks:</b> a visitor from Spain sees Spanish, from Germany German, Saudi Arabia Arabic (right-to-left), China Chinese, Kosovo Albanian — detected from their IP country, with browser language as backup. They can override with this dropdown.</div>
+</div>
+
+<div class="cap">Same interface, detected language (core strings)</div>
+<div class="matrix"><table class="rtl">
+<thead><tr><th>English</th><th>Español</th><th>Deutsch</th><th>Русский</th><th>Türkçe</th><th class="ar">العربية</th><th class="zh">中文</th></tr></thead>
+<tbody>
+<tr><td>Dashboard</td><td>Panel</td><td>Übersicht</td><td>Панель</td><td>Panel</td><td class="ar">لوحة التحكم</td><td class="zh">仪表板</td></tr>
+<tr><td>Revenue this month</td><td>Ingresos este mes</td><td>Umsatz diesen Monat</td><td>Доход за месяц</td><td>Bu ayki gelir</td><td class="ar">إيرادات هذا الشهر</td><td class="zh">本月收入</td></tr>
+<tr><td>Bookings</td><td>Reservas</td><td>Buchungen</td><td>Брони­рования</td><td>Rezervasyonlar</td><td class="ar">الحجوزات</td><td class="zh">预订</td></tr>
+<tr><td>Needs attention</td><td>Requiere atención</td><td>Erfordert Aufmerksamkeit</td><td>Требует внимания</td><td>Dikkat gerekiyor</td><td class="ar">يحتاج انتباه</td><td class="zh">需要关注</td></tr>
+<tr><td>Upcoming reservations</td><td>Próximas reservas</td><td>Kommende Reservierungen</td><td>Предстоящие брони</td><td>Yaklaşan rezervasyonlar</td><td class="ar">الحجوزات القادمة</td><td class="zh">即将到来的预订</td></tr>
+<tr><td>Mark returned</td><td>Marcar devuelto</td><td>Als zurückgegeben markieren</td><td>Отметить возврат</td><td>İade edildi işaretle</td><td class="ar">وضع علامة مُرجَع</td><td class="zh">标记已还</td></tr>
+<tr><td>New rental</td><td>Nuevo alquiler</td><td>Neue Vermietung</td><td>Новая аренда</td><td>Yeni kiralama</td><td class="ar">إيجار جديد</td><td class="zh">新建租赁</td></tr>
+</tbody></table></div>
+
+<div class="cap">Right-to-left works automatically (Arabic)</div>
+<div class="panel">
+  <div class="side">
+    <div class="logo">MR</div>
+    <div class="nav">
+      <div class="on">لوحة التحكم</div><div>التقويم</div><div>الإيجارات</div><div>السيارات</div><div>العملاء</div><div>التقارير</div>
+    </div>
+  </div>
+  <div class="main">
+    <h2>لوحة التحكم</h2>
+    <div class="psub">إليك ما يحدث اليوم.</div>
+    <div class="kpis">
+      <div class="kpi hero"><div class="k">إيرادات هذا الشهر</div><div class="v">€4,820</div></div>
+      <div class="kpi"><div class="k">الحجوزات</div><div class="v">38</div></div>
+      <div class="kpi"><div class="k">عملاء جدد</div><div class="v">11</div></div>
+      <div class="kpi"><div class="k">السيارات المستخدمة</div><div class="v">6 / 10</div></div>
+    </div>
+    <div class="attn">يحتاج انتباه · سيارتان متأخرتان عن الإرجاع</div>
+  </div>
+</div>
+</div></body></html>

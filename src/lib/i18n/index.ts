@@ -2,6 +2,16 @@ import { SQ, DEFAULT_LOCALE, RTL_LOCALES, type Locale } from "./dict";
 import { ES } from "./locales/es";
 import { FR } from "./locales/fr";
 import { DE } from "./locales/de";
+import { IT } from "./locales/it";
+import { PT } from "./locales/pt";
+import { NL } from "./locales/nl";
+import { PL } from "./locales/pl";
+import { RU } from "./locales/ru";
+import { TR } from "./locales/tr";
+import { AR } from "./locales/ar";
+import { ZH } from "./locales/zh";
+import { SR } from "./locales/sr";
+import { MK } from "./locales/mk";
 
 export type TFunc = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -9,9 +19,8 @@ export type TFunc = (key: string, vars?: Record<string, string | number>) => str
 // so it needs no entry here. Add a new language = add its file + one line here.
 export const DICTS: Record<string, Record<string, string>> = {
   sq: SQ,
-  es: ES,
-  fr: FR,
-  de: DE,
+  es: ES, fr: FR, de: DE, it: IT, pt: PT, nl: NL, pl: PL, ru: RU,
+  tr: TR, ar: AR, zh: ZH, sr: SR, mk: MK,
 };
 
 // Languages the app can currently display (English first, then every dict we have).

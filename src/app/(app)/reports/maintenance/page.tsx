@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
 import { StatTile } from "../report-ui";
 import type { Vehicle } from "@/lib/types";
+import { kmServiceStatus } from "@/lib/maintenance";
 
 export const dynamic = "force-dynamic";
 
@@ -60,13 +61,36 @@ export default async function MaintenanceReportPage({
           date: ds,
           days,
           overdue: days < 0,
+          sub: formatDate(ds),
+          sortKey: days,
         };
       })
     )
     .filter(Boolean) as any[];
 
-  const upcoming = rows.filter((r) => r.days <= DUE_SOON_DAYS).sort((a, b) => a.days - b.days);
-  const expiringSoon = upcoming.filter((r) => r.days >= 0).length;
+  const kmRows = (vehicles as any[])
+    .map((v) => {
+      const km = kmServiceStatus(v.mileage, v.last_service_km, v.service_interval_km);
+      if (!km || !(km.overdue || km.dueSoon)) return null;
+      return {
+        id: `${v.id}-km`,
+        vid: v.id,
+        name: `${v.make} ${v.model}`,
+        plate: v.plate,
+        item: t("Service"),
+        icon: Wrench,
+        km: true,
+        kmUntil: km.kmUntil,
+        sub: `${km.nextServiceKm.toLocaleString()} km`,
+        overdue: km.overdue,
+        sortKey: km.overdue ? km.kmUntil : 100000 + km.kmUntil,
+      };
+    })
+    .filter(Boolean) as any[];
+  const upcoming = [...rows.filter((r) => r.days <= DUE_SOON_DAYS), ...kmRows].sort(
+    (a, b) => (a.overdue === b.overdue ? (a.sortKey ?? a.days) - (b.sortKey ?? b.days) : a.overdue ? -1 : 1)
+  );
+  const expiringSoon = upcoming.filter((r) => !r.overdue).length;
   const overdue = upcoming.filter((r) => r.overdue).length;
 
   // Cars in service now: status flag, or a block covering today.
@@ -88,6 +112,9 @@ export default async function MaintenanceReportPage({
   }
 
   const badge = (r: any) => {
+    if (r.km) return r.overdue
+      ? { cls: "bg-rose-100 text-rose-700", text: t("{n} km over", { n: -r.kmUntil }) }
+      : { cls: "bg-amber-100 text-amber-700", text: t("in {n} km", { n: r.kmUntil }) };
     if (r.overdue) return { cls: "bg-rose-100 text-rose-700", text: t("{n} days overdue", { n: Math.abs(r.days) }) };
     if (r.days === 0) return { cls: "bg-rose-100 text-rose-700", text: t("Today") };
     if (r.days <= 7) return { cls: "bg-amber-100 text-amber-700", text: t("{n} days left", { n: r.days }) };
@@ -157,7 +184,7 @@ export default async function MaintenanceReportPage({
                     <p className="truncate text-sm font-semibold">
                       {r.name} <span className="font-mono text-[11px] text-muted-foreground">{r.plate}</span>
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">{r.item} · {formatDate(r.date)}</p>
+                    <p className="truncate text-xs text-muted-foreground">{r.item} · {r.sub}</p>
                   </div>
                   <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold", b.cls)}>{b.text}</span>
                 </Link>

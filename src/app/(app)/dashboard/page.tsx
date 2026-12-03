@@ -20,6 +20,7 @@ import { getBusiness } from "@/lib/business";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney, formatDate, formatTime, toDate, rentalDays, remainingCents, effectiveStatus } from "@/lib/format";
 import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
+import { kmServiceStatus } from "@/lib/maintenance";
 import { markReturned } from "../rentals/actions";
 import { getT } from "@/lib/i18n/server";
 import type { TFunc } from "@/lib/i18n";
@@ -164,20 +165,30 @@ export default async function DashboardPage() {
     { key: "inspection_expiry", label: t("Technical inspection") },
     { key: "service_due", label: t("Service") },
   ];
-  const reminders = vehicles
-    .flatMap((v: any) =>
-      MAINT_ITEMS.map((it) => {
-        const ds = v[it.key] as string | null;
-        if (!ds) return null;
-        const days = Math.round((startOfDay(toDate(ds)).getTime() - today0.getTime()) / 86400000);
-        if (days > DUE_SOON_DAYS) return null;
-        return { vehicleId: v.id, name: `${v.make} ${v.model}`, plate: v.plate, item: it.label, date: ds, days, overdue: days < 0 };
-      })
-    )
-    .filter(Boolean)
-    .sort((a: any, b: any) => a.days - b.days) as {
-    vehicleId: string; name: string; plate: string; item: string; date: string; days: number; overdue: boolean;
-  }[];
+  type Reminder = { vehicleId: string; name: string; plate: string; sub: string; badge: string; overdue: boolean; sortKey: number };
+  const reminders: Reminder[] = [];
+  for (const v of vehicles as any[]) {
+    const name = `${v.make} ${v.model}`;
+    for (const it of MAINT_ITEMS) {
+      const ds = v[it.key] as string | null;
+      if (!ds) continue;
+      const days = Math.round((startOfDay(toDate(ds)).getTime() - today0.getTime()) / 86400000);
+      if (days > DUE_SOON_DAYS) continue;
+      const overdue = days < 0;
+      const badge = overdue
+        ? t(days === -1 ? "{n} day overdue" : "{n} days overdue", { n: -days })
+        : days === 0
+        ? t("Today")
+        : t(days === 1 ? "in {n} day" : "in {n} days", { n: days });
+      reminders.push({ vehicleId: v.id, name, plate: v.plate, sub: `${it.label} · ${formatDate(ds)}`, badge, overdue, sortKey: days });
+    }
+    const km = kmServiceStatus(v.mileage, v.last_service_km, v.service_interval_km);
+    if (km && (km.overdue || km.dueSoon)) {
+      const badge = km.overdue ? t("{n} km over", { n: -km.kmUntil }) : t("in {n} km", { n: km.kmUntil });
+      reminders.push({ vehicleId: v.id, name, plate: v.plate, sub: `${t("Service")} · ${km.nextServiceKm.toLocaleString()} km`, badge, overdue: km.overdue, sortKey: km.overdue ? km.kmUntil : 1000 + km.kmUntil });
+    }
+  }
+  reminders.sort((a, b) => (a.overdue === b.overdue ? a.sortKey - b.sortKey : a.overdue ? -1 : 1));
 
   // --- KPI sparkline series (6-month trends) + month-over-month deltas ---
   const { data: clientRows } = await supabase.from("clients").select("created_at");
@@ -485,14 +496,10 @@ export default async function DashboardPage() {
                   <p className="truncate text-sm font-medium">
                     {rm.name} <span className="text-muted-foreground">{rm.plate}</span>
                   </p>
-                  <p className="text-xs text-muted-foreground">{rm.item} · {formatDate(rm.date)}</p>
+                  <p className="text-xs text-muted-foreground">{rm.sub}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${rm.overdue ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-700"}`}>
-                  {rm.overdue
-                    ? t(rm.days === -1 ? "{n} day overdue" : "{n} days overdue", { n: -rm.days })
-                    : rm.days === 0
-                    ? t("Today")
-                    : t(rm.days === 1 ? "in {n} day" : "in {n} days", { n: rm.days })}
+                  {rm.badge}
                 </span>
               </Link>
             ))}
