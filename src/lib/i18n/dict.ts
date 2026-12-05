@@ -1260,4 +1260,13 @@ export const SQ: Record<string, string> = {
   // SEC-02 C — Team rules (PRD M1-01 AC9)
   "A business needs at least one owner.": "Biznesi duhet të ketë të paktën një pronar.",
   "Owners can't be changed or removed here.": "Pronarët nuk mund të ndryshohen ose të hiqen këtu.",
+  // SEC-02 D — money limits (PDR-0008: refunds capped at what was paid; deposit at what is held)
+  "Enter a valid amount.": "Shkruaj një shumë të vlefshme.",
+  "Enter a valid amount greater than zero.": "Shkruaj një shumë të vlefshme, më të madhe se zero.",
+  "Enter a valid date.": "Shkruaj një datë të vlefshme.",
+  "You can't refund more than was paid. Nothing was changed.": "Nuk mund të rimbursosh më shumë se sa është paguar. Asgjë nuk u ndryshua.",
+  "That is more than the deposit still held. Nothing was changed.": "Kjo është më shumë se depozita që mbahet ende. Asgjë nuk u ndryshua.",
+  "This booking already has payments or a deposit, so you can't cancel it. Ask the owner.": "Ky rezervim ka pagesa ose depozitë, prandaj nuk mund ta anulosh. Kërkoja pronarit.",
+  "This booking can no longer be cancelled.": "Ky rezervim nuk mund të anulohet më.",
+  "The rental was created, but the payment was not saved. Record it again.": "Qiraja u krijua, por pagesa nuk u ruajt. Regjistroje pagesën përsëri.",
 };

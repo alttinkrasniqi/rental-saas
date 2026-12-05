@@ -86,3 +86,23 @@ export async function authorizeOrRedirect(
   if (target || !ctx) redirect(target ?? withToast(backPath, "forbidden"));
   return ctx;
 }
+
+/**
+ * Button-style actions: `ctx.assertOwns` or redirect back with a toast
+ * (`not_found` for a foreign/unknown id, `failed` when the check itself failed).
+ * The redirect happens OUTSIDE the try, so it is never swallowed.
+ */
+export async function ownsOrRedirect(
+  ctx: Pick<AuthzContext, "assertOwns">,
+  table: Parameters<AuthzContext["assertOwns"]>[0],
+  id: unknown,
+  backPath: string,
+): Promise<void> {
+  let target: string | null = null;
+  try {
+    await ctx.assertOwns(table, id);
+  } catch (e) {
+    target = withToast(backPath, isAuthzError(e) && e.code === "NOT_FOUND" ? "not_found" : "failed");
+  }
+  if (target) redirect(target);
+}

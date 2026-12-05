@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
+import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
+import { logAudit } from "@/lib/audit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VehicleStatusBadge, RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -19,31 +21,29 @@ import { cn } from "@/lib/utils";
 
 // Permanently delete a car. Because rentals reference the car, we remove the
 // car's rentals (and their payments) first, then the car itself.
+// SEC-02 D: owner only, until DAT-01 2a removes this action (ADR-0006 — it
+// hard-deletes payments; archive is the intended path). Each step is checked.
 async function deleteVehicleAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  const back = /^[0-9a-f-]{36}$/i.test(id) ? `/cars/${id}` : "/cars";
+  const ctx = await authorizeOrRedirect("owner", back, { action: "deleteVehicleAction" });
+  await ownsOrRedirect(ctx, "vehicles", id, back);
   const supabase = await createClient();
-  // Defense-in-depth: confirm the car belongs to the caller before touching rows.
-  const { requireBusiness } = await import("@/lib/business");
-  const business = await requireBusiness();
-  const { data: own } = await supabase
-    .from("vehicles")
-    .select("id")
-    .eq("id", id)
-    .eq("business_id", business.id)
-    .maybeSingle();
-  if (!own) return;
+  const bid = ctx.businessId;
 
-  const { data: rs } = await supabase.from("rentals").select("id").eq("vehicle_id", id);
-  const ids = (rs ?? []).map((r: any) => r.id);
+  const rs = await supabase.from("rentals").select("id").eq("vehicle_id", id).eq("business_id", bid);
+  if (rs.error) redirect(withToast(back, "failed"));
+  const ids = (rs.data ?? []).map((r: any) => r.id);
   if (ids.length) {
-    await supabase.from("payments").delete().in("rental_id", ids);
-    await supabase.from("rentals").delete().eq("vehicle_id", id);
+    const p = await supabase.from("payments").delete().in("rental_id", ids).eq("business_id", bid);
+    if (p.error) redirect(withToast(back, "failed"));
+    const r = await supabase.from("rentals").delete().eq("vehicle_id", id).eq("business_id", bid);
+    if (r.error) redirect(withToast(back, "failed"));
   }
-  await supabase.from("vehicles").delete().eq("id", id).eq("business_id", business.id);
-  const { logAudit } = await import("@/lib/audit");
-  await logAudit({ action: "car_deleted", entity: "car", entityId: id, businessId: business.id });
+  const v = await supabase.from("vehicles").delete().eq("id", id).eq("business_id", bid).select("id");
+  if (v.error || !Array.isArray(v.data) || v.data.length !== 1) redirect(withToast(back, "failed"));
+  await logAudit({ action: "car_deleted", entity: "car", entityId: id, ctx, metadata: { rentals_deleted: ids.length } });
   revalidatePath("/cars");
   revalidatePath("/dashboard");
   redirect("/cars");

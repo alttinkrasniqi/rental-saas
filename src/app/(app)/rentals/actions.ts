@@ -4,6 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireBusiness } from "@/lib/business";
+import { authorize, isAuthzError, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
+import { logAudit } from "@/lib/audit";
+import {
+  CANCELLABLE_STATUSES,
+  cleanText,
+  depositOutstandingCents,
+  parseAmountCents,
+  parseIsoDate,
+  parseOptionalAmountCents,
+  refundLimitCents,
+  rentalHasMoney,
+} from "@/lib/money-rules";
 import { numberToCents, rentalDays, formatMoney } from "@/lib/format";
 import { evalPromo } from "@/lib/promo";
 import { isOverlapViolation } from "@/lib/db-errors";
@@ -80,13 +93,41 @@ export async function createRental(
   _prev: RentalFormState,
   formData: FormData
 ): Promise<RentalFormState> {
-  const business = await requireBusiness();
-  const supabase = await createClient();
-
   const clientId = String(formData.get("client_id") || "");
   const vehicleId = String(formData.get("vehicle_id") || "");
+
+  // SEC-02 D: `rentals`, the car and client must be this business's, and money
+  // taken up front (payment or deposit) also needs `payments.record`.
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("rentals", { action: "createRental" });
+    if (vehicleId) await ctx.assertOwns("vehicles", vehicleId);
+    if (clientId && clientId !== "__new__") await ctx.assertOwns("clients", clientId);
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+  const business = ctx.business;
+  const supabase = await createClient();
+
   if (!clientId) return { error: "Please choose a client." };
   if (!vehicleId) return { error: "Please choose a car." };
+
+  const depositIn = parseOptionalAmountCents(formData.get("deposit"));
+  const paidIn = parseOptionalAmountCents(formData.get("paid"));
+  if (!depositIn.ok || !paidIn.ok) return { error: (await getT())("Enter a valid amount.") };
+  const depositCents = depositIn.cents;
+  const paidCents = paidIn.cents;
+  if (paidCents > 0 || depositCents > 0) {
+    try {
+      await authorize("payments.record", { action: "createRental" });
+    } catch (e) {
+      const error = await actionErrorMessage(e);
+      if (error) return { error };
+      throw e;
+    }
+  }
 
   // Support creating a brand-new client inline from the rental form.
   let resolvedClientId = clientId;
@@ -181,8 +222,6 @@ export async function createRental(
   // Open-ended: keep total at 0 now (it adds up on return); extras are re-added then.
   const grandTotalCents = openEnded ? 0 : finalTotalCents + extrasCents;
 
-  const depositCents = moneyToCents(formData.get("deposit"));
-  const paidCents = moneyToCents(formData.get("paid"));
   const method = String(formData.get("payment_method") || "").trim() || null;
   const notes = String(formData.get("notes") || "").trim() || null;
 
@@ -205,7 +244,8 @@ export async function createRental(
       promo_code: promoCode,
       extras,
       deposit_cents: depositCents,
-      paid_cents: paidCents,
+      // Ledger first: the paid total is raised only after the payment line is saved.
+      paid_cents: 0,
       payment_method: method,
       notes,
     })
@@ -231,19 +271,40 @@ export async function createRental(
       .eq("business_id", business.id);
   }
 
+  let paymentSaved = true;
   if (paidCents > 0) {
-    await supabase.from("payments").insert({
-      business_id: business.id,
-      rental_id: inserted.id,
-      amount_cents: paidCents,
-      method,
-    });
+    const pay = await supabase
+      .from("payments")
+      .insert({
+        business_id: business.id,
+        rental_id: inserted.id,
+        amount_cents: paidCents,
+        kind: "payment",
+        method,
+      })
+      .select("id");
+    paymentSaved = !pay.error && Array.isArray(pay.data) && pay.data.length === 1;
+    if (paymentSaved) {
+      if ((await shiftPaidCents(supabase, business.id, inserted.id, paidCents)) !== "ok") {
+        console.error("[payments] paid total not updated after payment (ledger row saved)");
+      }
+      await logAudit({
+        action: "payment_recorded",
+        entity: "rental",
+        entityId: inserted.id,
+        ctx,
+        metadata: { amount_cents: paidCents, kind: "payment", method, at: "create" },
+      });
+    } else {
+      console.error("[payments] upfront payment failed:", pay.error?.code ?? "no row");
+    }
   }
 
   await supabase
     .from("vehicles")
     .update({ status: status === "ACTIVE" ? "RENTED" : "RESERVED", updated_at: now.toISOString() })
-    .eq("id", vehicleId);
+    .eq("id", vehicleId)
+    .eq("business_id", business.id);
 
   // Best-effort confirmation email to the client.
   try {
@@ -271,42 +332,107 @@ export async function createRental(
   revalidatePath("/rentals");
   revalidatePath("/calendar");
   revalidatePath("/dashboard");
-  redirect(`/rentals/${inserted.id}?toast=created`);
+  // Honest: the rental exists, but the upfront payment did not save.
+  redirect(`/rentals/${inserted.id}?toast=${paymentSaved ? "created" : "payment_failed"}`);
+}
+
+// ---- SEC-02 phase D: money actions -----------------------------------------
+// Every money action: authorize(capability) first → the rental id must belong
+// to the caller's business → the amount is parsed and checked on the server →
+// each write is checked (affected rows), never a raw database message.
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function rentalBack(id: string): string {
+  return UUID_RE.test(id) ? `/rentals/${id}` : "/rentals";
+}
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+type ShiftResult = "ok" | "refused" | "failed";
+
+// Moves the cached `rentals.paid_cents` by `delta` with a compare-and-swap
+// (update … where paid_cents = <value just read>), retried a few times, so two
+// payments at the same moment can't overwrite each other (no lost update).
+// `allow(current)` is re-checked on every attempt (the refund limit).
+// The `payments` rows stay the record; this is the cached total only.
+async function shiftPaidCents(
+  supabase: Db,
+  businessId: string,
+  rentalId: string,
+  delta: number,
+  allow?: (current: number) => boolean
+): Promise<ShiftResult> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data, error } = await supabase
+      .from("rentals")
+      .select("paid_cents")
+      .eq("id", rentalId)
+      .eq("business_id", businessId)
+      .maybeSingle();
+    if (error || !data) return "failed";
+    const raw = (data as any).paid_cents;
+    const current = typeof raw === "number" && Number.isSafeInteger(raw) ? raw : 0;
+    if (allow && !allow(current)) return "refused";
+    let q = supabase
+      .from("rentals")
+      .update({ paid_cents: current + delta, updated_at: new Date().toISOString() })
+      .eq("id", rentalId)
+      .eq("business_id", businessId);
+    q = raw === null || raw === undefined ? q.is("paid_cents", null) : q.eq("paid_cents", raw);
+    const upd = await q.select("id");
+    if (upd.error) return "failed";
+    if (Array.isArray(upd.data) && upd.data.length === 1) return "ok";
+    // Someone changed the total in between — read again and retry.
+  }
+  return "failed";
+}
+
+// "Date received" from the form: empty → now; a real YYYY-MM-DD → noon that day.
+function paidAtFrom(v: FormDataEntryValue | null): string | null {
+  const raw = String(v ?? "").trim();
+  if (!raw) return new Date().toISOString();
+  const day = parseIsoDate(raw);
+  return day ? new Date(`${day}T12:00:00`).toISOString() : null;
 }
 
 export async function recordPayment(formData: FormData) {
-  const business = await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
-  const amount = moneyToCents(formData.get("amount"));
-  const method = String(formData.get("method") || "").trim() || null;
-  if (!rentalId || amount <= 0) return;
+  const back = rentalBack(rentalId);
+  const ctx = await authorizeOrRedirect("payments.record", back, { action: "recordPayment" });
+  await ownsOrRedirect(ctx, "rentals", rentalId, back);
 
-  // The date the money was actually received (defaults to today). This is what
-  // revenue is counted by everywhere, so a payment taken today for an older
-  // rental lands in today's month — consistently on the dashboard and reports.
-  const paidOn = String(formData.get("paid_on") || "").trim();
-  const paidAtIso = paidOn ? new Date(`${paidOn}T12:00:00`).toISOString() : new Date().toISOString();
+  const amount = parseAmountCents(formData.get("amount"));
+  if (!amount.ok) redirect(withToast(back, "invalid_amount"));
+  const paidAtIso = paidAtFrom(formData.get("paid_on"));
+  if (!paidAtIso) redirect(withToast(back, "invalid_date"));
+  const method = cleanText(formData.get("method"), 40);
+  const supabase = await createClient();
 
-  const { data: rental } = await supabase
-    .from("rentals")
-    .select("paid_cents")
-    .eq("id", rentalId)
-    .single();
-  if (!rental) return;
+  // The ledger line first — it is the record of the money.
+  const ins = await supabase
+    .from("payments")
+    .insert({
+      business_id: ctx.businessId,
+      rental_id: rentalId,
+      amount_cents: amount.cents,
+      kind: "payment",
+      method,
+      paid_at: paidAtIso,
+    })
+    .select("id");
+  if (ins.error || !Array.isArray(ins.data) || ins.data.length !== 1) {
+    console.error("[payments] record failed:", ins.error?.code ?? "no row");
+    redirect(withToast(back, "failed"));
+  }
+  const shifted = await shiftPaidCents(supabase, ctx.businessId, rentalId, amount.cents);
+  if (shifted !== "ok") console.error("[payments] paid total not updated after payment (ledger row saved)");
 
-  await supabase.from("payments").insert({
-    business_id: business.id,
-    rental_id: rentalId,
-    amount_cents: amount,
-    kind: "payment",
-    method,
-    paid_at: paidAtIso,
+  await logAudit({
+    action: "payment_recorded",
+    entity: "rental",
+    entityId: rentalId,
+    ctx,
+    metadata: { amount_cents: amount.cents, kind: "payment", method },
   });
-  await supabase
-    .from("rentals")
-    .update({ paid_cents: (rental.paid_cents ?? 0) + amount, updated_at: new Date().toISOString() })
-    .eq("id", rentalId);
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/dashboard");
@@ -317,41 +443,66 @@ export async function recordPayment(formData: FormData) {
 // Record money given back to the client (or a manual correction). Append-only:
 // instead of editing a past payment, we add a NEW negative line item, so the
 // history stays intact and the day's revenue drops by the amount refunded.
-// `kind` is 'refund' (money back) or 'adjustment' (a signed correction).
+// `kind` is 'refund' (money back) or 'adjustment' (a correction).
+// PDR-0008: needs `payments.refund`; capped at what was actually paid (net of
+// earlier refunds/corrections) — never more.
 export async function recordRefund(formData: FormData) {
-  const business = await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
-  const amount = moneyToCents(formData.get("amount"));
-  const method = String(formData.get("method") || "").trim() || null;
-  const note = String(formData.get("note") || "").trim() || null;
+  const back = rentalBack(rentalId);
+  const ctx = await authorizeOrRedirect("payments.refund", back, { action: "recordRefund" });
+  await ownsOrRedirect(ctx, "rentals", rentalId, back);
+
+  const amount = parseAmountCents(formData.get("amount"));
+  if (!amount.ok) redirect(withToast(back, "invalid_amount"));
+  const paidAtIso = paidAtFrom(formData.get("paid_on"));
+  if (!paidAtIso) redirect(withToast(back, "invalid_date"));
+  const method = cleanText(formData.get("method"), 40);
+  const note = cleanText(formData.get("note"), 500);
   const kind = String(formData.get("kind") || "refund") === "adjustment" ? "adjustment" : "refund";
-  if (!rentalId || amount <= 0) return;
+  const supabase = await createClient();
 
-  const paidOn = String(formData.get("paid_on") || "").trim();
-  const paidAtIso = paidOn ? new Date(`${paidOn}T12:00:00`).toISOString() : new Date().toISOString();
+  const ledger = await supabase
+    .from("payments")
+    .select("amount_cents")
+    .eq("rental_id", rentalId)
+    .eq("business_id", ctx.businessId);
+  if (ledger.error) redirect(withToast(back, "failed"));
+  const rows = (ledger.data ?? []) as { amount_cents: unknown }[];
 
-  const { data: rental } = await supabase
-    .from("rentals")
-    .select("paid_cents")
-    .eq("id", rentalId)
-    .single();
-  if (!rental) return;
+  // Reserve the amount on the cached total first (compare-and-swap, limit
+  // re-checked each attempt) so two refunds at once can't both pass the limit.
+  const reserved = await shiftPaidCents(supabase, ctx.businessId, rentalId, -amount.cents, (current) =>
+    amount.cents <= refundLimitCents(current, rows)
+  );
+  if (reserved === "refused") redirect(withToast(back, "refund_over"));
+  if (reserved !== "ok") redirect(withToast(back, "failed"));
 
-  // Negative line: money leaving the rental balance.
-  await supabase.from("payments").insert({
-    business_id: business.id,
-    rental_id: rentalId,
-    amount_cents: -amount,
-    kind,
-    method,
-    note,
-    paid_at: paidAtIso,
+  const ins = await supabase
+    .from("payments")
+    .insert({
+      business_id: ctx.businessId,
+      rental_id: rentalId,
+      amount_cents: -amount.cents,
+      kind,
+      method,
+      note,
+      paid_at: paidAtIso,
+    })
+    .select("id");
+  if (ins.error || !Array.isArray(ins.data) || ins.data.length !== 1) {
+    // Put the reserved amount back; nothing was refunded.
+    const undo = await shiftPaidCents(supabase, ctx.businessId, rentalId, amount.cents);
+    console.error("[payments] refund failed:", ins.error?.code ?? "no row", undo === "ok" ? "" : "(paid total not restored)");
+    redirect(withToast(back, "failed"));
+  }
+
+  await logAudit({
+    action: "refund_recorded",
+    entity: "rental",
+    entityId: rentalId,
+    ctx,
+    metadata: { amount_cents: amount.cents, kind, method },
   });
-  await supabase
-    .from("rentals")
-    .update({ paid_cents: (rental.paid_cents ?? 0) - amount, updated_at: new Date().toISOString() })
-    .eq("id", rentalId);
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/dashboard");
@@ -362,40 +513,51 @@ export async function recordRefund(formData: FormData) {
 // Move money OUT of the held deposit: either returned to the client or kept to
 // cover damage/fuel/late. Recorded in deposit_transactions (separate from the
 // rental balance and from revenue). Never overwrites — each movement is a row.
+// PDR-0008: needs `payments.refund`; never more than the deposit still held
+// (refused with a message — it used to be cut down silently).
 export async function moveDeposit(formData: FormData) {
-  const business = await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
-  const amount = moneyToCents(formData.get("amount"));
-  const kind = String(formData.get("kind") || "") === "deduction" ? "deduction" : "return";
-  const reason = String(formData.get("reason") || "").trim() || null;
-  if (!rentalId || amount <= 0) return;
+  const back = rentalBack(rentalId);
+  const ctx = await authorizeOrRedirect("payments.refund", back, { action: "moveDeposit" });
+  await ownsOrRedirect(ctx, "rentals", rentalId, back);
 
-  // Guard: never let more leave the pot than is actually held.
-  const { data: rental } = await supabase
-    .from("rentals")
-    .select("deposit_cents")
-    .eq("id", rentalId)
-    .single();
-  if (!rental) return;
+  const kindRaw = String(formData.get("kind") || "");
+  if (kindRaw !== "return" && kindRaw !== "deduction") redirect(withToast(back, "failed"));
+  const kind = kindRaw as "return" | "deduction";
+  const amount = parseAmountCents(formData.get("amount"));
+  if (!amount.ok) redirect(withToast(back, "invalid_amount"));
+  const reason = cleanText(formData.get("reason"), 200);
+  const supabase = await createClient();
 
-  const { data: txRows } = await supabase
+  const [rental, moves] = await Promise.all([
+    supabase.from("rentals").select("deposit_cents").eq("id", rentalId).eq("business_id", ctx.businessId).maybeSingle(),
+    supabase.from("deposit_transactions").select("amount_cents").eq("rental_id", rentalId).eq("business_id", ctx.businessId),
+  ]);
+  if (rental.error || !rental.data || moves.error) redirect(withToast(back, "failed"));
+  const outstanding = depositOutstandingCents((rental.data as any).deposit_cents, (moves.data ?? []) as any[]);
+  if (amount.cents > outstanding) redirect(withToast(back, "deposit_over"));
+
+  const ins = await supabase
     .from("deposit_transactions")
-    .select("amount_cents")
-    .eq("rental_id", rentalId);
-  const alreadyOut = (txRows ?? []).reduce((s: number, x: any) => s + (x.amount_cents ?? 0), 0);
-  const outstanding = Math.max(0, (rental.deposit_cents ?? 0) - alreadyOut);
-  const capped = Math.min(amount, outstanding);
-  if (capped <= 0) {
-    redirect(`/rentals/${rentalId}?toast=deposit`);
+    .insert({
+      business_id: ctx.businessId,
+      rental_id: rentalId,
+      kind,
+      amount_cents: amount.cents,
+      reason,
+    })
+    .select("id");
+  if (ins.error || !Array.isArray(ins.data) || ins.data.length !== 1) {
+    console.error("[deposit] move failed:", ins.error?.code ?? "no row");
+    redirect(withToast(back, "failed"));
   }
 
-  await supabase.from("deposit_transactions").insert({
-    business_id: business.id,
-    rental_id: rentalId,
-    kind,
-    amount_cents: capped,
-    reason,
+  await logAudit({
+    action: kind === "return" ? "deposit_returned" : "deposit_kept",
+    entity: "rental",
+    entityId: rentalId,
+    ctx,
+    metadata: { amount_cents: amount.cents, reason },
   });
 
   revalidatePath(`/rentals/${rentalId}`);
@@ -506,29 +668,75 @@ export async function extendRental(
   redirect(`/rentals/${rentalId}?toast=saved`);
 }
 
+// Cancel a booking (PDR-0008): `rentals` for a booking with no money on it;
+// one with any payment, paid total, deposit or deposit movement also needs
+// `rentals.void` (owner/manager by default) — then the refund/keep decision is
+// recorded separately. Only RESERVED/ACTIVE bookings can be cancelled.
+// The optional reason is kept in the activity log until DAT-01 2b adds columns
+// (the reason becomes required with DAT-01 2a, together with the form field).
 export async function cancelRental(formData: FormData) {
-  await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("id") || "");
-  if (!rentalId) return;
+  const back = rentalBack(rentalId);
+  const ctx = await authorizeOrRedirect("rentals", back, { action: "cancelRental" });
+  await ownsOrRedirect(ctx, "rentals", rentalId, back);
+  const reason = cleanText(formData.get("reason"), 500);
+  const supabase = await createClient();
 
-  const { data: rental } = await supabase
-    .from("rentals")
-    .select("vehicle_id")
-    .eq("id", rentalId)
-    .single();
+  const [rental, pays, moves] = await Promise.all([
+    supabase
+      .from("rentals")
+      .select("status, vehicle_id, paid_cents, deposit_cents")
+      .eq("id", rentalId)
+      .eq("business_id", ctx.businessId)
+      .maybeSingle(),
+    supabase.from("payments").select("id").eq("rental_id", rentalId).eq("business_id", ctx.businessId).limit(1),
+    supabase.from("deposit_transactions").select("id").eq("rental_id", rentalId).eq("business_id", ctx.businessId).limit(1),
+  ]);
+  if (rental.error || !rental.data || pays.error || moves.error) redirect(withToast(back, "failed"));
+  const r = rental.data as { status: string; vehicle_id: string | null; paid_cents: unknown; deposit_cents: unknown };
+  if (!(CANCELLABLE_STATUSES as readonly string[]).includes(r.status)) redirect(withToast(back, "not_cancellable"));
 
-  await supabase
+  const hasMoney = rentalHasMoney({
+    paidCents: r.paid_cents,
+    depositCents: r.deposit_cents,
+    paymentRows: (pays.data ?? []).length,
+    depositMovements: (moves.data ?? []).length,
+  });
+  if (hasMoney) {
+    // Second guard: logs the refusal for the owner like any other.
+    let refused: string | null = null;
+    try {
+      await authorize("rentals.void", { action: "cancelRental" });
+    } catch (e) {
+      refused = isAuthzError(e) && (e.code === "FORBIDDEN" || e.code === "OWNER_ONLY") ? "cancel_paid" : "failed";
+    }
+    if (refused) redirect(withToast(back, refused));
+  }
+
+  const upd = await supabase
     .from("rentals")
     .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
-    .eq("id", rentalId);
+    .eq("id", rentalId)
+    .eq("business_id", ctx.businessId)
+    .in("status", [...CANCELLABLE_STATUSES])
+    .select("id");
+  if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
 
-  if (rental?.vehicle_id) {
+  if (r.vehicle_id) {
     await supabase
       .from("vehicles")
       .update({ status: "AVAILABLE", updated_at: new Date().toISOString() })
-      .eq("id", rental.vehicle_id);
+      .eq("id", r.vehicle_id)
+      .eq("business_id", ctx.businessId);
   }
+
+  await logAudit({
+    action: "rental_cancelled",
+    entity: "rental",
+    entityId: rentalId,
+    ctx,
+    metadata: { previous_status: r.status, had_money: hasMoney, reason },
+  });
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/rentals");

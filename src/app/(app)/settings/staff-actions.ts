@@ -196,20 +196,22 @@ export async function updateStaffPermissions(formData: FormData) {
   const ctx = await authorizeOrRedirect("owner", TEAM, { action: "updateStaffPermissions" });
   const membershipId = String(formData.get("membership_id") || "");
   if (!membershipId) redirect(withToast(TEAM, "failed"));
+  // QA-C D-1: pin the membership to the caller's business BEFORE anything is
+  // logged, so a foreign membership id never lands in this business's log.
+  const admin = createAdminClient();
+  const r = await loadTarget(admin, ctx.businessId, membershipId);
+  if ("toast" in r) redirect(withToast(TEAM, r.toast));
   const parsed = parseAccessForm(formData.entries(), "perm_");
   if (!parsed.ok) {
     await logAudit({
       action: "permission_change_refused",
       entity: "membership",
-      entityId: isUuid(membershipId) ? membershipId : undefined,
+      entityId: r.target.id,
       ctx,
       metadata: { rejected: parsed.rejected.slice(0, 20).map((k) => k.slice(0, 40)) },
     });
     redirect(withToast(TEAM, "failed"));
   }
-  const admin = createAdminClient();
-  const r = await loadTarget(admin, ctx.businessId, membershipId);
-  if ("toast" in r) redirect(withToast(TEAM, r.toast));
   const perms = buildAccessMap(parsed, r.target.permissions);
   const diff = accessDiff(r.target.permissions, perms);
   const { data, error } = await admin
