@@ -193,6 +193,14 @@ describe("Team — membership ids pinned to the caller's business", () => {
     expect(member(M_FOREIGN)).toEqual({ id: M_FOREIGN, business_id: OTHER_BIZ, user_id: "y", role: "staff", permissions: null });
   });
 
+  it("QA-C D-1: owner-only key on ANOTHER business's member → failed, nothing logged here (membership pinned first)", async () => {
+    await expect(staff.updateStaffPermissions(fd({ membership_id: M_FOREIGN, perm_rentals: "on", perm_team: "on" }))).rejects.toThrow(
+      "REDIRECT:/team?toast=failed"
+    );
+    expect(db.audit).toEqual([]);
+    expect(member(M_FOREIGN)).toEqual({ id: M_FOREIGN, business_id: OTHER_BIZ, user_id: "y", role: "staff", permissions: null });
+  });
+
   it("non-uuid membership id → failed, no query", async () => {
     await expect(staff.removeStaff(fd({ membership_id: "1 or 1=1" }))).rejects.toThrow("REDIRECT:/team?toast=failed");
   });

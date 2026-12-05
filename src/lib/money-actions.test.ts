@@ -1,0 +1,591 @@
+// SEC-02 phase D — money actions: payments, refunds, deposits, cancel with/without
+// money, expenses, fines, invoices, revenue goal, and the owner-only hard deletes.
+// The guard runs the REAL decision table (authz.ts decide/decideAny) for an
+// owner / manager / agent ("staff") of business A, so these tests also pin the
+// PDR-0008 defaults per role. In-memory tables stand in for Supabase.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const BIZ = "11111111-1111-4111-8111-111111111111";
+const OTHER = "22222222-2222-4222-8222-222222222222";
+const UID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const R = "66666666-6666-4666-8666-666666666666"; // rental of BIZ
+const R_FOREIGN = "77777777-7777-4777-8777-777777777777"; // rental of OTHER
+const CAR = "33333333-3333-4333-8333-333333333333";
+const CAR_FOREIGN = "44444444-4444-4444-8444-444444444444";
+const CLIENT = "55555555-5555-4555-8555-555555555555";
+const EXP = "88888888-8888-4888-8888-888888888888";
+const FINE = "99999999-9999-4999-8999-999999999999";
+
+type Row = Record<string, any>;
+const db = {
+  tables: {} as Record<string, Row[]>,
+  failInsert: new Set<string>(),
+  failSelect: new Set<string>(),
+  // Simulates another request changing paid_cents between read and write (CAS miss).
+  casInterference: 0,
+  audit: [] as any[],
+  seq: 0,
+};
+
+function query(table: string) {
+  const filters: ((r: Row) => boolean)[] = [];
+  let op: "select" | "update" | "delete" | "insert" = "select";
+  let patch: any = null;
+  let lim: number | null = null;
+  const rows = () => (db.tables[table] ??= []);
+  const run = () => {
+    if (op === "select" && db.failSelect.has(table)) return { data: null, error: { code: "XX000", message: "boom" } };
+    if (op === "insert") {
+      if (db.failInsert.has(table)) return { data: null, error: { code: "23514", message: "raw db text" } };
+      const list = (Array.isArray(patch) ? patch : [patch]).map((p: Row) => ({ id: `00000000-0000-4000-8000-${String(++db.seq).padStart(12, "0")}`, ...p }));
+      rows().push(...list);
+      return { data: list.map((r: Row) => ({ ...r })), error: null };
+    }
+    if (op === "update" && table === "rentals" && "paid_cents" in patch && db.casInterference > 0) {
+      db.casInterference--;
+      for (const r of rows()) if (filters.every((f) => f(r))) r.paid_cents += 1; // someone else wrote first
+    }
+    let hit = rows().filter((r) => filters.every((f) => f(r)));
+    if (op === "update") for (const r of hit) Object.assign(r, patch);
+    if (op === "delete") db.tables[table] = rows().filter((r) => !hit.includes(r));
+    if (lim !== null) hit = hit.slice(0, lim);
+    return { data: hit.map((r) => ({ ...r })), error: null };
+  };
+  const q: any = {
+    select: () => q,
+    update: (p: any) => ((op = "update"), (patch = p), q),
+    delete: () => ((op = "delete"), q),
+    insert: (p: any) => ((op = "insert"), (patch = p), q),
+    eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
+    neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
+    in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
+    is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), q),
+    not: (c: string, _o: string, v: unknown) => (filters.push((r) => (r[c] ?? null) !== v), q),
+    lte: () => q,
+    gte: () => q,
+    lt: () => q,
+    gt: () => q,
+    limit: (n: number) => ((lim = n), q),
+    order: (c: string, o?: { ascending?: boolean }) => ((sortBy = { c, asc: o?.ascending !== false }), q),
+    maybeSingle: async () => {
+      const r = sorted(run());
+      return { data: Array.isArray(r.data) ? r.data[0] ?? null : null, error: r.error };
+    },
+    single: async () => {
+      const r = sorted(run());
+      return { data: Array.isArray(r.data) ? r.data[0] ?? null : null, error: r.error };
+    },
+    then: (a: any, b: any) => Promise.resolve(sorted(run())).then(a, b),
+  };
+  let sortBy: { c: string; asc: boolean } | null = null;
+  const sorted = (r: { data: any; error: any }) => {
+    if (sortBy && Array.isArray(r.data)) {
+      const { c, asc } = sortBy;
+      r.data.sort((x: Row, y: Row) => ((x[c] ?? 0) - (y[c] ?? 0)) * (asc ? 1 : -1));
+    }
+    return r;
+  };
+  return q;
+}
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: UID } }, error: null }) },
+    from: (t: string) => query(t),
+  }),
+}));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t) }) }));
+vi.mock("@/lib/audit", () => ({ logAudit: async (x: any) => void db.audit.push(x) }));
+vi.mock("@/lib/notify", () => ({ notifyBookingConfirmed: async () => {} }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  },
+}));
+vi.mock("@/lib/i18n/server", () => ({ getT: async () => (k: string) => k }));
+
+// The guard: real decision table, stubbed data loading.
+const who = { role: "owner" as string, overrides: null as unknown, roleDefaults: null as unknown, calls: [] as any[] };
+vi.mock("@/lib/authorize", async () => {
+  const actual = await vi.importActual<typeof import("./authorize")>("./authorize");
+  const authz = await vi.importActual<typeof import("./authz")>("./authz");
+  return {
+    ...actual,
+    authorize: async (need: any, opts?: { action?: string }) => {
+      const caps = Array.isArray(need) ? need : [need];
+      who.calls.push({ caps: need, action: opts?.action });
+      const tenant = { kind: "one" as const, businessId: BIZ, role: who.role, overrides: who.overrides, viaOwnerFallback: false };
+      const d = authz.decideAny(tenant, caps, who.roleDefaults);
+      if (!d.ok) {
+        db.audit.push({ action: "permission_denied", metadata: { action: opts?.action, capability: caps.join("|"), code: d.code } });
+        throw new actual.AuthzError(d.code);
+      }
+      return {
+        userId: UID,
+        businessId: BIZ,
+        business: (db.tables.businesses ?? []).find((b) => b.id === BIZ),
+        role: who.role,
+        viaOwnerFallback: false,
+        can: (c: any) => authz.decide(tenant, c, who.roleDefaults).ok,
+        assertOwns: async (table: string, id: unknown) => {
+          const row = (db.tables[table] ?? []).find((r) => r.id === id && r.business_id === BIZ);
+          if (!row) throw new actual.AuthzError("NOT_FOUND");
+        },
+      };
+    },
+  };
+});
+
+import * as rentals from "@/app/(app)/rentals/actions";
+import * as expenses from "@/app/(app)/expenses/actions";
+import * as fines from "@/app/(app)/fines/actions";
+import * as invoices from "@/app/(app)/invoices/actions";
+import * as invoice from "@/app/invoice/[id]/actions";
+import * as goal from "@/app/(app)/dashboard/goal-actions";
+import { AUTHZ_ERROR_KEYS } from "./action-errors";
+
+function fd(entries: Record<string, string> = {}): FormData {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) f.set(k, v);
+  return f;
+}
+const rental = () => db.tables.rentals.find((r) => r.id === R)!;
+const pays = () => db.tables.payments.filter((p) => p.rental_id === R);
+const deps = () => db.tables.deposit_transactions.filter((p) => p.rental_id === R);
+const audits = (action: string) => db.audit.filter((a) => a.action === action);
+const back = `/rentals/${R}`;
+
+function seed(opts: { paid?: number; deposit?: number; status?: string } = {}) {
+  const paid = opts.paid ?? 0;
+  db.tables = {
+    businesses: [{ id: BIZ, owner_id: UID, name: "A", currency: "EUR" }],
+    rentals: [
+      { id: R, business_id: BIZ, vehicle_id: CAR, client_id: CLIENT, status: opts.status ?? "RESERVED", paid_cents: paid, deposit_cents: opts.deposit ?? 0, invoice_no: null, total_cents: 30000 },
+      { id: R_FOREIGN, business_id: OTHER, vehicle_id: CAR_FOREIGN, client_id: null, status: "RESERVED", paid_cents: 9999, deposit_cents: 5000, invoice_no: null },
+    ],
+    payments: paid > 0 ? [{ id: "p0", business_id: BIZ, rental_id: R, amount_cents: paid, kind: "payment" }] : [],
+    deposit_transactions: [],
+    vehicles: [
+      { id: CAR, business_id: BIZ, status: "RESERVED" },
+      { id: CAR_FOREIGN, business_id: OTHER, status: "RESERVED" },
+    ],
+    clients: [{ id: CLIENT, business_id: BIZ, full_name: "C" }],
+    expenses: [{ id: EXP, business_id: BIZ, amount_cents: 1500, category: "fuel", expense_date: "2026-12-01" }],
+    traffic_fines: [{ id: FINE, business_id: BIZ, amount_cents: 4000, status: "new", fine_date: "2026-12-01" }],
+    maintenance_blocks: [],
+    promo_codes: [],
+  };
+}
+
+beforeEach(() => {
+  who.role = "owner";
+  who.overrides = null;
+  who.roleDefaults = null;
+  who.calls = [];
+  db.failInsert = new Set();
+  db.failSelect = new Set();
+  db.casInterference = 0;
+  db.audit = [];
+  db.seq = 0;
+  seed();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+// ---------------------------------------------------------------------------
+describe("recordPayment — payments.record (owner, manager, agent)", () => {
+  it.each(["owner", "manager", "staff"])("%s records a payment: ledger line + paid total + activity log", async (role) => {
+    who.role = role;
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "50", method: "CASH", paid_on: "2026-12-01" }))).rejects.toThrow(
+      `REDIRECT:${back}?toast=payment`
+    );
+    expect(pays()).toEqual([expect.objectContaining({ amount_cents: 5000, kind: "payment", business_id: BIZ })]);
+    expect(rental().paid_cents).toBe(5000);
+    expect(audits("payment_recorded")).toHaveLength(1);
+    expect(who.calls[0]).toEqual({ caps: "payments.record", action: "recordPayment" });
+  });
+
+  it("agent with payments.record switched off → refused, nothing written", async () => {
+    who.role = "staff";
+    who.overrides = { "payments.record": false };
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "50" }))).rejects.toThrow(`REDIRECT:${back}?toast=forbidden`);
+    expect(pays()).toHaveLength(0);
+    expect(rental().paid_cents).toBe(0);
+    expect(audits("permission_denied")).toHaveLength(1);
+  });
+
+  it("rental of another business → not_found, nothing written there", async () => {
+    await expect(rentals.recordPayment(fd({ rental_id: R_FOREIGN, amount: "50" }))).rejects.toThrow(`REDIRECT:/rentals/${R_FOREIGN}?toast=not_found`);
+    expect(db.tables.payments).toHaveLength(0);
+    expect(db.tables.rentals.find((r) => r.id === R_FOREIGN)!.paid_cents).toBe(9999);
+  });
+
+  it.each(["0", "-50", "abc", "1e9", "", "2000000"])("amount %j → invalid_amount, nothing written", async (amount) => {
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount }))).rejects.toThrow(`REDIRECT:${back}?toast=invalid_amount`);
+    expect(pays()).toHaveLength(0);
+  });
+
+  it("bad date → invalid_date (used to crash)", async () => {
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "5", paid_on: "2026-02-30" }))).rejects.toThrow(`REDIRECT:${back}?toast=invalid_date`);
+    expect(pays()).toHaveLength(0);
+  });
+
+  it("ledger insert fails → failed toast, paid total untouched (no raw DB text)", async () => {
+    db.failInsert.add("payments");
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "5" }))).rejects.toThrow(`REDIRECT:${back}?toast=failed`);
+    expect(rental().paid_cents).toBe(0);
+  });
+
+  it("concurrent change of the paid total is retried, not overwritten (no lost update)", async () => {
+    db.casInterference = 2; // two other writes land between read and write
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "10" }))).rejects.toThrow("toast=payment");
+    expect(rental().paid_cents).toBe(2 + 1000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("recordRefund — payments.refund, capped at net paid", () => {
+  beforeEach(() => seed({ paid: 10000 }));
+
+  it.each(["owner", "manager"])("%s refunds within the cap", async (role) => {
+    who.role = role;
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40", kind: "refund" }))).rejects.toThrow(`REDIRECT:${back}?toast=refund`);
+    expect(pays().map((p) => p.amount_cents)).toEqual([10000, -4000]);
+    expect(rental().paid_cents).toBe(6000);
+    expect(audits("refund_recorded")).toHaveLength(1);
+  });
+
+  it("agent (default) → refused (PRD AC2), nothing written", async () => {
+    who.role = "staff";
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40" }))).rejects.toThrow(`REDIRECT:${back}?toast=forbidden`);
+    expect(pays()).toHaveLength(1);
+    expect(rental().paid_cents).toBe(10000);
+    expect(audits("permission_denied")[0].metadata).toMatchObject({ capability: "payments.refund", code: "FORBIDDEN" });
+  });
+
+  it("agent with payments.refund switched on by the owner → allowed", async () => {
+    who.role = "staff";
+    who.overrides = { "payments.refund": true };
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40" }))).rejects.toThrow("toast=refund");
+    expect(rental().paid_cents).toBe(6000);
+  });
+
+  it("manager with refunds switched off in the role defaults → refused", async () => {
+    who.role = "manager";
+    who.roleDefaults = [{ role: "manager", permissions: { rentals: true, "payments.refund": false } }];
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40" }))).rejects.toThrow("toast=forbidden");
+  });
+
+  it("exactly the net paid → allowed; one cent more → refund_over, nothing written", async () => {
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "100.01" }))).rejects.toThrow(`REDIRECT:${back}?toast=refund_over`);
+    expect(pays()).toHaveLength(1);
+    expect(rental().paid_cents).toBe(10000);
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "100" }))).rejects.toThrow("toast=refund");
+    expect(rental().paid_cents).toBe(0);
+  });
+
+  it("earlier refunds count: 60 refunded already → max 40 more", async () => {
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "60" }))).rejects.toThrow("toast=refund");
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40.01" }))).rejects.toThrow("toast=refund_over");
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40" }))).rejects.toThrow("toast=refund");
+    expect(rental().paid_cents).toBe(0);
+    expect(pays().reduce((s, p) => s + p.amount_cents, 0)).toBe(0);
+  });
+
+  it("corrections (adjustment) are capped the same way", async () => {
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "500", kind: "adjustment" }))).rejects.toThrow("toast=refund_over");
+  });
+
+  it("cached total higher than the ledger (drift) → the ledger caps it", async () => {
+    rental().paid_cents = 50000;
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "200" }))).rejects.toThrow("toast=refund_over");
+    expect(pays()).toHaveLength(1);
+  });
+
+  it("nothing paid → any refund refused", async () => {
+    seed();
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "1" }))).rejects.toThrow("toast=refund_over");
+  });
+
+  it("refund line fails to save → reserved amount is put back, failed toast", async () => {
+    db.failInsert.add("payments");
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "40" }))).rejects.toThrow("toast=failed");
+    expect(rental().paid_cents).toBe(10000);
+    expect(pays()).toHaveLength(1);
+  });
+
+  it("negative / zero / junk amounts refused", async () => {
+    for (const amount of ["-40", "0", "x"]) {
+      await expect(rentals.recordRefund(fd({ rental_id: R, amount }))).rejects.toThrow("toast=invalid_amount");
+    }
+    expect(pays()).toHaveLength(1);
+  });
+
+  it("foreign rental → not_found", async () => {
+    await expect(rentals.recordRefund(fd({ rental_id: R_FOREIGN, amount: "1" }))).rejects.toThrow("toast=not_found");
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("moveDeposit — payments.refund, never more than still held", () => {
+  beforeEach(() => seed({ deposit: 20000 }));
+
+  it.each([["return", "deposit_returned"], ["deduction", "deposit_kept"]])("owner %s within the held amount", async (kind, action) => {
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "150", kind, reason: "Dëmtim" }))).rejects.toThrow(`REDIRECT:${back}?toast=deposit`);
+    expect(deps()).toEqual([expect.objectContaining({ kind, amount_cents: 15000, business_id: BIZ })]);
+    expect(audits(action)).toHaveLength(1);
+  });
+
+  it("agent (default) → refused for return and deduction", async () => {
+    who.role = "staff";
+    for (const kind of ["return", "deduction"]) {
+      await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "10", kind }))).rejects.toThrow("toast=forbidden");
+    }
+    expect(deps()).toHaveLength(0);
+  });
+
+  it("more than held → deposit_over (used to be cut down silently)", async () => {
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "200.01", kind: "return" }))).rejects.toThrow("toast=deposit_over");
+    expect(deps()).toHaveLength(0);
+  });
+
+  it("earlier movements count", async () => {
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "150", kind: "deduction" }))).rejects.toThrow("toast=deposit");
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "50.01", kind: "return" }))).rejects.toThrow("toast=deposit_over");
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "50", kind: "return" }))).rejects.toThrow("toast=deposit");
+    expect(deps().reduce((s, d) => s + d.amount_cents, 0)).toBe(20000);
+  });
+
+  it("unknown kind / bad amount / foreign rental refused", async () => {
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "1", kind: "steal" }))).rejects.toThrow("toast=failed");
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "-1", kind: "return" }))).rejects.toThrow("toast=invalid_amount");
+    await expect(rentals.moveDeposit(fd({ rental_id: R_FOREIGN, amount: "1", kind: "return" }))).rejects.toThrow("toast=not_found");
+    expect(db.tables.deposit_transactions).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("cancelRental — rentals; with money also rentals.void", () => {
+  it.each(["owner", "manager", "staff"])("%s cancels a booking with no money", async (role) => {
+    who.role = role;
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow(`REDIRECT:${back}?toast=saved`);
+    expect(rental().status).toBe("CANCELLED");
+    expect(db.tables.vehicles.find((v) => v.id === CAR)!.status).toBe("AVAILABLE");
+    expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: false, reason: "client called", previous_status: "RESERVED" });
+  });
+
+  it.each([
+    ["a payment", { paid: 5000 }],
+    ["a deposit", { deposit: 10000 }],
+  ])("agent cannot cancel a booking with %s → cancel_paid, nothing changed", async (_n, s) => {
+    seed(s);
+    who.role = "staff";
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow(`REDIRECT:${back}?toast=cancel_paid`);
+    expect(rental().status).toBe("RESERVED");
+    expect(audits("permission_denied")[0].metadata).toMatchObject({ capability: "rentals.void" });
+  });
+
+  it("fully refunded booking still counts as having money (ledger lines exist)", async () => {
+    seed();
+    db.tables.payments.push({ id: "p1", business_id: BIZ, rental_id: R, amount_cents: 100 }, { id: "p2", business_id: BIZ, rental_id: R, amount_cents: -100 });
+    who.role = "staff";
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+  });
+
+  it.each(["owner", "manager"])("%s cancels a paid booking (payments stay in history)", async (role) => {
+    seed({ paid: 5000 });
+    who.role = role;
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=saved");
+    expect(rental().status).toBe("CANCELLED");
+    expect(pays()).toHaveLength(1);
+    expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: true });
+  });
+
+  it("owner switched rentals.void off for managers → manager refused on a paid booking", async () => {
+    seed({ paid: 5000 });
+    who.role = "manager";
+    who.roleDefaults = [{ role: "manager", permissions: { rentals: true, "rentals.void": false } }];
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+    expect(rental().status).toBe("RESERVED");
+  });
+
+  it.each(["COMPLETED", "CANCELLED"])("%s rental cannot be cancelled (crafted request)", async (status) => {
+    seed({ status });
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=not_cancellable");
+    expect(rental().status).toBe(status);
+  });
+
+  it("foreign rental → not_found, untouched", async () => {
+    await expect(rentals.cancelRental(fd({ id: R_FOREIGN }))).rejects.toThrow("toast=not_found");
+    expect(db.tables.rentals.find((r) => r.id === R_FOREIGN)!.status).toBe("RESERVED");
+  });
+
+  it("agent with no rentals section → forbidden", async () => {
+    who.role = "staff";
+    who.overrides = { rentals: false };
+    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=forbidden");
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("createRental — upfront money needs payments.record", () => {
+  const form = (extra: Record<string, string> = {}) =>
+    fd({ client_id: CLIENT, vehicle_id: CAR, pickup_date: "2027-01-10", return_date: "2027-01-12", daily_rate: "30", ...extra });
+
+  it("agent with payments.record switched off → refused when money is taken, form error, no rental", async () => {
+    who.role = "staff";
+    who.overrides = { "payments.record": false };
+    const before = db.tables.rentals.length;
+    expect(await rentals.createRental({}, form({ paid: "20" }))).toEqual({ error: AUTHZ_ERROR_KEYS.FORBIDDEN });
+    expect(await rentals.createRental({}, form({ deposit: "100" }))).toEqual({ error: AUTHZ_ERROR_KEYS.FORBIDDEN });
+    expect(db.tables.rentals.length).toBe(before);
+  });
+
+  it("negative or junk upfront amounts refused", async () => {
+    expect(await rentals.createRental({}, form({ paid: "-20" }))).toEqual({ error: "Enter a valid amount." });
+    expect(await rentals.createRental({}, form({ deposit: "abc" }))).toEqual({ error: "Enter a valid amount." });
+  });
+
+  it("foreign car or client → not found, no rental", async () => {
+    const before = db.tables.rentals.length;
+    expect(await rentals.createRental({}, form({ vehicle_id: CAR_FOREIGN }))).toEqual({ error: AUTHZ_ERROR_KEYS.NOT_FOUND });
+    expect(await rentals.createRental({}, form({ client_id: R_FOREIGN }))).toEqual({ error: AUTHZ_ERROR_KEYS.NOT_FOUND });
+    expect(db.tables.rentals.length).toBe(before);
+  });
+
+  it("agent (default) creates with a payment: ledger line first, then paid total", async () => {
+    seed({ status: "COMPLETED" }); // the stub ignores date ranges; keep the car free
+    who.role = "staff";
+    await expect(rentals.createRental({}, form({ paid: "20" }))).rejects.toThrow(/toast=created/);
+    const created = db.tables.rentals[db.tables.rentals.length - 1];
+    expect(created.paid_cents).toBe(2000);
+    expect(db.tables.payments.filter((p) => p.rental_id === created.id)).toEqual([expect.objectContaining({ amount_cents: 2000, kind: "payment" })]);
+  });
+
+  it("payment line fails → rental kept with paid 0 and an honest toast", async () => {
+    seed({ status: "COMPLETED" });
+    db.failInsert.add("payments");
+    await expect(rentals.createRental({}, form({ paid: "20" }))).rejects.toThrow(/toast=payment_failed/);
+    const created = db.tables.rentals[db.tables.rentals.length - 1];
+    expect(created.paid_cents).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("finance.write — expenses, fines (owner/manager; agent refused)", () => {
+  it.each(["owner", "manager"])("%s adds an expense and a fine", async (role) => {
+    who.role = role;
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "2026-12-01", category: "fuel" }))).rejects.toThrow("REDIRECT:/expenses?toast=created");
+    await expect(fines.addFine(fd({ amount: "40", fine_date: "2026-12-01" }))).rejects.toThrow("REDIRECT:/fines?toast=created");
+    expect(db.tables.expenses).toHaveLength(2);
+    expect(db.tables.traffic_fines).toHaveLength(2);
+  });
+
+  it("agent → refused on every finance write", async () => {
+    who.role = "staff";
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "2026-12-01" }))).rejects.toThrow("REDIRECT:/expenses?toast=forbidden");
+    await expect(fines.addFine(fd({ amount: "40", fine_date: "2026-12-01" }))).rejects.toThrow("REDIRECT:/fines?toast=forbidden");
+    await expect(fines.setFineStatus(fd({ id: FINE, status: "paid" }))).rejects.toThrow("REDIRECT:/fines?toast=forbidden");
+    expect(db.tables.expenses).toHaveLength(1);
+    expect(db.tables.traffic_fines[0].status).toBe("new");
+  });
+
+  it("agent with finance + finance.write switched on → allowed", async () => {
+    who.role = "staff";
+    who.overrides = { finance: true, "finance.write": true };
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "2026-12-01" }))).rejects.toThrow("toast=created");
+  });
+
+  it("expense: bad amount / bad date / foreign car refused", async () => {
+    await expect(expenses.addExpense(fd({ amount: "-15", expense_date: "2026-12-01" }))).rejects.toThrow("toast=invalid_amount");
+    await expect(expenses.addExpense(fd({ amount: "0", expense_date: "2026-12-01" }))).rejects.toThrow("toast=invalid_amount");
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "yesterday" }))).rejects.toThrow("toast=invalid_date");
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");
+    expect(db.tables.expenses).toHaveLength(1);
+  });
+
+  it("fine: amount may be empty (0) but not negative; foreign car refused", async () => {
+    await expect(fines.addFine(fd({ fine_date: "2026-12-01" }))).rejects.toThrow("toast=created");
+    await expect(fines.addFine(fd({ amount: "-1", fine_date: "2026-12-01" }))).rejects.toThrow("toast=invalid_amount");
+    await expect(fines.addFine(fd({ amount: "1", fine_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");
+  });
+
+  it("fine status: whitelist and ownership", async () => {
+    await expect(fines.setFineStatus(fd({ id: FINE, status: "deleted" }))).rejects.toThrow("toast=failed");
+    await expect(fines.setFineStatus(fd({ id: "00000000-0000-4000-8000-000000000999", status: "paid" }))).rejects.toThrow("toast=not_found");
+    await fines.setFineStatus(fd({ id: FINE, status: "paid" }));
+    expect(db.tables.traffic_fines[0].status).toBe("paid");
+  });
+
+  it("insert failure → failed toast (no raw database text)", async () => {
+    db.failInsert.add("expenses");
+    await expect(expenses.addExpense(fd({ amount: "15", expense_date: "2026-12-01" }))).rejects.toThrow("REDIRECT:/expenses?toast=failed");
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("hard deletes of money history — owner only until DAT-01", () => {
+  it.each(["manager", "staff"])("%s → owner_only for expense / fine delete, rows kept", async (role) => {
+    who.role = role;
+    await expect(expenses.deleteExpense(fd({ id: EXP }))).rejects.toThrow("REDIRECT:/expenses?toast=owner_only");
+    await expect(fines.deleteFine(fd({ id: FINE }))).rejects.toThrow("REDIRECT:/fines?toast=owner_only");
+    expect(db.tables.expenses).toHaveLength(1);
+    expect(db.tables.traffic_fines).toHaveLength(1);
+  });
+
+  it("owner deletes (behaviour kept) and it is logged with the amount", async () => {
+    await expenses.deleteExpense(fd({ id: EXP }));
+    await fines.deleteFine(fd({ id: FINE }));
+    expect(db.tables.expenses).toHaveLength(0);
+    expect(db.tables.traffic_fines).toHaveLength(0);
+    expect(audits("expense_deleted")[0].metadata).toMatchObject({ amount_cents: 1500 });
+    expect(audits("fine_deleted")[0].metadata).toMatchObject({ amount_cents: 4000 });
+  });
+
+  it("owner: unknown id → not_found, nothing logged", async () => {
+    await expect(expenses.deleteExpense(fd({ id: "00000000-0000-4000-8000-000000000999" }))).rejects.toThrow("toast=not_found");
+    expect(audits("expense_deleted")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("invoices — finance.write", () => {
+  it("owner issues the next number once; a second call keeps it", async () => {
+    db.tables.rentals.push({ id: "r-old", business_id: BIZ, invoice_no: 7 });
+    expect(await invoice.issueInvoice(R)).toEqual({ ok: true });
+    expect(rental().invoice_no).toBe(8);
+    expect(await invoice.issueInvoice(R)).toEqual({ ok: true });
+    expect(rental().invoice_no).toBe(8);
+    expect(audits("invoice_issued")).toHaveLength(1);
+  });
+
+  it("agent → refused, no number", async () => {
+    who.role = "staff";
+    expect(await invoice.issueInvoice(R)).toEqual({ ok: false, error: AUTHZ_ERROR_KEYS.FORBIDDEN });
+    expect(rental().invoice_no).toBeNull();
+    await expect(invoices.issueFromRegister(fd({ rental_id: R }))).rejects.toThrow("REDIRECT:/invoices?toast=forbidden");
+  });
+
+  it("foreign rental → not found, untouched", async () => {
+    expect(await invoice.issueInvoice(R_FOREIGN)).toEqual({ ok: false, error: AUTHZ_ERROR_KEYS.NOT_FOUND });
+    expect(db.tables.rentals.find((r) => r.id === R_FOREIGN)!.invoice_no).toBeNull();
+    await expect(invoices.issueFromRegister(fd({ rental_id: R_FOREIGN }))).rejects.toThrow("REDIRECT:/invoices?toast=failed");
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("setRevenueGoal — finance.write", () => {
+  it("agent → refused", async () => {
+    who.role = "staff";
+    expect(await goal.setRevenueGoal({}, fd({ target: "8000" }))).toEqual({ error: AUTHZ_ERROR_KEYS.FORBIDDEN });
+  });
+  it("junk / negative target → error, not silently cleared", async () => {
+    expect(await goal.setRevenueGoal({}, fd({ target: "-5" }))).toEqual({ error: "Enter a valid amount." });
+    expect(await goal.setRevenueGoal({}, fd({ target: "abc" }))).toEqual({ error: "Enter a valid amount." });
+  });
+  it("owner sets it", async () => {
+    expect(await goal.setRevenueGoal({}, fd({ target: "8000" }))).toEqual({ ok: true });
+    expect(db.tables.businesses[0].monthly_revenue_target_cents).toBe(800000);
+  });
+});

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { ArrowLeft, Car as CarIcon, User, FileText, Receipt as ReceiptIcon, Plane } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
+import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
+import { logAudit } from "@/lib/audit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -27,17 +29,24 @@ function methodLabel(m: string | null) {
 
 // Permanently delete a rental. Its payment records are removed automatically
 // by the database (they are set to cascade when a rental is deleted).
+// SEC-02 D: owner only, until DAT-01 2a removes this action (ADR-0006 — money
+// history must not be hard-deleted; cancel with a reason instead).
 async function deleteRentalAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  const back = /^[0-9a-f-]{36}$/i.test(id) ? `/rentals/${id}` : "/rentals";
+  const ctx = await authorizeOrRedirect("owner", back, { action: "deleteRentalAction" });
+  await ownsOrRedirect(ctx, "rentals", id, back);
   const supabase = await createClient();
-  // Defense-in-depth: scope by the caller's business (RLS already enforces this).
-  const { requireBusiness } = await import("@/lib/business");
-  const business = await requireBusiness();
-  await supabase.from("rentals").delete().eq("id", id).eq("business_id", business.id);
-  const { logAudit } = await import("@/lib/audit");
-  await logAudit({ action: "rental_deleted", entity: "rental", entityId: id, businessId: business.id });
+  const { data, error } = await supabase
+    .from("rentals")
+    .delete()
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  // Known issue #34: only log and leave the page when the row really went.
+  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(back, "failed"));
+  await logAudit({ action: "rental_deleted", entity: "rental", entityId: id, ctx });
   revalidatePath("/rentals");
   revalidatePath("/dashboard");
   revalidatePath("/calendar");

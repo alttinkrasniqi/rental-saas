@@ -27,6 +27,15 @@ const ERRORS: Record<string, string> = {
   owner_only: "Only the owner can do this.",
   last_owner: "A business needs at least one owner.",
   owner_member: "Owners can't be changed or removed here.",
+  // SEC-02 D — money actions (nothing was changed).
+  not_found: "This record was not found.",
+  invalid_amount: "Enter a valid amount greater than zero.",
+  invalid_date: "Enter a valid date.",
+  refund_over: "You can't refund more than was paid. Nothing was changed.",
+  deposit_over: "That is more than the deposit still held. Nothing was changed.",
+  cancel_paid: "This booking already has payments or a deposit, so you can't cancel it. Ask the owner.",
+  not_cancellable: "This booking can no longer be cancelled.",
+  payment_failed: "The rental was created, but the payment was not saved. Record it again.",
 };
 
 function Flash() {
