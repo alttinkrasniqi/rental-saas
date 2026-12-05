@@ -329,7 +329,7 @@ function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
                   <input type="hidden" name="role" value={role} />
                 </div>
               </div>
-              {state?.error && <p className="mt-2.5 text-sm font-medium text-rose-600">{state.error}</p>}
+              {state?.error && <p className="mt-2.5 text-sm font-medium text-rose-600">{t(state.error)}</p>}
               <p className="mt-3.5 rounded-xl bg-muted/60 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
                 {t("They'll get a temporary password to change on first login. You can fine-tune their access right after.")}
               </p>

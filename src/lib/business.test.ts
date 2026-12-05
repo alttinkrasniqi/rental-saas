@@ -156,7 +156,7 @@ describe("QA — intended differences (shapes not live: 0 accounts per plan §4.
     const s = await snapshot();
     expect(s.legacy).toMatchObject({ business: B, role: "owner" });
     expect(s.newer.business).toBeNull();
-    // getCurrentRole still reports the membership role without a business → requireRole(owner) refuses (staff).
-    expect(s.newer).toMatchObject({ role: "staff", owner: "FORBIDDEN" });
+    // SEC-02 C fixed QA D-2: no business → no role and no membership either; requireRole(owner) refuses.
+    expect(s.newer).toEqual({ business: null, role: null, membership: null, owner: "FORBIDDEN" });
   });
 });

@@ -3,8 +3,12 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authorize, isAuthzError } from "@/lib/authorize";
+import { authorize, isAuthzError, AuthzError } from "@/lib/authorize";
 import { actionErrorMessage } from "@/lib/action-errors";
+
+async function checkFailedMessage(): Promise<string> {
+  return (await actionErrorMessage(new AuthzError("CHECK_FAILED"))) ?? "Provo përsëri.";
+}
 
 export type OnboardingState = { error?: string };
 
@@ -51,11 +55,16 @@ export async function createBusiness(
 
   // SEC-02 phase B: master key below (slug lookup, owner membership) → the
   // signed-in user is checked first. Refusals: signed out → /login; an account
-  // linked to more than one business → message. (Refusing users who already
-  // belong to a business — F-6 — is phase C.)
+  // linked to more than one business → message.
+  // SEC-02 phase C (plan F-6, known issue #51, ADR-0003 §5 "one business per
+  // login"): only a user with NO membership and NO owned business may create
+  // one. Anyone already in a business (owner, manager or agent) goes back to
+  // their business — never a second one.
   let signedOut = false;
+  let alreadyInBusiness = false;
   try {
-    await authorize("self", { action: "createBusiness" });
+    const self = await authorize("self", { action: "createBusiness" });
+    alreadyInBusiness = self.businessId !== null;
   } catch (e) {
     if (isAuthzError(e) && e.code === "UNAUTHENTICATED") signedOut = true;
     else {
@@ -65,6 +74,7 @@ export async function createBusiness(
     }
   }
   if (signedOut) redirect("/login");
+  if (alreadyInBusiness) redirect("/dashboard");
 
   const supabase = await createClient();
   const {
@@ -72,12 +82,14 @@ export async function createBusiness(
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: existing } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle();
-  if (existing) redirect("/dashboard");
+  // Belt and braces (the resolver above already covers both): any membership
+  // row or owned business → refuse. A failed check refuses too.
+  const [mem, own] = await Promise.all([
+    supabase.from("business_memberships").select("business_id").eq("user_id", user.id).limit(1),
+    supabase.from("businesses").select("id").eq("owner_id", user.id).limit(1),
+  ]);
+  if (mem.error || own.error) return { error: await checkFailedMessage() };
+  if ((mem.data?.length ?? 0) > 0 || (own.data?.length ?? 0) > 0) redirect("/dashboard");
 
   const slug = await uniqueSlug(slugify(name));
 
