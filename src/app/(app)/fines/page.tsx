@@ -21,11 +21,12 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 };
 const NEXT_STATUSES = ["new", "billed", "paid", "waived"] as const;
 
-export default async function FinesPage({ searchParams }: { searchParams: { f?: string } }) {
-  const t = getT();
+export default async function FinesPage(props: { searchParams: Promise<{ f?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const [{ data: vData }, { data: fData }] = await Promise.all([
     supabase.from("vehicles").select("id, make, model, plate").eq("archived", false).order("make"),

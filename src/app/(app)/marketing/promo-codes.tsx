@@ -1,7 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
-import { useState } from "react";
+import { useState, useActionState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +10,7 @@ import { formatMoney } from "@/lib/format";
 import { Trash2, Power, Ticket } from "lucide-react";
 import { useT } from "@/lib/i18n/provider";
 import { createPromoCode, deletePromoCode, togglePromoCode, type PromoState } from "./promo-actions";
+import { keepValues } from "@/components/keep-form-values";
 
 export interface PromoCode {
   id: string;
@@ -27,7 +27,7 @@ export interface PromoCode {
 
 export function PromoCodes({ codes, currency }: { codes: PromoCode[]; currency: string }) {
   const t = useT();
-  const [state, formAction] = useFormState(createPromoCode, {} as PromoState);
+  const [state, formAction] = useActionState(createPromoCode, {} as PromoState);
   const [type, setType] = useState<"percent" | "fixed">("percent");
 
   const discountText = (c: PromoCode) =>
@@ -55,7 +55,7 @@ export function PromoCodes({ codes, currency }: { codes: PromoCode[]; currency: 
           </div>
         </div>
         <CardContent className="pt-5">
-          <form action={formAction} className="space-y-4">
+          <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-4">
             <div className="space-y-1.5">
               <Label>{t("Code")}</Label>
               <Input name="code" placeholder="VERA25" className="font-mono uppercase tracking-wider" autoCapitalize="characters" />

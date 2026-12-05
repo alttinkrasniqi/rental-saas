@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useFormState } from "react-dom";
+import { useState, useActionState } from "react";
 import { User, Camera, FileText, Check, ArrowRight, ArrowLeft, Scale, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,6 +15,7 @@ import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { updateClientDocs, completeHandover, type DocsResult } from "./actions";
 import { markReturned } from "../../actions";
+import { keepValues } from "@/components/keep-form-values";
 
 type Phase = "pickup" | "return";
 type Client = { id: string; full_name: string; phone: string; id_number: string; license_number: string };
@@ -125,13 +125,13 @@ export function HandoverWizard(props: {
 
 // ---- Pickup: capture renter identity ----
 function ClientDocsStep({ client, t }: { client: Client; t: (k: string) => string }) {
-  const [docsState, docsAction] = useFormState(updateClientDocs, {} as DocsResult);
+  const [docsState, docsAction] = useActionState(updateClientDocs, {} as DocsResult);
   return (
     <Card className="rounded-2xl">
       <StepHead icon={User} title={t("Client & documents")} />
       <CardContent className="p-5">
         <p className="mb-4 text-sm"><b>{client.full_name || "—"}</b>{client.phone ? ` · ${client.phone}` : ""}</p>
-        <form action={docsAction} className="grid gap-4 sm:grid-cols-2">
+        <form action={docsAction} onSubmit={keepValues(docsAction)} className="grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="client_id" value={client.id} />
           <div className="space-y-1.5">
             <Label>{t("ID number")}</Label>

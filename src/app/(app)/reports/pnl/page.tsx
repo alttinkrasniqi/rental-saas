@@ -13,15 +13,16 @@ import { StatTile } from "../report-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function PnlReportPage({
-  searchParams,
-}: {
-  searchParams: { range?: string; from?: string; to?: string };
-}) {
-  const t = getT();
+export default async function PnlReportPage(
+  props: {
+    searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const range = resolveRange((searchParams.range as RangePreset) || "this_month", searchParams.from, searchParams.to);
   const itv = { start: range.start, end: range.end };

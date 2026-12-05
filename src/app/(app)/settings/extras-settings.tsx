@@ -5,8 +5,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { addExtra, updateExtra, deleteExtra, addCommonExtras } from "./extras-actions";
 import type { ExtraDef } from "@/lib/extras";
 
-export function ExtrasSettings({ extras, currency }: { extras: ExtraDef[]; currency: string }) {
-  const t = getT();
+export async function ExtrasSettings({ extras, currency }: { extras: ExtraDef[]; currency: string }) {
+  const t = await getT();
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">

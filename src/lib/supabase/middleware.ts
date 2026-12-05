@@ -28,7 +28,8 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/auth/") ||   // email confirmation callback runs before a session exists
     path === "/login" ||
     path === "/signup" ||
-    path === "/forgot-password";   // requesting a reset link needs no session
+    path === "/forgot-password" || // requesting a reset link needs no session
+    path.startsWith("/api/cron/"); // Vercel cron has no session; each route checks CRON_SECRET itself (fails closed)
 
   let supabaseResponse = NextResponse.next({ request });
   const supabase = createServerClient(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { Store, ReceiptText, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,13 +9,14 @@ import { SubmitButton } from "@/components/submit-button";
 import { updateBusiness, type SettingsState } from "./actions";
 import type { Business } from "@/lib/types";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 
 export function SettingsForm({ business }: { business: Business }) {
   const t = useT();
-  const [state, formAction] = useFormState(updateBusiness, {} as SettingsState);
+  const [state, formAction] = useActionState(updateBusiness, {} as SettingsState);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
       <div className="rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex items-start gap-3 p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

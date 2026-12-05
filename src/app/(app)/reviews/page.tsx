@@ -8,9 +8,9 @@ import { deleteReview } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function ReviewsPage() {
-  const t = getT();
+  const t = await getT();
   await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase.from("reviews").select("*").order("created_at", { ascending: false });
   const reviews = (data ?? []) as any[];
   const count = reviews.length;

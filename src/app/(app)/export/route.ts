@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const bid = business.id;
   const format = request.nextUrl.searchParams.get("format");
   const table = request.nextUrl.searchParams.get("table");

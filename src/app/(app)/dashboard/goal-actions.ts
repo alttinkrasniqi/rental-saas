@@ -10,7 +10,7 @@ export type GoalResult = { ok?: boolean; error?: string };
 // Set (or clear) the recurring monthly revenue target. 0 clears it.
 export async function setRevenueGoal(_prev: GoalResult, formData: FormData): Promise<GoalResult> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const raw = String(formData.get("target") || "").trim().replace(",", ".");
   const n = raw ? Number(raw) : 0;
   const cents = Number.isNaN(n) || n < 0 ? 0 : numberToCents(n);

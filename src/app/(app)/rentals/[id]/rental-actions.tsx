@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { useFormState } from "react-dom";
+import { useState, useActionState } from "react";
 import { Phone, CreditCard, CheckCircle2, CalendarClock, XCircle, Pencil, Undo2, ShieldMinus, ClipboardCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +13,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { recordPayment, recordRefund, moveDeposit, markReturned, extendRental, cancelRental, type RentalFormState } from "../actions";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 
 type Panel = "payment" | "refund" | "deposit-return" | "deposit-deduct" | "return" | "extend" | null;
 
@@ -47,7 +47,7 @@ export function RentalActions({
 }) {
   const t = useT();
   const [panel, setPanel] = useState<Panel>(null);
-  const [extendState, extendAction] = useFormState(extendRental, {} as RentalFormState);
+  const [extendState, extendAction] = useActionState(extendRental, {} as RentalFormState);
 
   const isOpen = status === "ACTIVE" || status === "RESERVED";
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
@@ -122,7 +122,7 @@ export function RentalActions({
         </div>
 
         {panel === "payment" && (
-          <form action={recordPayment} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={recordPayment} onSubmit={keepValues(recordPayment)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <div className="space-y-1.5">
               <Label>{t("Amount ({currency})", { currency })}</Label>
@@ -150,7 +150,7 @@ export function RentalActions({
         )}
 
         {panel === "refund" && (
-          <form action={recordRefund} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={recordRefund} onSubmit={keepValues(recordRefund)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <div className="space-y-1.5">
               <Label>{t("Amount ({currency})", { currency })}</Label>
@@ -191,7 +191,7 @@ export function RentalActions({
         )}
 
         {panel === "deposit-return" && (
-          <form action={moveDeposit} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={moveDeposit} onSubmit={keepValues(moveDeposit)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <input type="hidden" name="kind" value="return" />
             <div className="space-y-1.5">
@@ -208,7 +208,7 @@ export function RentalActions({
         )}
 
         {panel === "deposit-deduct" && (
-          <form action={moveDeposit} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={moveDeposit} onSubmit={keepValues(moveDeposit)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <input type="hidden" name="kind" value="deduction" />
             <div className="space-y-1.5">
@@ -235,7 +235,7 @@ export function RentalActions({
         )}
 
         {panel === "return" && (
-          <form action={markReturned} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={markReturned} onSubmit={keepValues(markReturned)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <input type="hidden" name="vehicle_id" value={vehicleId} />
             <div className="space-y-1.5">
@@ -252,7 +252,7 @@ export function RentalActions({
         )}
 
         {panel === "extend" && (
-          <form action={extendAction} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
+          <form action={extendAction} onSubmit={keepValues(extendAction)} className="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-2">
             <input type="hidden" name="rental_id" value={rentalId} />
             <input type="hidden" name="vehicle_id" value={vehicleId} />
             <div className="space-y-1.5">

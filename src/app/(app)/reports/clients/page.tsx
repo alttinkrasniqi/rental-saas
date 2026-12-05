@@ -24,15 +24,16 @@ function initials(name: string): string {
   return (p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
-export default async function ClientsReportPage({
-  searchParams,
-}: {
-  searchParams: { range?: string; from?: string; to?: string; f?: string };
-}) {
-  const t = getT();
+export default async function ClientsReportPage(
+  props: {
+    searchParams: Promise<{ range?: string; from?: string; to?: string; f?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
 
   const range = resolveRange((searchParams.range as RangePreset) || "this_month", searchParams.from, searchParams.to);

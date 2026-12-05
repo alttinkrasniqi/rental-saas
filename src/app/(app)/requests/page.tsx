@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 // Online booking requests for the signed-in owner's business.
 // RLS scopes every row to the caller automatically.
 export default async function RequestsPage() {
-  const t = getT();
-  const supabase = createClient();
+  const t = await getT();
+  const supabase = await createClient();
 
   const { data: rentals } = await supabase
     .from("rentals")

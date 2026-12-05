@@ -11,7 +11,7 @@ export type BlockState = { error?: string };
 // car in for service without dealing with the booking first.
 export async function createMaintenanceBlock(formData: FormData): Promise<BlockState> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const vehicleId = String(formData.get("vehicle_id") || "");
   const start = String(formData.get("start_date") || "").trim();
@@ -57,7 +57,7 @@ export async function createMaintenanceBlock(formData: FormData): Promise<BlockS
 
 export async function deleteMaintenanceBlock(formData: FormData): Promise<BlockState> {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (!id) return { error: "Missing block." };
 

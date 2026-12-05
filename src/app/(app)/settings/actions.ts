@@ -22,7 +22,7 @@ export type TrustedDevice = {
 // in use right now. Returns [] if the table doesn't exist yet.
 export async function getTrustedDevices(): Promise<TrustedDevice[]> {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -36,7 +36,7 @@ export async function getTrustedDevices(): Promise<TrustedDevice[]> {
       .order("created_at", { ascending: false });
     if (error || !data) return [];
 
-    const token = cookies().get(DEVICE_COOKIE)?.value;
+    const token = (await cookies()).get(DEVICE_COOKIE)?.value;
     const currentHash = token ? await sha256hex(token) : "";
     return data.map((d: any) => ({
       id: d.id,
@@ -54,7 +54,7 @@ export async function getTrustedDevices(): Promise<TrustedDevice[]> {
 // again on its next navigation.
 export async function revokeDevice(id: string): Promise<SettingsState> {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -72,7 +72,7 @@ export async function revokeDevice(id: string): Promise<SettingsState> {
 export type MfaStatus = { enabled: boolean };
 
 export async function getMfaStatus(): Promise<MfaStatus> {
-  const supabase = createClient();
+  const supabase = await createClient();
   try {
     const { data } = await supabase.auth.mfa.listFactors();
     const verified = (data?.totp ?? []).some((f) => f.status === "verified");
@@ -89,7 +89,7 @@ export async function enrollTwoFactor(): Promise<{
   secret?: string;
   error?: string;
 }> {
-  const supabase = createClient();
+  const supabase = await createClient();
   // Clear any half-finished (unverified) factors so we don't pile them up.
   try {
     const { data } = await supabase.auth.mfa.listFactors();
@@ -109,7 +109,7 @@ export async function enrollTwoFactor(): Promise<{
 export async function verifyEnroll(factorId: string, code: string): Promise<SettingsState> {
   const token = code.replace(/\s/g, "");
   if (token.length < 6) return { error: "Shkruaj kodin 6-shifror nga aplikacioni." };
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: token });
   if (error) return { error: "Kodi është i pasaktë. Provo përsëri." };
   await logAudit({ action: "mfa_enabled" });
@@ -119,7 +119,7 @@ export async function verifyEnroll(factorId: string, code: string): Promise<Sett
 
 // Turn off 2FA: remove every TOTP factor.
 export async function disableTwoFactor(): Promise<SettingsState> {
-  const supabase = createClient();
+  const supabase = await createClient();
   try {
     const { data } = await supabase.auth.mfa.listFactors();
     for (const f of data?.totp ?? []) {
@@ -136,7 +136,7 @@ export async function disableTwoFactor(): Promise<SettingsState> {
 // "Log out everywhere": drop every trusted device, revoke all sessions
 // globally, clear local cookies, and bounce to the landing page.
 export async function revokeAllDevices(): Promise<void> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -151,7 +151,7 @@ export async function revokeAllDevices(): Promise<void> {
     await supabase.auth.signOut({ scope: "global" });
   } catch {}
   try {
-    const store = cookies();
+    const store = await cookies();
     for (const c of store.getAll()) {
       if (c.name.startsWith("sb-") || c.name === DEVICE_COOKIE) store.delete(c.name);
     }
@@ -164,7 +164,7 @@ export async function updateBusiness(
   formData: FormData
 ): Promise<SettingsState> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const name = String(formData.get("name") || "").trim();
   if (!name) return { error: "Business name is required." };

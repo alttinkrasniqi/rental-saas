@@ -47,7 +47,7 @@ export async function createBusiness(
 
   if (!name) return { error: "Shkruaj emrin e biznesit." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -19,7 +19,7 @@ async function softDeleteClientAction(formData: FormData) {
   const id = String(formData.get("id") || "");
   if (!id) return;
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("clients")
     .update({ deleted: true, updated_at: new Date().toISOString() })
@@ -42,7 +42,7 @@ async function restoreClientAction(formData: FormData) {
   const id = String(formData.get("id") || "");
   if (!id) return;
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("clients")
     .update({ deleted: false, updated_at: new Date().toISOString() })
@@ -58,11 +58,12 @@ async function restoreClientAction(formData: FormData) {
   redirect(`/clients/${id}?toast=restored`);
 }
 
-export default async function ClientDetailPage({ params }: { params: { id: string } }) {
-  const t = getT();
+export default async function ClientDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: cData } = await supabase.from("clients").select("*").eq("id", params.id).maybeSingle();
   if (!cData) notFound();

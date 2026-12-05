@@ -16,10 +16,11 @@ const STATUS_META: Record<string, { label: string; cls: string }> = {
 };
 const TABS = ["new", "contacted", "converted", "closed"] as const;
 
-export default async function LeadsPage({ searchParams }: { searchParams: { status?: string } }) {
-  const t = getT();
+export default async function LeadsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const filter = searchParams.status && STATUS_META[searchParams.status] ? searchParams.status : null;
   let q = supabase.from("leads").select("*").order("created_at", { ascending: false });

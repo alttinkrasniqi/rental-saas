@@ -14,7 +14,7 @@ export async function createPriceRule(
   formData: FormData
 ): Promise<PriceRuleState> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const vehicleRaw = String(formData.get("vehicle_id") || "").trim();
   const vehicle_id = vehicleRaw && vehicleRaw !== "__all__" ? vehicleRaw : null;
@@ -67,7 +67,7 @@ export async function createPriceRule(
 
 export async function deletePriceRule(formData: FormData) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (!id) return;
   // RLS limits this to the caller's own rules.

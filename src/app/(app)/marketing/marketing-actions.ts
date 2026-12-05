@@ -15,7 +15,7 @@ export async function setMarketingFeature(formData: FormData) {
   const col = COLS[String(formData.get("feature") ?? "")];
   if (!col) return;
   const on = String(formData.get("on") ?? "") === "1";
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.from("businesses").update({ [col]: on }).eq("id", business.id);
   revalidatePath("/marketing");
 }

@@ -17,14 +17,15 @@ export const dynamic = "force-dynamic";
 
 const DUE_SOON_DAYS = 30;
 
-export default async function MaintenanceReportPage({
-  searchParams,
-}: {
-  searchParams: { range?: string; from?: string; to?: string; f?: string };
-}) {
-  const t = getT();
+export default async function MaintenanceReportPage(
+  props: {
+    searchParams: Promise<{ range?: string; from?: string; to?: string; f?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
   const today = startOfDay(now);
 

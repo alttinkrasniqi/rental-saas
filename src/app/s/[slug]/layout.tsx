@@ -26,19 +26,24 @@ async function getBiz(slug: string) {
   }
 }
 
-export default async function PublicLayout({
-  children,
-  params,
-}: {
-  children: React.ReactNode;
-  params: { slug: string };
-}) {
+export default async function PublicLayout(
+  props: {
+    children: React.ReactNode;
+    params: Promise<{ slug: string }>;
+  }
+) {
+  const params = await props.params;
+
+  const {
+    children
+  } = props;
+
   const biz = await getBiz(params.slug);
 
   // Default language from the visitor's location + browser (manual switch still wins).
   let initialLang: "en" | "sq" = "en";
   try {
-    const h = headers();
+    const h = await headers();
     initialLang = pickLocale(h.get("x-vercel-ip-country"), h.get("accept-language"));
   } catch {}
 

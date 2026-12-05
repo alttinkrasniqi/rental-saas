@@ -29,7 +29,7 @@ const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick diffe
 
 async function updateRentalAction(_prev: EditState, formData: FormData): Promise<EditState> {
   "use server";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const id = String(formData.get("id") || "");
   const clientId = String(formData.get("client_id") || "");
@@ -71,7 +71,7 @@ async function updateRentalAction(_prev: EditState, formData: FormData): Promise
       .gt("return_at", pickup.toISOString());
     if (clash && clash.length > 0) {
       const who = (clash[0] as any).client?.full_name ? ` (${(clash[0] as any).client.full_name})` : "";
-      return { error: getT()(OVERLAP_MSG, { who }) };
+      return { error: (await getT())(OVERLAP_MSG, { who }) };
     }
   }
 
@@ -117,10 +117,10 @@ async function updateRentalAction(_prev: EditState, formData: FormData): Promise
   if (error) {
     // DB guard (rentals_no_overlap) caught a booking that raced past the check.
     if (isOverlapViolation(error)) {
-      return { error: getT()(OVERLAP_MSG, { who: "" }) };
+      return { error: (await getT())(OVERLAP_MSG, { who: "" }) };
     }
     console.error("[rentals] edit failed:", error.code);
-    return { error: getT()("Could not save the rental. Please try again.") };
+    return { error: (await getT())("Could not save the rental. Please try again.") };
   }
 
   // Keep vehicle statuses sensible when the booking is live and the car changed.
@@ -142,10 +142,11 @@ async function updateRentalAction(_prev: EditState, formData: FormData): Promise
   redirect(`/rentals/${id}?toast=saved`);
 }
 
-export default async function EditRentalPage({ params }: { params: { id: string } }) {
-  const t = getT();
+export default async function EditRentalPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: rData } = await supabase.from("rentals").select("*").eq("id", params.id).maybeSingle();
   if (!rData) notFound();

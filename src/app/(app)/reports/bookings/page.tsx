@@ -19,15 +19,16 @@ const SQ_MONTHS = ["Jan", "Shk", "Mar", "Pri", "Maj", "Qer", "Kor", "Gsh", "Sht"
 const SQ_WD = ["Hën", "Mar", "Mër", "Enj", "Pre", "Sht", "Die"];
 const WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-export default async function BookingsReportPage({
-  searchParams,
-}: {
-  searchParams: { range?: string; from?: string; to?: string; f?: string };
-}) {
-  const t = getT();
+export default async function BookingsReportPage(
+  props: {
+    searchParams: Promise<{ range?: string; from?: string; to?: string; f?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
 
   const range = resolveRange((searchParams.range as RangePreset) || "this_month", searchParams.from, searchParams.to);

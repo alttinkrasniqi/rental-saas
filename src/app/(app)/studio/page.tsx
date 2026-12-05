@@ -9,9 +9,9 @@ import { PostStudio } from "./post-studio";
 export const dynamic = "force-dynamic";
 
 export default async function StudioPage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("vehicles")
     .select("id, make, model, year, daily_price_cents, photos, transmission, seats, fuel_type")

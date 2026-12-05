@@ -6,9 +6,10 @@ import { updateClientRecord } from "../../actions";
 import type { Client } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
-export default async function EditClientPage({ params }: { params: { id: string } }) {
-  const t = getT();
-  const supabase = createClient();
+export default async function EditClientPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
+  const supabase = await createClient();
   const { data } = await supabase.from("clients").select("*").eq("id", params.id).maybeSingle();
   if (!data) notFound();
   const client = data as Client;

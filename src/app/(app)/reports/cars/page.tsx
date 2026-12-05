@@ -13,15 +13,16 @@ import type { Vehicle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export default async function CarsReportPage({
-  searchParams,
-}: {
-  searchParams: { range?: string; from?: string; to?: string };
-}) {
-  const t = getT();
+export default async function CarsReportPage(
+  props: {
+    searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
 
   const range = resolveRange((searchParams.range as RangePreset) || "this_month", searchParams.from, searchParams.to);

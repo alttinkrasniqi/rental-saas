@@ -12,9 +12,9 @@ function initials(name: string) { return name.trim().split(/\s+/).map((w) => w[0
 function avatarColor(name: string) { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return AV[h % AV.length]; }
 
 export async function LoyaltyPanel() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const biz = business?.name ?? "";
   const currency = (business as any)?.currency ?? "EUR";
 

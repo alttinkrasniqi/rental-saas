@@ -1,21 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { login, type AuthState } from "../actions";
 import { AuthShell, AuthSubmit } from "@/components/auth-shell";
 import { VerifiedToast } from "@/components/verified-toast";
+import { keepValues } from "@/components/keep-form-values";
 
 const initial: AuthState = {};
 
 export default function LoginPage() {
-  const [state, formAction] = useFormState(login, initial);
+  const [state, formAction] = useActionState(login, initial);
 
   return (
     <>
     <VerifiedToast />
     <AuthShell title="Mirë se u ktheve" subtitle="Kyçu për të menaxhuar biznesin tënd.">
-      <form action={formAction}>
+      <form action={formAction} onSubmit={keepValues(formAction)}>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="email" placeholder="ti@biznesi.com" required />

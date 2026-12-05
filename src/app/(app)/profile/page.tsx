@@ -8,13 +8,13 @@ import { ProfileForm } from "./profile-form";
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: m } = await supabase
     .from("business_memberships")
     .select("id, name, email, phone, position, avatar_url, role")

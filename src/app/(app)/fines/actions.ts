@@ -18,7 +18,7 @@ const STATUSES = ["new", "billed", "paid", "waived"] as const;
 // Find the rental (and its client) that had this car out on the violation date.
 // Returns the best match — the covering rental with the latest pickup — or null.
 async function matchRental(vehicleId: string, fineDate: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("rentals")
     .select("id, client_id, pickup_at, return_at, returned_at, open_ended, status")
@@ -43,7 +43,7 @@ async function matchRental(vehicleId: string, fineDate: string) {
 
 export async function addFine(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const vehicleId = String(formData.get("vehicle_id") || "") || null;
   const fineDate = String(formData.get("fine_date") || "").trim();
@@ -80,7 +80,7 @@ export async function addFine(formData: FormData) {
 
 export async function setFineStatus(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
   if (!id || !STATUSES.includes(status as any)) return;
@@ -90,7 +90,7 @@ export async function setFineStatus(formData: FormData) {
 
 export async function deleteFine(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (!id) return;
   await supabase.from("traffic_fines").delete().eq("id", id).eq("business_id", business.id);

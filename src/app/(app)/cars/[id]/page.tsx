@@ -23,7 +23,7 @@ async function deleteVehicleAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
   if (!id) return;
-  const supabase = createClient();
+  const supabase = await createClient();
   // Defense-in-depth: confirm the car belongs to the caller before touching rows.
   const { requireBusiness } = await import("@/lib/business");
   const business = await requireBusiness();
@@ -49,11 +49,12 @@ async function deleteVehicleAction(formData: FormData) {
   redirect("/cars");
 }
 
-export default async function CarDetailPage({ params }: { params: { id: string } }) {
-  const t = getT();
+export default async function CarDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: vData } = await supabase.from("vehicles").select("*").eq("id", params.id).maybeSingle();
   if (!vData) notFound();

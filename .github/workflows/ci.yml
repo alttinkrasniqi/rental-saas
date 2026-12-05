@@ -99,8 +99,9 @@ jobs:
           set +e
           npm run --silent lint > lint.log 2>&1
           code=$?
-          errors=$(grep -cE "^[0-9]+:[0-9]+ +Error:" lint.log || true)
-          warnings=$(grep -cE "^[0-9]+:[0-9]+ +Warning:" lint.log || true)
+          # ESLint 9 CLI "stylish" output (FND-05): "  12:5  error  message  rule".
+          errors=$(grep -cE "^\s+[0-9]+:[0-9]+\s+error\s" lint.log || true)
+          warnings=$(grep -cE "^\s+[0-9]+:[0-9]+\s+warning\s" lint.log || true)
           {
             echo "### Lint (report-only)"
             echo ""

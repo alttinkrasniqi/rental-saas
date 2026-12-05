@@ -30,14 +30,15 @@ function enrich(c: any, rentals: any[], now: Date) {
   return { ...c, count, spent, outstanding, outNow, last };
 }
 
-export default async function ClientsPage({
-  searchParams,
-}: {
-  searchParams: { q?: string; tab?: string; sort?: string; page?: string };
-}) {
-  const t = getT();
+export default async function ClientsPage(
+  props: {
+    searchParams: Promise<{ q?: string; tab?: string; sort?: string; page?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const bid = business?.id ?? "";
 
   const tab = searchParams.tab === "deleted" ? "deleted" : "active";

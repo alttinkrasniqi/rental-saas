@@ -8,7 +8,7 @@ import { logAudit } from "@/lib/audit";
 // Email a fresh verification code to the signed-in user (Supabase email OTP,
 // rendered with the "Magic Link" template).
 export async function sendDeviceCode(): Promise<{ ok?: boolean; error?: string }> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -33,7 +33,7 @@ export async function verifyDeviceCode(
   const token = code.trim();
   if (token.length < 4) return { error: "Shkruaj kodin nga email-i." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

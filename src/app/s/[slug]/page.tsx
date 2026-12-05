@@ -15,7 +15,8 @@ async function getBusinessBySlug(slug: string) {
   return data;
 }
 
-export default async function PublicBookingPage({ params }: { params: { slug: string } }) {
+export default async function PublicBookingPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const admin = createAdminClient();
   const biz = await getBusinessBySlug(params.slug);
   if (!biz?.id) notFound();

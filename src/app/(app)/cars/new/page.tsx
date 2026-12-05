@@ -3,8 +3,8 @@ import { CarForm } from "../car-form";
 import { createVehicle } from "../actions";
 import { getT } from "@/lib/i18n/server";
 
-export default function NewCarPage() {
-  const t = getT();
+export default async function NewCarPage() {
+  const t = await getT();
   return (
     <div>
       <PageHeader title={t("Add car")} subtitle={t("Add a vehicle to your fleet")} />

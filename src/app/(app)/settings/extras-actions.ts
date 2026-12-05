@@ -14,7 +14,7 @@ function toCents(v: FormDataEntryValue | null): number {
 
 export async function addExtra(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const name = String(formData.get("name") || "").trim();
   const kind = String(formData.get("kind") || "flat") === "per_day" ? "per_day" : "flat";
   const unit = toCents(formData.get("price"));
@@ -27,7 +27,7 @@ export async function addExtra(formData: FormData) {
 
 export async function updateExtra(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
   const kind = String(formData.get("kind") || "flat") === "per_day" ? "per_day" : "flat";
@@ -41,7 +41,7 @@ export async function updateExtra(formData: FormData) {
 
 export async function deleteExtra(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (id) {
     await supabase.from("rental_extras").delete().eq("id", id).eq("business_id", business.id);
@@ -66,7 +66,7 @@ const COMMON_EXTRAS: { name: string; kind: "flat" | "per_day"; unit_cents: numbe
 
 export async function addCommonExtras() {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: existing } = await supabase
     .from("rental_extras")
     .select("name")

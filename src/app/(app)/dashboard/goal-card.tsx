@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useEffect, useRef, useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { Target, Pencil, Check } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
@@ -9,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { setRevenueGoal, type GoalResult } from "./goal-actions";
+import { keepValues } from "@/components/keep-form-values";
 
 export function GoalCard({
   target,
@@ -26,7 +26,7 @@ export function GoalCard({
   const t = useT();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [state, action] = useFormState(setRevenueGoal, {} as GoalResult);
+  const [state, action] = useActionState(setRevenueGoal, {} as GoalResult);
   const wasOk = useRef(false);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function GoalCard({
   const remaining = Math.max(0, target - earned);
 
   const editor = (
-    <form action={action} className="flex items-center gap-2">
+    <form action={action} onSubmit={keepValues(action)} className="flex items-center gap-2">
       <div className="relative flex-1">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{currency === "EUR" ? "€" : ""}</span>
         <input

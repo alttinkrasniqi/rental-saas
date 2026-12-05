@@ -19,7 +19,7 @@ export async function logAudit(input: AuditInput): Promise<void> {
     let businessId = input.businessId;
 
     if (userId === undefined || businessId === undefined) {
-      const supabase = createClient();
+      const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -38,7 +38,7 @@ export async function logAudit(input: AuditInput): Promise<void> {
       }
     }
 
-    const ip = (headers().get("x-forwarded-for") || "").split(",")[0].trim() || null;
+    const ip = ((await headers()).get("x-forwarded-for") || "").split(",")[0].trim() || null;
 
     const admin = createAdminClient();
     await admin.from("audit_log").insert({

@@ -31,7 +31,7 @@ async function deleteRentalAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
   if (!id) return;
-  const supabase = createClient();
+  const supabase = await createClient();
   // Defense-in-depth: scope by the caller's business (RLS already enforces this).
   const { requireBusiness } = await import("@/lib/business");
   const business = await requireBusiness();
@@ -44,11 +44,12 @@ async function deleteRentalAction(formData: FormData) {
   redirect("/rentals");
 }
 
-export default async function RentalDetailPage({ params }: { params: { id: string } }) {
-  const t = getT();
+export default async function RentalDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: rData } = await supabase
     .from("rentals")

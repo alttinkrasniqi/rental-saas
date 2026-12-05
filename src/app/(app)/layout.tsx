@@ -15,10 +15,10 @@ import { getLocale } from "@/lib/i18n/server";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
-  const locale = getLocale();
+  const locale = await getLocale();
 
   // Pending online booking requests → badge on the Rentals nav item.
-  const supabase = createClient();
+  const supabase = await createClient();
   const { count } = await supabase
     .from("rentals")
     .select("id", { count: "exact", head: true })

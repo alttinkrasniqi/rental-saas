@@ -17,7 +17,7 @@ export async function globalSearch(qRaw: string): Promise<SearchHit[]> {
   const q = (qRaw || "").replace(/[,()*%]/g, " ").trim();
   if (q.length < 2) return [];
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const like = `%${q}%`;
 
   const [{ data: clients }, { data: cars }] = await Promise.all([

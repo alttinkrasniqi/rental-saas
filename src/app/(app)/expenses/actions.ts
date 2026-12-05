@@ -19,7 +19,7 @@ const METHOD_VALUES = EXPENSE_METHODS.map((m) => m.value);
 
 export async function addExpense(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const amount = moneyToCents(formData.get("amount"));
   const expenseDate = String(formData.get("expense_date") || "").trim();
@@ -51,7 +51,7 @@ export async function addExpense(formData: FormData) {
 
 export async function deleteExpense(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (!id) return;
   await supabase.from("expenses").delete().eq("id", id).eq("business_id", business.id);

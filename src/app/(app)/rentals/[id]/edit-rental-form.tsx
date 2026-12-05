@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { useFormState } from "react-dom";
+import { useMemo, useState, useActionState } from "react";
 import { differenceInCalendarDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,6 +12,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 
 export type EditState = { error?: string };
 
@@ -55,7 +55,7 @@ export function EditRentalForm({
   depositsEnabled?: boolean;
 }) {
   const t = useT();
-  const [state, formAction] = useFormState(action, {} as EditState);
+  const [state, formAction] = useActionState(action, {} as EditState);
 
   const p = splitUTC(rental.pickup_at);
   const r = splitUTC(rental.return_at);
@@ -75,7 +75,7 @@ export function EditRentalForm({
   }, [pickupDate, returnDate, openEnded]);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
       <input type="hidden" name="id" value={rental.id} />
 
       {/* Client */}

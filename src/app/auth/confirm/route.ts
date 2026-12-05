@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const nextParam = searchParams.get("next") || "/onboarding";
   const next = nextParam.startsWith("/") ? nextParam : "/onboarding";
 
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // Build the success destination, flagging it so the page can show the
   // "account verified" confirmation.

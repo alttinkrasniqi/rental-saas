@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState } from "react-dom";
+import { useState, useActionState } from "react";
 import { Star } from "lucide-react";
 import { submitReview, type ReviewState } from "../actions";
 import { useLang } from "../i18n";
+import { keepValues } from "@/components/keep-form-values";
 
 const Y = "#FED600";
 
@@ -38,7 +38,7 @@ export function ReviewApp({ slug, businessName, googleUrl }: { slug: string; bus
   const t = T[lang] ?? T.sq;
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
-  const [state, action] = useFormState(submitReview, {} as ReviewState);
+  const [state, action] = useActionState(submitReview, {} as ReviewState);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-black px-4 text-white">
@@ -64,7 +64,7 @@ export function ReviewApp({ slug, businessName, googleUrl }: { slug: string; bus
             )}
           </div>
         ) : (
-          <form action={action} className="mt-4 space-y-4">
+          <form action={action} onSubmit={keepValues(action)} className="mt-4 space-y-4">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="rating" value={rating} />
             <h1 className="text-center text-2xl font-extrabold">{t.heading}</h1>

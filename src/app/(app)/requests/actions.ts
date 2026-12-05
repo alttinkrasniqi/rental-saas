@@ -25,7 +25,7 @@ export async function approveRequest(id: string): Promise<{ ok: boolean; error?:
   try {
     if (!id) return { ok: false, error: "Missing request." };
     const business = await requireBusiness();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from("rentals")
       .update({ approved: true })
@@ -75,7 +75,7 @@ export async function declineRequest(id: string): Promise<{ ok: boolean; error?:
   try {
     if (!id) return { ok: false, error: "Missing request." };
     const business = await requireBusiness();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from("rentals")
       .delete()

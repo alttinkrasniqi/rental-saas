@@ -17,8 +17,8 @@ const PWNED_MSG = "Ky fjalëkalim gjendet në lista publike të rrjedhura. Zgjid
 
 // Client IP + country/city from Vercel's edge geo headers (free; present on
 // Vercel). Empty when self-hosted/local — callers treat empty country as known.
-function getGeo(): { ip: string; country: string; city: string } {
-  const h = headers();
+async function getGeo(): Promise<{ ip: string; country: string; city: string }> {
+  const h = await headers();
   const fwd = h.get("x-forwarded-for") || "";
   const ip = fwd.split(",")[0].trim() || h.get("x-real-ip") || "";
   const country = (h.get("x-vercel-ip-country") || "").toUpperCase();
@@ -57,20 +57,20 @@ export async function trustCurrentDevice(uid: string, remember = true): Promise<
   if (!secret) return;
   const days = remember ? 30 : 1;
   const token = await createDeviceToken(uid, secret, days);
-  cookies().set(DEVICE_COOKIE, token, {
+  (await cookies()).set(DEVICE_COOKIE, token, {
     httpOnly: true,
     secure: true,
     sameSite: "lax",
     path: "/",
     ...(remember ? { maxAge: 60 * 60 * 24 * days } : {}),
   });
-  const geo = getGeo();
+  const geo = await getGeo();
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     await supabase.from("trusted_devices").insert({
       user_id: uid,
       token_hash: await sha256hex(token),
-      label: (headers().get("user-agent") || "").slice(0, 200) || null,
+      label: ((await headers()).get("user-agent") || "").slice(0, 200) || null,
       expires_at: new Date(Date.now() + days * 86400000).toISOString(),
     });
     // Remember this country as known, so future logins from here aren't challenged.
@@ -106,12 +106,12 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   if (!email || !password) return { error: "Shkruaj email-in dhe fjalëkalimin." };
 
   // Brute-force protection: cap attempts per IP and per email.
-  const ipLimit = await rateLimit(`login:ip:${clientIp()}`, 20, 900);
+  const ipLimit = await rateLimit(`login:ip:${await clientIp()}`, 20, 900);
   if (!ipLimit.allowed) return { error: retryMessage(ipLimit.retryAfter) };
   const emailLimit = await rateLimit(`login:email:${email.toLowerCase()}`, 10, 900);
   if (!emailLimit.allowed) return { error: retryMessage(emailLimit.retryAfter) };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (/confirm/i.test(error.message)) {
@@ -138,8 +138,8 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   const secret = process.env.DEVICE_TOKEN_SECRET;
   const uid = data.user?.id;
   if (secret && uid) {
-    const geo = getGeo();
-    const token = cookies().get(DEVICE_COOKIE)?.value;
+    const geo = await getGeo();
+    const token = (await cookies()).get(DEVICE_COOKIE)?.value;
     let trustedDevice = false;
     if (token && (await verifyDeviceToken(token, uid, secret))) {
       // Signed cookie is valid; confirm the device wasn't removed in Settings.
@@ -193,12 +193,12 @@ export async function signupStart(
 ): Promise<{ ok?: boolean; verified?: boolean; error?: string }> {
   const e = email.trim();
   if (!e || !password) return { error: "Shkruaj një email dhe një fjalëkalim." };
-  const sLimit = await rateLimit(`signup:ip:${clientIp()}`, 6, 3600);
+  const sLimit = await rateLimit(`signup:ip:${await clientIp()}`, 6, 3600);
   if (!sLimit.allowed) return { error: retryMessage(sLimit.retryAfter) };
   const pwErr = await checkPassword(password, { email: e });
   if (pwErr) return { error: pwErr };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({ email: e, password });
   if (error) return { error: signupError(error.message) };
   // If confirmation is OFF, a session exists immediately.
@@ -217,7 +217,7 @@ export async function verifySignup(
   const vLimit = await rateLimit(`verifysignup:${e.toLowerCase()}`, 10, 600);
   if (!vLimit.allowed) return { error: retryMessage(vLimit.retryAfter) };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email: e, token: code, type: "signup" });
   if (error) return { error: "Kodi është i pasaktë ose ka skaduar. Provo përsëri." };
   // They just proved control of the email — trust this device so onboarding
@@ -232,7 +232,7 @@ export async function verifySignup(
 export async function resendSignupCode(email: string): Promise<{ ok?: boolean; error?: string }> {
   const rLimit = await rateLimit(`resend:${email.trim().toLowerCase()}`, 6, 3600);
   if (!rLimit.allowed) return { error: retryMessage(rLimit.retryAfter) };
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
   if (error) return { error: "Nuk u dërgua dot kodi. Provo pas pak." };
   return { ok: true };
@@ -248,13 +248,13 @@ export async function requestPasswordReset(
   if (!e) return { error: "Shkruaj email-in tënd." };
   const emailLimit = await rateLimit(`reset:email:${e.toLowerCase()}`, 5, 3600);
   if (!emailLimit.allowed) return { error: retryMessage(emailLimit.retryAfter) };
-  const ipLimit = await rateLimit(`reset:ip:${clientIp()}`, 15, 3600);
+  const ipLimit = await rateLimit(`reset:ip:${await clientIp()}`, 15, 3600);
   if (!ipLimit.allowed) return { error: retryMessage(ipLimit.retryAfter) };
 
-  const h = headers();
+  const h = await headers();
   const origin = h.get("origin") || (h.get("host") ? `https://${h.get("host")}` : "");
 
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.resetPasswordForEmail(e, {
     redirectTo: `${origin}/auth/confirm?next=/reset-password`,
   });
@@ -276,7 +276,7 @@ export async function resetWithCode(
   const pwErr = await checkPassword(password, { email: e });
   if (pwErr) return { error: pwErr };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error: otpErr } = await supabase.auth.verifyOtp({ email: e, token, type: "recovery" });
   if (otpErr) return { error: "Kodi është i pasaktë ose ka skaduar. Provo përsëri." };
 
@@ -301,7 +301,7 @@ export async function updatePassword(
   const pwErr = await checkPassword(pw);
   if (pwErr) return { error: pwErr };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
