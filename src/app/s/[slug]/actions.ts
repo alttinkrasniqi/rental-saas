@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rentalDays, formatDate } from "@/lib/format";
 import { notifyNewBooking } from "@/lib/notify";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
+import { isOverlapViolation } from "@/lib/db-errors";
 
 export type BookingState = {
   ok?: boolean;
@@ -72,6 +73,7 @@ export async function createOnlineReservation(
     return { error: "Sorry, that car isn't available." };
   }
 
+  const JUST_BOOKED = "Sorry — that car was just booked for those dates. Please pick other dates or another car.";
   const { data: clash } = await admin
     .from("rentals")
     .select("id")
@@ -80,7 +82,7 @@ export async function createOnlineReservation(
     .lt("pickup_at", ret.toISOString())
     .gt("return_at", pickup.toISOString());
   if (clash && clash.length > 0) {
-    return { error: "Sorry — that car was just booked for those dates. Please pick other dates or another car." };
+    return { error: JUST_BOOKED };
   }
 
   const { data: client, error: cErr } = await admin
@@ -111,7 +113,14 @@ export async function createOnlineReservation(
     payment_method: null,
     notes: "Online reservation",
   });
-  if (rErr) return { error: "Couldn't create the reservation. Please try again." };
+  if (rErr) {
+    // DB guard (rentals_no_overlap): someone booked the same car between our
+    // check above and this insert. The client row created above is left as-is
+    // (same as before for any insert failure).
+    if (isOverlapViolation(rErr)) return { error: JUST_BOOKED };
+    console.error("[public booking] insert failed:", rErr.code);
+    return { error: "Couldn't create the reservation. Please try again." };
+  }
 
   await admin
     .from("vehicles")

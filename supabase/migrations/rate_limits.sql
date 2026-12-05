@@ -1,3 +1,9 @@
+-- SUPERSEDED — DO NOT RE-RUN.
+-- This legacy file grants the function below to `anon`, which reopens the
+-- login-protection counter to the public. It was locked down by
+-- supabase/migrations/202612041201_lock_rate_limit_hit.sql (M1, SEC-08).
+-- Kept only as history; it will move to supabase/archive/ (founder yes/no pending).
+--
 -- Run once in the Supabase SQL editor to enable rate limiting / brute-force protection.
 
 create table if not exists public.rate_limits (

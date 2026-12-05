@@ -19,6 +19,11 @@ const MESSAGES: Record<string, string> = {
   handover: "Car handed over",
 };
 
+// Error messages for ?toast=<key> (the action failed; nothing was changed).
+const ERRORS: Record<string, string> = {
+  failed: "That didn't work and nothing was changed. Please try again.",
+};
+
 function Flash() {
   const t = useT();
   const sp = useSearchParams();
@@ -30,6 +35,7 @@ function Flash() {
     if (!key) return;
     const msg = MESSAGES[key];
     if (msg) toast.success(t(msg));
+    else if (ERRORS[key]) toast.error(t(ERRORS[key]));
     // Strip the ?toast param so it doesn't re-fire on refresh/back.
     const next = new URLSearchParams(Array.from(sp.entries()));
     next.delete("toast");

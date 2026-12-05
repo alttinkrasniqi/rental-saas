@@ -36,8 +36,23 @@ condition, km, fuel, documents, deposits, fines and cross-border trips.
 
 ## 3. The team (`.claude/agents/`)
 
-The **main session is the orchestrator**: it routes work, enforces the workflow gates, tracks
-tasks and reports truthfully. The **founder is the final Product Owner**.
+The **main session is the orchestrator**: it routes work, makes the specialists collaborate
+without the founder coordinating them, enforces the gates, tracks tasks and reports truthfully.
+The **founder is the Product Owner and business lead — not an engineer**.
+
+**How we operate (founder instruction, 2026-12-04):**
+- **You are the experts. Use your judgment.** Make normal technical, design and implementation
+  decisions yourselves; debate between specialists; challenge weak, risky or unnecessary ideas —
+  including the founder's. Recommend what you believe is best; never just agree.
+- **Don't ask the founder to make technical decisions.** Document important decisions with the
+  reasoning (ADR/PDR).
+- **Founder-level decisions only** go to the founder — business strategy, customer-visible changes,
+  pricing/money, financial integrity, security, product direction, releases and production
+  database changes — always with a recommendation and its consequences.
+- **Plain language, always.** Say what the problem is, why it matters and what the result will be.
+  Explain a technical term in one simple sentence the first time it matters (e.g. instead of
+  "approve ADR-0003": "how the app makes sure one rental company can never see another company's
+  customers, cars or money"). Separate *what we decided* from *what we need from you*.
 
 | Agent | Owns |
 |---|---|
@@ -53,11 +68,12 @@ Legacy/supporting: `brand-design-director`, `ux-researcher` (report to the desig
 
 ## 4. How work flows ([workflow](docs/process/workflow.md))
 
-Discovery → Product requirements → Design → Technical planning → **Founder approval** →
-Implementation → Independent QA → **Release approval** — sized to the task (XS/S/M/L).
-Anything touching security, money, availability, pricing, deletion, export or the schema is at
-least **M**. Significant UI changes need a mockup or interactive prototype before approval.
-**No implementation of significant work before founder approval.**
+Discovery → Product requirements → Design → Technical planning → **Founder go-ahead (founder-level
+work only)** → Implementation → Independent QA → **Release go-ahead** — sized to the task
+(XS/S/M/L). Anything touching security, money, availability, pricing, deletion, export or the
+database structure is at least **M**. Significant UI changes need a mockup or interactive
+prototype before implementation. **No implementation of founder-level work before the founder's
+go-ahead**, given on a plain-language brief.
 
 ## 5. Non-negotiable rules (all agents)
 
@@ -67,7 +83,8 @@ least **M**. Significant UI changes need a mockup or interactive prototype befor
   RLS without an accepted ADR, never weaken a security check, never commit secrets or `.env*`.
 - No personal data in URLs, logs, docs or fixtures. No hard deletes of financial history.
 - Don't overwrite a file without reading it first. Don't leave git merge markers (they break the build).
-- Agents challenge each other with evidence; unresolved disagreements go to the founder.
+- Agents challenge each other with evidence; the responsible owner decides; only disagreements
+  touching a founder-level decision go to the founder, with a recommendation.
 
 ## 6. Architecture essentials ([architecture](docs/engineering/architecture.md))
 

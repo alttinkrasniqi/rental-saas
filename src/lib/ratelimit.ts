@@ -10,8 +10,14 @@ export function clientIp(): string {
 
 export type RateResult = { allowed: boolean; retryAfter: number };
 
-// Counts one hit for `key` within `windowSec`. Fails OPEN (allows) on any error
-// so a missing migration or DB hiccup never blocks legitimate auth.
+// Seconds to wait when the limiter itself could not be checked.
+const FAIL_CLOSED_RETRY_SEC = 60;
+
+// Counts one hit for `key` within `windowSec`. Fails CLOSED (blocks for a
+// minute) on any error: an attacker who can make the check error out must not
+// get unlimited attempts (SEC-08). `rate_limit_hit` is executable only by
+// service_role (migration 202612041201), so this must use the admin client.
+// The key is never logged — it can contain an email address.
 export async function rateLimit(key: string, max: number, windowSec: number): Promise<RateResult> {
   try {
     const supabase = createAdminClient();
@@ -20,11 +26,20 @@ export async function rateLimit(key: string, max: number, windowSec: number): Pr
       p_max: max,
       p_window: windowSec,
     });
-    if (error || !data) return { allowed: true, retryAfter: 0 };
     const row = Array.isArray(data) ? data[0] : data;
-    return { allowed: !!row?.allowed, retryAfter: Number(row?.retry_after ?? 0) };
-  } catch {
-    return { allowed: true, retryAfter: 0 };
+    if (error || !row) {
+      console.error("[ratelimit] check failed, blocking (fail closed):", error?.code ?? "no row");
+      return { allowed: false, retryAfter: FAIL_CLOSED_RETRY_SEC };
+    }
+    const allowed = row.allowed === true;
+    const retryAfter = Number(row.retry_after ?? 0);
+    return {
+      allowed,
+      retryAfter: allowed ? 0 : retryAfter > 0 ? retryAfter : FAIL_CLOSED_RETRY_SEC,
+    };
+  } catch (e) {
+    console.error("[ratelimit] check threw, blocking (fail closed):", (e as Error)?.name ?? "error");
+    return { allowed: false, retryAfter: FAIL_CLOSED_RETRY_SEC };
   }
 }
 
@@ -32,6 +47,7 @@ export async function rateLimit(key: string, max: number, windowSec: number): Pr
 export function retryMessage(retryAfter: number): string {
   if (retryAfter >= 60) {
     const mins = Math.ceil(retryAfter / 60);
+    if (mins === 1) return `Shumë përpjekje. Provo përsëri pas 1 minute.`;
     return `Shumë përpjekje. Provo përsëri pas ${mins} minutash.`;
   }
   return `Shumë përpjekje. Provo përsëri pas pak.`;
