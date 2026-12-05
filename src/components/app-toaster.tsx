@@ -22,6 +22,11 @@ const MESSAGES: Record<string, string> = {
 // Error messages for ?toast=<key> (the action failed; nothing was changed).
 const ERRORS: Record<string, string> = {
   failed: "That didn't work and nothing was changed. Please try again.",
+  // SEC-02 refusals (authorizeOrRedirect → ?toast=forbidden | owner_only; Team rules AC9).
+  forbidden: "You're not allowed to do this. If you need it, ask the owner.",
+  owner_only: "Only the owner can do this.",
+  last_owner: "A business needs at least one owner.",
+  owner_member: "Owners can't be changed or removed here.",
 };
 
 function Flash() {

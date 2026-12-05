@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getBusiness, getCurrentMembership, getRoleDefaults } from "@/lib/business";
+import { getAppContext, getRoleDefaults } from "@/lib/business";
 import { effectivePermissions, PERMISSIONS } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/nav/sidebar";
@@ -10,11 +10,35 @@ import { AppToaster } from "@/components/app-toaster";
 import { GlobalSearch } from "@/components/global-search";
 import { LocaleProvider } from "@/lib/i18n/provider";
 import { isRTL } from "@/lib/i18n";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { logout } from "@/app/actions";
+import { AUTHZ_ERROR_KEYS } from "@/lib/action-errors";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const business = await getBusiness();
-  if (!business) redirect("/onboarding");
+  // SEC-02 phase C (QA SEC-02-A D-1, PRD AC8): only a user with no business at
+  // all goes to onboarding. An account linked to more than one business, or one
+  // whose business can't be read, sees a message instead (onboarding would
+  // refuse them anyway — one business per login).
+  const app = await getAppContext();
+  if (app.status === "signed_out") redirect("/login");
+  if (app.status === "none") redirect("/onboarding");
+  if (app.status !== "ok" || !app.business) {
+    const t = await getT();
+    const key = app.status === "ambiguous" ? AUTHZ_ERROR_KEYS.AMBIGUOUS_MEMBERSHIP : AUTHZ_ERROR_KEYS.CHECK_FAILED;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
+          <p className="text-sm font-semibold text-foreground">{t(key)}</p>
+          <form action={logout} className="mt-5">
+            <button type="submit" className="min-h-11 w-full rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+              {t("Log out")}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+  const business = app.business;
   const locale = await getLocale();
 
   // Pending online booking requests → badge on the Rentals nav item.
@@ -27,7 +51,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .neq("status", "CANCELLED");
   const badges = { "/rentals": count ?? 0 };
 
-  const membership = await getCurrentMembership();
+  const membership = app.role ? { role: app.role, permissions: app.permissions as any } : null;
   const roleDefaults = await getRoleDefaults(business.id);
   const eff = membership ? effectivePermissions(membership.role, membership.permissions, roleDefaults) : null;
   const allowed = eff ? PERMISSIONS.filter((k) => eff[k]) : [...PERMISSIONS];

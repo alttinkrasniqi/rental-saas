@@ -30,6 +30,14 @@ const LABELS: Record<string, string> = {
   settings_updated: "Cilësimet u përditësuan",
   rental_deleted: "Rezervim i fshirë",
   car_deleted: "Makinë e fshirë",
+  // SEC-02 C — Team changes (before → after kept in the row, PRD AC29)
+  member_added: "Anëtar i ri në ekip",
+  member_role_changed: "Roli i një anëtari u ndryshua",
+  member_removed: "Anëtar i hequr nga ekipi",
+  member_permissions_changed: "Lejet e një anëtari u ndryshuan",
+  role_defaults_changed: "Lejet e roleve u ndryshuan",
+  permission_change_refused: "Ndryshim lejesh i refuzuar",
+  permission_denied: "Veprim i refuzuar (pa leje)",
 };
 
 function fmt(s: string): string {

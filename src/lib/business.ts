@@ -25,15 +25,37 @@ async function currentTenant(): Promise<{ supabase: Awaited<ReturnType<typeof cr
   return { supabase, userId: user.id, tenant };
 }
 
+export type AppContextStatus = "signed_out" | "none" | "ambiguous" | "error" | "ok";
+
+export type AppContext = {
+  status: AppContextStatus;
+  business: Business | null;
+  role: Role | null;
+  permissions: unknown;
+};
+
+// One read of "who am I in which business" for the back office:
+//   signed_out · none (→ onboarding) · ambiguous (linked to 2+ businesses, PRD AC8)
+//   · error (membership data unreadable or the business row is missing/hidden)
+//   · ok (business + role + per-person overrides).
+// Role and membership are only reported together with their business (QA SEC-02-A D-2).
+export async function getAppContext(): Promise<AppContext> {
+  const empty = { business: null, role: null, permissions: null };
+  const { supabase, userId, tenant } = await currentTenant();
+  if (!userId) return { status: "signed_out", ...empty };
+  if (tenant.kind === "none") return { status: "none", ...empty };
+  if (tenant.kind === "ambiguous") return { status: "ambiguous", ...empty };
+  if (tenant.kind !== "one") return { status: "error", ...empty };
+  const { data, error } = await supabase.from("businesses").select("*").eq("id", tenant.businessId).maybeSingle();
+  if (error || !data) return { status: "error", ...empty };
+  return { status: "ok", business: data as Business, role: tenant.role as Role, permissions: tenant.overrides ?? null };
+}
+
 // Resolves the business the current user belongs to (owner or member).
 // Null when signed out, without a business, linked to more than one business
 // (AMBIGUOUS — 0 such accounts live, PRD AC8) or when the lookup fails.
 export async function getBusiness(): Promise<Business | null> {
-  const { supabase, tenant } = await currentTenant();
-  if (tenant.kind !== "one") return null;
-  const { data, error } = await supabase.from("businesses").select("*").eq("id", tenant.businessId).maybeSingle();
-  if (error || !data) return null;
-  return data as Business;
+  return (await getAppContext()).business;
 }
 
 export async function requireBusiness(): Promise<Business> {
@@ -43,10 +65,10 @@ export async function requireBusiness(): Promise<Business> {
 }
 
 // The current user's role in their business ('owner' via the owner_id fallback
-// when they own the business but have no membership row yet).
+// when they own the business but have no membership row yet). Null whenever
+// getBusiness() is null (QA D-2).
 export async function getCurrentRole(): Promise<Role | null> {
-  const { tenant } = await currentTenant();
-  return tenant.kind === "one" ? (tenant.role as Role) : null;
+  return (await getAppContext()).role;
 }
 
 // Throw unless the current user's role is one of the allowed roles.
@@ -58,9 +80,8 @@ export async function requireRole(roles: Role[]): Promise<void> {
 
 // The current user's membership (role + per-member permission overrides).
 export async function getCurrentMembership(): Promise<{ role: Role; permissions: any } | null> {
-  const { tenant } = await currentTenant();
-  if (tenant.kind !== "one") return null;
-  return { role: tenant.role as Role, permissions: tenant.overrides ?? null };
+  const c = await getAppContext();
+  return c.status === "ok" && c.role ? { role: c.role, permissions: c.permissions ?? null } : null;
 }
 
 // A business's customized role defaults (empty map => built-in defaults apply).

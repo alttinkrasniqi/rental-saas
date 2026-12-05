@@ -2,16 +2,22 @@
 
 import { randomInt } from "crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authorize } from "@/lib/authorize";
-import { actionErrorMessage, authorizeOrRedirect } from "@/lib/action-errors";
-import { PERMISSIONS } from "@/lib/permissions";
+import { actionErrorMessage, authorizeOrRedirect, withToast } from "@/lib/action-errors";
+import { logAudit } from "@/lib/audit";
+import { accessDiff, buildAccessMap, checkMemberChange, isUuid, parseAccessForm, type MemberChange } from "@/lib/team-rules";
 
 export type StaffResult = { ok?: boolean; error?: string; tempPassword?: string; email?: string };
 
 // SEC-02 phase B: master-key actions → authorize("owner") BEFORE the admin client;
-// every write is pinned to ctx.businessId. (Last-owner rule, owner-only keys and
-// before/after logging come in phase C.)
+// every write is pinned to ctx.businessId.
+// SEC-02 phase C (PRD M1-01 AC6/AC9/AC29): owner memberships are never changed or
+// removed here (last owner → "A business needs at least one owner."); access maps
+// only accept grantable keys (anything else → refused, nothing saved); every
+// change is written to the activity log with before → after; writes check the
+// affected rows so a no-op is never reported as saved.
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -36,8 +42,9 @@ function genPassword(): string {
 // Owner adds a staff member: creates their login (temp password) + a membership.
 export async function createStaff(_prev: StaffResult, formData: FormData): Promise<StaffResult> {
   let business: { id: string };
+  let ctx: { userId: string; businessId: string };
   try {
-    const ctx = await authorize("owner", { action: "createStaff" });
+    ctx = await authorize("owner", { action: "createStaff" });
     business = { id: ctx.businessId };
   } catch (e) {
     if ((e as any)?.code === "OWNER_ONLY") return { error: "Only the owner can add staff." };
@@ -81,82 +88,191 @@ export async function createStaff(_prev: StaffResult, formData: FormData): Promi
     return { error: mErr.message };
   }
 
+  await logAudit({
+    action: "member_added",
+    entity: "user",
+    entityId: created.user.id,
+    ctx,
+    metadata: { before: null, after: { role } },
+  });
+
   revalidatePath("/team");
   return { ok: true, tempPassword, email };
 }
 
-// Change a member's role (never an owner).
+const TEAM = "/team";
+
+// Toast keys for refusals that happen after the owner check passed.
+function memberToast(c: Exclude<MemberChange, "ok">): string {
+  return c === "last_owner" ? "last_owner" : c === "owner_member" ? "owner_member" : "failed";
+}
+
+type Admin = ReturnType<typeof createAdminClient>;
+type Target = { id: string; role: string; permissions: unknown };
+
+// Loads the membership (pinned to the caller's business) and applies the
+// owner rules. Returns the row, or the toast key to redirect with.
+async function loadTarget(admin: Admin, businessId: string, membershipId: string): Promise<{ target: Target } | { toast: string }> {
+  if (!isUuid(membershipId)) return { toast: "failed" };
+  const t = await admin
+    .from("business_memberships")
+    .select("id, role, permissions")
+    .eq("id", membershipId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+  if (t.error) return { toast: "failed" };
+  let owners = 0;
+  if ((t.data as any)?.role === "owner") {
+    const o = await admin.from("business_memberships").select("id").eq("business_id", businessId).eq("role", "owner");
+    if (o.error || !Array.isArray(o.data)) return { toast: "failed" };
+    owners = o.data.length;
+  }
+  const c = checkMemberChange(t.data as any, owners);
+  if (c !== "ok") return { toast: memberToast(c) };
+  return { target: t.data as Target };
+}
+
+// Change a member's role (never an owner — AC9).
 export async function updateStaffRole(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateStaffRole" });
-  const business = { id: ctx.businessId };
+  const ctx = await authorizeOrRedirect("owner", TEAM, { action: "updateStaffRole" });
   const membershipId = String(formData.get("membership_id") || "");
   const role = String(formData.get("role") || "");
-  if (!membershipId || (role !== "manager" && role !== "staff")) return;
+  if (!membershipId || (role !== "manager" && role !== "staff")) redirect(withToast(TEAM, "failed"));
   const admin = createAdminClient();
-  await admin
+  const r = await loadTarget(admin, ctx.businessId, membershipId);
+  if ("toast" in r) redirect(withToast(TEAM, r.toast));
+  const before = r.target.role;
+  if (before === role) {
+    revalidatePath(TEAM);
+    return;
+  }
+  const { data, error } = await admin
     .from("business_memberships")
     .update({ role })
     .eq("id", membershipId)
-    .eq("business_id", business.id)
-    .neq("role", "owner");
-  revalidatePath("/team");
+    .eq("business_id", ctx.businessId)
+    .neq("role", "owner")
+    .select("id");
+  if (error || !Array.isArray(data) || data.length === 0) redirect(withToast(TEAM, "failed"));
+  await logAudit({
+    action: "member_role_changed",
+    entity: "membership",
+    entityId: membershipId,
+    ctx,
+    metadata: { before: { role: before }, after: { role } },
+  });
+  revalidatePath(TEAM);
 }
 
-// Remove a member (never an owner). Keeps the auth account; just revokes access.
+// Remove a member (never an owner — AC9). Keeps the auth account; just revokes access.
 export async function removeStaff(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", "/team", { action: "removeStaff" });
-  const business = { id: ctx.businessId };
+  const ctx = await authorizeOrRedirect("owner", TEAM, { action: "removeStaff" });
   const membershipId = String(formData.get("membership_id") || "");
-  if (!membershipId) return;
+  if (!membershipId) redirect(withToast(TEAM, "failed"));
   const admin = createAdminClient();
-  await admin
+  const r = await loadTarget(admin, ctx.businessId, membershipId);
+  if ("toast" in r) redirect(withToast(TEAM, r.toast));
+  const { data, error } = await admin
     .from("business_memberships")
     .delete()
     .eq("id", membershipId)
-    .eq("business_id", business.id)
-    .neq("role", "owner");
-  revalidatePath("/team");
+    .eq("business_id", ctx.businessId)
+    .neq("role", "owner")
+    .select("id");
+  if (error || !Array.isArray(data) || data.length === 0) redirect(withToast(TEAM, "failed"));
+  await logAudit({
+    action: "member_removed",
+    entity: "membership",
+    entityId: membershipId,
+    ctx,
+    metadata: { before: { role: r.target.role, permissions: r.target.permissions ?? null }, after: null },
+  });
+  revalidatePath(TEAM);
 }
 
-// Owner sets exactly what a member can access (checkbox map).
+// Owner sets exactly what a member can access (checkbox map). Only grantable
+// keys (sections + the six switches); a crafted owner-only key refuses the save (AC6).
 export async function updateStaffPermissions(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateStaffPermissions" });
-  const business = { id: ctx.businessId };
+  const ctx = await authorizeOrRedirect("owner", TEAM, { action: "updateStaffPermissions" });
   const membershipId = String(formData.get("membership_id") || "");
-  if (!membershipId) return;
-  const perms: Record<string, boolean> = {};
-  for (const k of PERMISSIONS) perms[k] = formData.get(`perm_${k}`) === "on";
+  if (!membershipId) redirect(withToast(TEAM, "failed"));
+  const parsed = parseAccessForm(formData.entries(), "perm_");
+  if (!parsed.ok) {
+    await logAudit({
+      action: "permission_change_refused",
+      entity: "membership",
+      entityId: isUuid(membershipId) ? membershipId : undefined,
+      ctx,
+      metadata: { rejected: parsed.rejected.slice(0, 20).map((k) => k.slice(0, 40)) },
+    });
+    redirect(withToast(TEAM, "failed"));
+  }
   const admin = createAdminClient();
-  await admin
+  const r = await loadTarget(admin, ctx.businessId, membershipId);
+  if ("toast" in r) redirect(withToast(TEAM, r.toast));
+  const perms = buildAccessMap(parsed, r.target.permissions);
+  const diff = accessDiff(r.target.permissions, perms);
+  const { data, error } = await admin
     .from("business_memberships")
     .update({ permissions: perms })
     .eq("id", membershipId)
-    .eq("business_id", business.id)
-    .neq("role", "owner");
-  revalidatePath("/team");
+    .eq("business_id", ctx.businessId)
+    .neq("role", "owner")
+    .select("id");
+  if (error || !Array.isArray(data) || data.length === 0) redirect(withToast(TEAM, "failed"));
+  if (Object.keys(diff.after).length > 0) {
+    await logAudit({
+      action: "member_permissions_changed",
+      entity: "membership",
+      entityId: membershipId,
+      ctx,
+      metadata: { role: r.target.role, ...diff },
+    });
+  }
+  revalidatePath(TEAM);
 }
 
 // Owner edits the DEFAULT access for the Manager and Staff roles (applies to
 // everyone in that role unless a member has a per-person override). Owner is
 // always full access; Team & billing stays owner-only, so neither is editable.
 export async function updateRoleDefaults(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateRoleDefaults" });
-  const business = { id: ctx.businessId };
-  const build = (prefix: string) => {
-    const p: Record<string, boolean> = {};
-    for (const k of PERMISSIONS) p[k] = formData.get(`${prefix}_${k}`) === "on";
-    return p;
-  };
+  const ctx = await authorizeOrRedirect("owner", TEAM, { action: "updateRoleDefaults" });
+  const m = parseAccessForm(formData.entries(), "m_");
+  const s = parseAccessForm(formData.entries(), "s_");
+  if (!m.ok || !s.ok) {
+    const rejected = [...(m.ok ? [] : m.rejected), ...(s.ok ? [] : s.rejected)];
+    await logAudit({
+      action: "permission_change_refused",
+      entity: "role_defaults",
+      ctx,
+      metadata: { rejected: rejected.slice(0, 20).map((k) => k.slice(0, 40)) },
+    });
+    redirect(withToast(TEAM, "failed"));
+  }
   const admin = createAdminClient();
-  await admin
+  const cur = await admin.from("role_permissions").select("role, permissions").eq("business_id", ctx.businessId);
+  if (cur.error) redirect(withToast(TEAM, "failed"));
+  const stored = (role: string) =>
+    (Array.isArray(cur.data) ? (cur.data as any[]) : []).find((row) => row && row.role === role)?.permissions ?? null;
+  const next = { manager: buildAccessMap(m, stored("manager")), staff: buildAccessMap(s, stored("staff")) };
+  const now = new Date().toISOString();
+  const { data, error } = await admin
     .from("role_permissions")
     .upsert(
       [
-        { business_id: business.id, role: "manager", permissions: build("m"), updated_at: new Date().toISOString() },
-        { business_id: business.id, role: "staff", permissions: build("s"), updated_at: new Date().toISOString() },
+        { business_id: ctx.businessId, role: "manager", permissions: next.manager, updated_at: now },
+        { business_id: ctx.businessId, role: "staff", permissions: next.staff, updated_at: now },
       ],
       { onConflict: "business_id,role" }
-    );
-  revalidatePath("/team");
+    )
+    .select("role");
+  if (error || !Array.isArray(data) || data.length !== 2) redirect(withToast(TEAM, "failed"));
+  for (const role of ["manager", "staff"] as const) {
+    const diff = accessDiff(stored(role), next[role]);
+    if (Object.keys(diff.after).length > 0) {
+      await logAudit({ action: "role_defaults_changed", entity: "role_defaults", ctx, metadata: { role, ...diff } });
+    }
+  }
+  revalidatePath(TEAM);
   revalidatePath("/dashboard");
 }
