@@ -7,11 +7,9 @@
 # scripts/db/compare-fingerprint.mjs and the reviewed allow-list
 # supabase/checks/fingerprint-allowlist.json.
 #
-# REPORT-ONLY for now (continue-on-error on the steps below): this is the first real run of the
-# Supabase CLI against our migration folder (legacy file names, explicit BEGIN/COMMIT in
-# 202612041202, storage/auth schema shapes of the local image are all unverified until it runs).
-# Make it BLOCKING (remove the two `continue-on-error: true` lines) once it is green — plan §2.3
-# step 6 — and QA has re-run it once from a clean cache (§2.6).
+# BLOCKING since 2026-12-05: first real run green (run 47504084121 — F1–F7 match production,
+# only allow-listed platform objects differ). A red result means the migrations no longer rebuild
+# the live schema: fix the migration, never the expected files, unless production really changed.
 #
 # No production access and no secrets of any kind: the local stack uses the CLI's built-in demo
 # credentials on localhost inside the runner.
@@ -70,7 +68,6 @@ jobs:
       # applies supabase/migrations/<timestamp>_*.sql in order from an empty database.
       - name: Start local database and apply migrations from empty
         id: start
-        continue-on-error: true # REPORT-ONLY (first run) — see header
         run: |
           set -o pipefail
           supabase db start 2>&1 | tee db-start.log
@@ -86,7 +83,6 @@ jobs:
       - name: Fingerprint (F1-F7) and compare with production
         id: compare
         if: ${{ steps.start.outcome == 'success' }}
-        continue-on-error: true # REPORT-ONLY (first run) — see header
         run: |
           node scripts/db/compare-fingerprint.mjs --run \
             --db-url "$LOCAL_DB_URL" \
