@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import type { Client } from "@/lib/types";
 import type { ClientFormState } from "./actions";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 
 type Action = (prev: ClientFormState, formData: FormData) => Promise<ClientFormState>;
 
@@ -23,10 +24,10 @@ export function ClientForm({
   submitLabel: string;
 }) {
   const t = useT();
-  const [state, formAction] = useFormState(action, {} as ClientFormState);
+  const [state, formAction] = useActionState(action, {} as ClientFormState);
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
       {client && <input type="hidden" name="id" value={client.id} />}
       <Card>
         <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">

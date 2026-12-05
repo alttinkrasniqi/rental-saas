@@ -2,8 +2,8 @@ import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Best client IP from the proxy headers (Vercel sets x-forwarded-for).
-export function clientIp(): string {
-  const h = headers();
+export async function clientIp(): Promise<string> {
+  const h = await headers();
   const fwd = h.get("x-forwarded-for") || "";
   return fwd.split(",")[0].trim() || h.get("x-real-ip") || "unknown";
 }

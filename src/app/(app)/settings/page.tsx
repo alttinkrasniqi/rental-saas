@@ -57,7 +57,7 @@ function SettingsCard({
 }
 
 export default async function SettingsPage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
 
@@ -65,7 +65,7 @@ export default async function SettingsPage() {
   const devices = await getTrustedDevices();
   const mfa = await getMfaStatus();
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: extrasData } = await supabase
     .from("rental_extras")
     .select("id, name, kind, unit_cents")

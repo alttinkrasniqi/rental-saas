@@ -1,14 +1,15 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { createBusiness, type OnboardingState } from "./actions";
 import { AuthShell, AuthSubmit } from "@/components/auth-shell";
 import { VerifiedToast } from "@/components/verified-toast";
+import { keepValues } from "@/components/keep-form-values";
 
 const initial: OnboardingState = {};
 
 export default function OnboardingPage() {
-  const [state, formAction] = useFormState(createBusiness, initial);
+  const [state, formAction] = useActionState(createBusiness, initial);
 
   return (
     <>
@@ -17,7 +18,7 @@ export default function OnboardingPage() {
       title="Rregullo biznesin tënd"
       subtitle="Pak të dhëna për të filluar. Mund t'i ndryshosh kurdoherë te Cilësimet."
     >
-      <form action={formAction}>
+      <form action={formAction} onSubmit={keepValues(formAction)}>
         <div className="field">
           <label htmlFor="name">Emri i biznesit</label>
           <input id="name" name="name" placeholder="p.sh. Prishtina Rent a Car" required />

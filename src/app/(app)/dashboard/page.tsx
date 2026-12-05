@@ -32,10 +32,10 @@ import { WelcomeModal } from "@/components/welcome-modal";
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 
 export default async function DashboardPage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
 
   const [{ data: vData }, { data: rData }, { data: pData }, clientsRes, siteRes] = await Promise.all([

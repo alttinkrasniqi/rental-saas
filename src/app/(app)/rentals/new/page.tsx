@@ -5,14 +5,15 @@ import { RentalForm } from "../rental-form";
 import { getT } from "@/lib/i18n/server";
 import type { ExtraDef } from "@/lib/extras";
 
-export default async function NewRentalPage({
-  searchParams,
-}: {
-  searchParams: { client?: string; vehicle?: string; date?: string; return?: string };
-}) {
-  const t = getT();
+export default async function NewRentalPage(
+  props: {
+    searchParams: Promise<{ client?: string; vehicle?: string; date?: string; return?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const [{ data: cars }, { data: clients }, { data: bookings }, { data: rules }, { data: extras }] = await Promise.all([
     supabase

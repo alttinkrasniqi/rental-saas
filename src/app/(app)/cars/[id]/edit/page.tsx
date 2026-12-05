@@ -6,9 +6,10 @@ import { updateVehicle } from "../../actions";
 import type { Vehicle } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
-export default async function EditCarPage({ params }: { params: { id: string } }) {
-  const t = getT();
-  const supabase = createClient();
+export default async function EditCarPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const t = await getT();
+  const supabase = await createClient();
   const { data } = await supabase.from("vehicles").select("*").eq("id", params.id).maybeSingle();
   if (!data) notFound();
   const vehicle = data as Vehicle;

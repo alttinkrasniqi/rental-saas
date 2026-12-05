@@ -28,7 +28,7 @@ export async function createClientRecord(
   const data = parseClient(formData);
   if (!data.full_name) return { error: "Client name is required." };
 
-  const supabase = createSupabase();
+  const supabase = await createSupabase();
   const { error } = await supabase.from("clients").insert({ business_id: business.id, ...data });
   if (error) return { error: error.message };
 
@@ -47,7 +47,7 @@ export async function updateClientRecord(
   const data = parseClient(formData);
   if (!data.full_name) return { error: "Client name is required." };
 
-  const supabase = createSupabase();
+  const supabase = await createSupabase();
   const { error } = await supabase
     .from("clients")
     .update({ ...data, updated_at: new Date().toISOString() })

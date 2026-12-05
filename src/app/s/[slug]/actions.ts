@@ -26,7 +26,7 @@ export async function createOnlineReservation(
   formData: FormData
 ): Promise<BookingState> {
   // Throttle anonymous booking spam per IP.
-  const rl = await rateLimit(`booking:ip:${clientIp()}`, 10, 3600);
+  const rl = await rateLimit(`booking:ip:${await clientIp()}`, 10, 3600);
   if (!rl.allowed) return { error: "Too many booking attempts. Please try again later." };
 
   const admin = createAdminClient();
@@ -159,7 +159,7 @@ export type LeadState = { ok?: boolean; error?: string };
 
 // Public "request a car" lead when the customer can't find an available car.
 export async function createLead(_prev: LeadState, formData: FormData): Promise<LeadState> {
-  const rl = await rateLimit(`lead:ip:${clientIp()}`, 15, 3600);
+  const rl = await rateLimit(`lead:ip:${await clientIp()}`, 15, 3600);
   if (!rl.allowed) return { error: "Too many requests. Please try again later." };
 
   const admin = createAdminClient();
@@ -203,7 +203,7 @@ export type ReviewState = { ok?: boolean; error?: string; googleUrl?: string | n
 // Public review submission. Happy ratings (>=4) are offered the Google link;
 // low ratings become private feedback the owner reads in the app.
 export async function submitReview(_prev: ReviewState, formData: FormData): Promise<ReviewState> {
-  const rl = await rateLimit(`review:ip:${clientIp()}`, 20, 3600);
+  const rl = await rateLimit(`review:ip:${await clientIp()}`, 20, 3600);
   if (!rl.allowed) return { error: "Too many submissions. Please try again later." };
 
   const admin = createAdminClient();

@@ -4,8 +4,8 @@ import { getT } from "@/lib/i18n/server";
 
 // Shared placeholder for reports that aren't built yet, so the sidebar links
 // never 404. Replaced by the real report page as each one ships.
-export function ComingSoon({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
-  const t = getT();
+export async function ComingSoon({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  const t = await getT();
   return (
     <Card className="rounded-2xl">
       <div className="flex flex-col items-center justify-center gap-3 p-12 text-center">

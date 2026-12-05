@@ -9,18 +9,19 @@ import type { Cond } from "@/components/rental-condition";
 
 export const dynamic = "force-dynamic";
 
-export default async function HandoverPage({
-  params,
-  searchParams,
-}: {
-  params: { id: string };
-  searchParams: { phase?: string };
-}) {
-  const t = getT();
+export default async function HandoverPage(
+  props: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ phase?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
   const depositsEnabled = !!business?.deposits_enabled;
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: rData } = await supabase
     .from("rentals")

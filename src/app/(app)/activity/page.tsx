@@ -39,11 +39,11 @@ function fmt(s: string): string {
 }
 
 export default async function ActivityPage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
 
-  const supabase = createClient();
+  const supabase = await createClient();
   let rows: AuditRow[] = [];
   try {
     const { data } = await supabase

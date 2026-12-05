@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useState, useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { Camera, Check, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 import {
   updateMyProfile, uploadAvatar, removeAvatar, changeMyPassword,
   type ProfileResult, type AvatarResult,
@@ -41,9 +42,9 @@ function AvatarUploading() {
 
 export function ProfileForm({ member }: { member: Member }) {
   const t = useT();
-  const [profState, profAction] = useFormState<ProfileResult, FormData>(updateMyProfile, {});
-  const [avaState, avaAction] = useFormState<AvatarResult, FormData>(uploadAvatar, {});
-  const [pwState, pwAction] = useFormState<ProfileResult, FormData>(changeMyPassword, {});
+  const [profState, profAction] = useActionState<ProfileResult, FormData>(updateMyProfile, {});
+  const [avaState, avaAction] = useActionState<AvatarResult, FormData>(uploadAvatar, {});
+  const [pwState, pwAction] = useActionState<ProfileResult, FormData>(changeMyPassword, {});
 
   const avatar = avaState.url || member.avatar_url;
 
@@ -80,7 +81,7 @@ export function ProfileForm({ member }: { member: Member }) {
         </div>
         {avaState.error && <p className="mt-2 text-sm font-medium text-rose-600">{avaState.error}</p>}
 
-        <form action={profAction} className="mt-5 space-y-3.5">
+        <form action={profAction} onSubmit={keepValues(profAction)} className="mt-5 space-y-3.5">
           <div>
             <label className="mb-1.5 block text-xs font-bold">{t("Full name")}</label>
             <input name="name" defaultValue={member.name} autoComplete="name"
@@ -115,7 +116,7 @@ export function ProfileForm({ member }: { member: Member }) {
       {/* password card */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="text-sm font-extrabold">{t("Change password")}</h3>
-        <form action={pwAction} className="mt-3.5 space-y-3.5">
+        <form action={pwAction} onSubmit={keepValues(pwAction)} className="mt-3.5 space-y-3.5">
           <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-bold">{t("New password")}</label>

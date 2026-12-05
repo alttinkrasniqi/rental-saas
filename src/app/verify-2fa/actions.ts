@@ -10,11 +10,11 @@ export async function verifyTwoFactor(code: string): Promise<{ ok?: boolean; err
   const token = code.replace(/\s/g, "");
   if (token.length < 6) return { error: "Shkruaj kodin 6-shifror nga aplikacioni." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const limit = await rateLimit(`2fa:${user?.id ?? clientIp()}`, 10, 600);
+  const limit = await rateLimit(`2fa:${user?.id ?? (await clientIp())}`, 10, 600);
   if (!limit.allowed) return { error: retryMessage(limit.retryAfter) };
 
   const { data: factors } = await supabase.auth.mfa.listFactors();

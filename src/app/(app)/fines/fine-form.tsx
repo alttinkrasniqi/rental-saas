@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/provider";
 import { addFine } from "./actions";
+import { keepValues } from "@/components/keep-form-values";
 
 type CarOption = { id: string; label: string };
 
@@ -35,7 +36,7 @@ export function FineForm({ cars, currency }: { cars: CarOption[]; currency: stri
         <h3 className="text-sm font-semibold">{t("New fine")}</h3>
       </div>
       <CardContent className="p-5">
-        <form action={addFine} className="grid gap-4 sm:grid-cols-2">
+        <form action={addFine} onSubmit={keepValues(addFine)} className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>{t("Car")}</Label>
             <Select name="vehicle_id" defaultValue="">

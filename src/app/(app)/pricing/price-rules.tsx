@@ -1,7 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
-import { useState } from "react";
+import { useState, useActionState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +11,7 @@ import { Trash2, Tags, CalendarRange } from "lucide-react";
 import { useT } from "@/lib/i18n/provider";
 import { createPriceRule, deletePriceRule, type PriceRuleState } from "./actions";
 import type { PriceRule } from "@/lib/pricing";
+import { keepValues } from "@/components/keep-form-values";
 
 interface Car {
   id: string;
@@ -30,7 +30,7 @@ export function PriceRules({
   currency: string;
 }) {
   const t = useT();
-  const [state, formAction] = useFormState(createPriceRule, {} as PriceRuleState);
+  const [state, formAction] = useActionState(createPriceRule, {} as PriceRuleState);
   const [adjustType, setAdjustType] = useState<"percent" | "fixed_daily">("percent");
 
   const carName = (id: string | null) => {
@@ -59,7 +59,7 @@ export function PriceRules({
           </div>
         </div>
         <CardContent className="pt-5">
-          <form action={formAction} className="space-y-4">
+          <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-4">
             <div className="space-y-1.5">
               <Label>{t("Applies to")}</Label>
               <Select name="vehicle_id" defaultValue="__all__">

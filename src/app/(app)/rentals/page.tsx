@@ -15,14 +15,15 @@ import type { RentalStatus } from "@/lib/types";
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 const STATUSES = ["ACTIVE", "RESERVED", "COMPLETED", "CANCELLED"];
 
-export default async function RentalsPage({
-  searchParams,
-}: {
-  searchParams: { status?: string; paid?: string; paid_from?: string; paid_to?: string; unpaid?: string; overdue?: string; car?: string; client?: string };
-}) {
-  const t = getT();
+export default async function RentalsPage(
+  props: {
+    searchParams: Promise<{ status?: string; paid?: string; paid_from?: string; paid_to?: string; unpaid?: string; overdue?: string; car?: string; client?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const now = new Date();
 
   const { data } = await supabase

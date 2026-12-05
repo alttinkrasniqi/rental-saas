@@ -11,7 +11,7 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export async function createPromoCode(_prev: PromoState, formData: FormData): Promise<PromoState> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const code = String(formData.get("code") || "").trim().toUpperCase().replace(/\s+/g, "");
   const type = String(formData.get("discount_type") || "percent");
@@ -61,7 +61,7 @@ export async function createPromoCode(_prev: PromoState, formData: FormData): Pr
 
 export async function deletePromoCode(formData: FormData) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   if (!id) return;
   await supabase.from("promo_codes").delete().eq("id", id);
@@ -70,7 +70,7 @@ export async function deletePromoCode(formData: FormData) {
 
 export async function togglePromoCode(formData: FormData) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const id = String(formData.get("id") || "");
   const active = String(formData.get("active") || "") === "true";
   if (!id) return;
@@ -92,7 +92,7 @@ export type PromoResult = {
 export async function checkPromoCode(codeRaw: string, totalCents: number): Promise<PromoResult> {
   try {
     await requireBusiness();
-    const supabase = createClient();
+    const supabase = await createClient();
     const code = (codeRaw || "").trim().toUpperCase();
     if (!code) return { ok: false, error: "Enter a code." };
     // RLS scopes this to the caller's business.

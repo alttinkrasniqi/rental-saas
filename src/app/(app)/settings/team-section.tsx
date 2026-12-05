@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useState, useActionState } from "react";
+import { useFormStatus } from "react-dom";
+import { keepValues } from "@/components/keep-form-values";
 import {
   Plus, Trash2, Copy, Check, Crown, X, Settings2, Search, Phone, Clock, ChevronDown,
   ClipboardList, CalendarDays, Users, Car, Megaphone, Wallet, Globe,
@@ -266,7 +267,7 @@ function AddSubmit({ t }: { t: T }) {
 }
 
 function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
-  const [state, formAction] = useFormState<StaffResult, FormData>(createStaff, {});
+  const [state, formAction] = useActionState<StaffResult, FormData>(createStaff, {});
   const [role, setRole] = useState<"staff" | "manager">("staff");
   const [copied, setCopied] = useState(false);
   const done = state?.ok && !!state.tempPassword;
@@ -287,7 +288,7 @@ function AddModal({ onClose, t }: { onClose: () => void; t: T }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form action={formAction} className="px-6 pb-6 pt-4">
+            <form action={formAction} onSubmit={keepValues(formAction)} className="px-6 pb-6 pt-4">
               <div className="space-y-3.5">
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-foreground">{t("Full name")}</label>

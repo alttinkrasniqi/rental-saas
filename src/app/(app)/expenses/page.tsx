@@ -20,11 +20,12 @@ function methodLabel(v: string | null): string | null {
   return EXPENSE_METHODS.find((m) => m.value === v)?.label ?? v;
 }
 
-export default async function ExpensesPage({ searchParams }: { searchParams: { m?: string } }) {
-  const t = getT();
+export default async function ExpensesPage(props: { searchParams: Promise<{ m?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const now = new Date();
   const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;

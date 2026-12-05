@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { VEHICLE_STATUSES, VEHICLE_STATUS_META, FUEL_TYPES, TRANSMISSIONS } from
 import type { Vehicle } from "@/lib/types";
 import type { VehicleFormState } from "./actions";
 import { useT } from "@/lib/i18n/provider";
+import { keepValues } from "@/components/keep-form-values";
 
 type Action = (prev: VehicleFormState, formData: FormData) => Promise<VehicleFormState>;
 
@@ -26,11 +27,11 @@ export function CarForm({
   submitLabel: string;
 }) {
   const t = useT();
-  const [state, formAction] = useFormState(action, {} as VehicleFormState);
+  const [state, formAction] = useActionState(action, {} as VehicleFormState);
   const priceValue = vehicle ? (vehicle.daily_price_cents / 100).toString() : "";
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
       {vehicle && <input type="hidden" name="id" value={vehicle.id} />}
 
       <Card>

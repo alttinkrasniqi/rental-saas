@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/provider";
 import { addExpense } from "./actions";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./constants";
+import { keepValues } from "@/components/keep-form-values";
 
 type CarOption = { id: string; label: string };
 
@@ -37,7 +38,7 @@ export function ExpenseForm({ cars, currency }: { cars: CarOption[]; currency: s
         <h3 className="text-sm font-semibold">{t("New expense")}</h3>
       </div>
       <CardContent className="p-5">
-        <form action={addExpense} className="grid gap-4 sm:grid-cols-2">
+        <form action={addExpense} onSubmit={keepValues(addExpense)} className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>{t("Category")}</Label>
             <Select name="category" defaultValue="fuel">

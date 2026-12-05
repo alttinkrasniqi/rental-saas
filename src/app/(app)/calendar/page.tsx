@@ -29,13 +29,14 @@ import { CalendarMatrix, type CalRow, type CalDay, type CalCell } from "./calend
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
 
-export default async function CalendarPage({
-  searchParams,
-}: {
-  searchParams: { view?: string; start?: string };
-}) {
-  const t = getT();
-  const df = getLocale() === "sq" ? { locale: sq } : undefined;
+export default async function CalendarPage(
+  props: {
+    searchParams: Promise<{ view?: string; start?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
+  const df = (await getLocale()) === "sq" ? { locale: sq } : undefined;
   const view = searchParams.view === "month" ? "month" : searchParams.view === "day" ? "day" : "week";
   const anchor = searchParams.start ? new Date(searchParams.start) : new Date();
   const now = new Date();
@@ -46,7 +47,7 @@ export default async function CalendarPage({
     view === "month" ? endOfMonth(anchor) : view === "day" ? endOfDay(anchor) : endOfWeek(anchor, WEEK_OPTS);
   const days = eachDayOfInterval({ start: windowStart, end: windowEnd });
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: vData }, { data: rData }, { data: bData }] = await Promise.all([
     supabase.from("vehicles").select("*").eq("archived", false).order("make", { ascending: true }),
     // Open rentals only. We DROP a return_at filter here so that ongoing

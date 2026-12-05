@@ -46,7 +46,7 @@ async function findOverlaps(
   returnISO: string,
   excludeId?: string
 ) {
-  const supabase = createClient();
+  const supabase = await createClient();
   let q = supabase
     .from("rentals")
     .select("id, pickup_at, return_at, client:clients(full_name)")
@@ -64,7 +64,7 @@ async function findOverlaps(
 
 // Maintenance blocks that overlap a requested booking window (inclusive dates).
 async function maintenanceOverlaps(vehicleId: string, pickupISO: string, returnISO: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const startDate = pickupISO.slice(0, 10);
   const endDate = returnISO.slice(0, 10);
   const { data } = await supabase
@@ -81,7 +81,7 @@ export async function createRental(
   formData: FormData
 ): Promise<RentalFormState> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const clientId = String(formData.get("client_id") || "");
   const vehicleId = String(formData.get("vehicle_id") || "");
@@ -131,7 +131,7 @@ export async function createRental(
     if (overlaps.length > 0) {
       const o = overlaps[0];
       const who = o.client?.full_name ? ` (${o.client.full_name})` : "";
-      return { error: getT()(OVERLAP_MSG, { who }) };
+      return { error: (await getT())(OVERLAP_MSG, { who }) };
     }
   }
 
@@ -216,10 +216,10 @@ export async function createRental(
     // The DB's no-overlap guard caught a double-booking that raced past the
     // check above — show the same friendly message, not a raw SQL error.
     if (isOverlapViolation(error)) {
-      return { error: getT()(OVERLAP_MSG, { who: "" }) };
+      return { error: (await getT())(OVERLAP_MSG, { who: "" }) };
     }
     console.error("[rentals] create failed:", error?.code ?? "no row");
-    return { error: getT()("Could not create the rental.") };
+    return { error: (await getT())("Could not create the rental.") };
   }
 
   // Count the redemption (best-effort).
@@ -276,7 +276,7 @@ export async function createRental(
 
 export async function recordPayment(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   const amount = moneyToCents(formData.get("amount"));
   const method = String(formData.get("method") || "").trim() || null;
@@ -320,7 +320,7 @@ export async function recordPayment(formData: FormData) {
 // `kind` is 'refund' (money back) or 'adjustment' (a signed correction).
 export async function recordRefund(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   const amount = moneyToCents(formData.get("amount"));
   const method = String(formData.get("method") || "").trim() || null;
@@ -364,7 +364,7 @@ export async function recordRefund(formData: FormData) {
 // rental balance and from revenue). Never overwrites — each movement is a row.
 export async function moveDeposit(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   const amount = moneyToCents(formData.get("amount"));
   const kind = String(formData.get("kind") || "") === "deduction" ? "deduction" : "return";
@@ -405,7 +405,7 @@ export async function moveDeposit(formData: FormData) {
 
 export async function markReturned(formData: FormData) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   const vehicleId = String(formData.get("vehicle_id") || "");
   const mileage = intOrNull(formData.get("return_mileage"));
@@ -453,7 +453,7 @@ export async function extendRental(
   formData: FormData
 ): Promise<RentalFormState> {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   const vehicleId = String(formData.get("vehicle_id") || "");
   if (!rentalId) return { error: "Missing rental." };
@@ -477,7 +477,7 @@ export async function extendRental(
 
   const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
   if (overlaps.length > 0) {
-    return { error: getT()(EXTEND_OVERLAP_MSG) };
+    return { error: (await getT())(EXTEND_OVERLAP_MSG) };
   }
 
   const maintBlocks = await maintenanceOverlaps(vehicleId, rental.pickup_at, ret.toISOString());
@@ -495,10 +495,10 @@ export async function extendRental(
   if (extErr) {
     // DB guard (rentals_no_overlap) caught a booking that raced past the check.
     if (isOverlapViolation(extErr)) {
-      return { error: getT()(EXTEND_OVERLAP_MSG) };
+      return { error: (await getT())(EXTEND_OVERLAP_MSG) };
     }
     console.error("[rentals] extend failed:", extErr.code);
-    return { error: getT()("Could not save the rental. Please try again.") };
+    return { error: (await getT())("Could not save the rental. Please try again.") };
   }
 
   revalidatePath(`/rentals/${rentalId}`);
@@ -508,7 +508,7 @@ export async function extendRental(
 
 export async function cancelRental(formData: FormData) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("id") || "");
   if (!rentalId) return;
 

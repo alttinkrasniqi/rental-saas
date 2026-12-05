@@ -10,10 +10,11 @@ import { getT } from "@/lib/i18n/server";
 
 const CAR_STATUSES = ["AVAILABLE", "RENTED", "RESERVED", "MAINTENANCE", "UNAVAILABLE"];
 
-export default async function CarsPage({ searchParams }: { searchParams: { status?: string } }) {
-  const t = getT();
+export default async function CarsPage(props: { searchParams: Promise<{ status?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const initialStatus = CAR_STATUSES.includes(searchParams.status || "") ? (searchParams.status as any) : undefined;
 
   const [{ data: vData }, { data: rData }] = await Promise.all([

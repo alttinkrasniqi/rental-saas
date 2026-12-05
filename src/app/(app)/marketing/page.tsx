@@ -17,12 +17,13 @@ const TABS = [
   { key: "loyalty", label: "Reward regulars", icon: Gift },
 ] as const;
 
-export default async function MarketingPage({ searchParams }: { searchParams: { tab?: string } }) {
-  const t = getT();
+export default async function MarketingPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const tab = TABS.some((x) => x.key === searchParams.tab) ? searchParams.tab! : "pricing";
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const flags: Record<string, boolean> = {
     pricing: (business as any)?.mk_pricing_on ?? false,

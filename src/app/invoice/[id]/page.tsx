@@ -63,9 +63,10 @@ function labelMethod(m: string | null) {
   }
 }
 
-export default async function InvoicePage({ params }: { params: { id: string } }) {
+export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data } = await supabase
     .from("rentals")

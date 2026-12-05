@@ -72,7 +72,7 @@ export async function createVehicle(
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.from("vehicles").insert({
     business_id: business.id,
     ...data,
@@ -95,7 +95,7 @@ export async function updateVehicle(
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase
     .from("vehicles")
     .update({ ...data, updated_at: new Date().toISOString() })
@@ -109,7 +109,7 @@ export async function updateVehicle(
 
 export async function setVehicleStatus(id: string, status: VehicleStatus) {
   await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase
     .from("vehicles")
     .update({ status, updated_at: new Date().toISOString() })
@@ -122,7 +122,7 @@ export async function archiveVehicle(formData: FormData) {
   await requireBusiness();
   const id = String(formData.get("id") || "");
   if (!id) return;
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase
     .from("vehicles")
     .update({ archived: true, status: "UNAVAILABLE", updated_at: new Date().toISOString() })

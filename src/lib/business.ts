@@ -5,7 +5,7 @@ import { hasPermission, parseRoleDefaults, type Permission, type RoleDefaultsMap
 
 // Resolves the currently logged-in Supabase user.
 export async function getCurrentUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   return user;
 }
@@ -14,7 +14,7 @@ export async function getCurrentUser() {
 // and owners both resolve), with an owner_id fallback for safety — e.g. before
 // the staff migration is applied. (MVP assumes one business per account.)
 export async function getBusiness(): Promise<Business | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
@@ -44,7 +44,7 @@ export async function requireBusiness(): Promise<Business> {
 // The current user's role in their business. Falls back to 'owner' when the user
 // owns the business but has no membership row yet (pre-migration).
 export async function getCurrentRole(): Promise<Role | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const business = await getBusiness();
@@ -70,7 +70,7 @@ export async function requireRole(roles: Role[]): Promise<void> {
 
 // The current user's membership (role + per-member permission overrides).
 export async function getCurrentMembership(): Promise<{ role: Role; permissions: any } | null> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
   const business = await getBusiness();
@@ -87,7 +87,7 @@ export async function getCurrentMembership(): Promise<{ role: Role; permissions:
 
 // A business's customized role defaults (empty map => built-in defaults apply).
 export async function getRoleDefaults(businessId: string): Promise<RoleDefaultsMap> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("role_permissions")
     .select("role, permissions")

@@ -9,14 +9,14 @@ import { TeamSection } from "../settings/team-section";
 export const dynamic = "force-dynamic";
 
 export default async function TeamPage() {
-  const t = getT();
+  const t = await getT();
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
   const role = await getCurrentRole();
   if (role !== "owner") redirect("/dashboard");
 
   const user = await getCurrentUser();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("business_memberships")
     .select("id, user_id, name, email, role, permissions, phone, position, avatar_url, created_at")

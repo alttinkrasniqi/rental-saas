@@ -3,8 +3,8 @@ import { ClientForm } from "../client-form";
 import { createClientRecord } from "../actions";
 import { getT } from "@/lib/i18n/server";
 
-export default function NewClientPage() {
-  const t = getT();
+export default async function NewClientPage() {
+  const t = await getT();
   return (
     <div>
       <PageHeader title={t("Add client")} />

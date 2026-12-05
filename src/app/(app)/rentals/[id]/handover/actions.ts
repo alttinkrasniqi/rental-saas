@@ -12,7 +12,7 @@ export type DocsResult = { ok?: boolean; error?: string };
 // shows as rented. Redirects back to the rental with a success toast.
 export async function completeHandover(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
   if (!rentalId) return;
 
@@ -45,7 +45,7 @@ export async function completeHandover(formData: FormData) {
 // wizard stays on the page.
 export async function updateClientDocs(_prev: DocsResult, formData: FormData): Promise<DocsResult> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const clientId = String(formData.get("client_id") || "");
   if (!clientId) return { error: "Missing client." };
 
@@ -68,7 +68,7 @@ export type SignResult = { ok?: boolean; error?: string };
 // Store the renter's drawn signature (PNG data URL) on the rental. Owner-scoped.
 export async function saveSignature(rentalId: string, dataUrl: string, signerName: string): Promise<SignResult> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   if (!rentalId) return { error: "Missing rental." };
   if (!/^data:image\/png;base64,/.test(dataUrl) || dataUrl.length > 500000) {
     return { error: "Invalid signature." };

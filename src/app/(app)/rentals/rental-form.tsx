@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useActionState } from "react";
 import Link from "next/link";
-import { useFormState } from "react-dom";
 import { differenceInCalendarDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +18,7 @@ import { useT } from "@/lib/i18n/provider";
 import { bestPrice, applicablePriceRule, effectiveRates, type PriceRule } from "@/lib/pricing";
 import { defaultQty, extraAmount, type ExtraDef } from "@/lib/extras";
 import { checkPromoCode } from "@/app/(app)/marketing/promo-actions";
+import { keepValues } from "@/components/keep-form-values";
 
 interface CarOption {
   id: string;
@@ -67,7 +67,7 @@ export function RentalForm({
   presetReturnDate?: string;
 }) {
   const t = useT();
-  const [state, formAction] = useFormState(createRental, {} as RentalFormState);
+  const [state, formAction] = useActionState(createRental, {} as RentalFormState);
 
   const presetCar = cars.find((c) => c.id === preselectVehicleId);
   const [clientId, setClientId] = useState(preselectClientId ?? "");
@@ -226,7 +226,7 @@ export function RentalForm({
   const selectedClient = clients.find((c) => c.id === clientId);
 
   return (
-    <form action={formAction} className="grid gap-6 lg:grid-cols-3">
+    <form action={formAction} onSubmit={keepValues(formAction)} className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-5 lg:col-span-2">
         {/* 1. Client */}
         <Card>

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // Website builder for the signed-in owner's business (RLS-scoped reads).
 export default async function WebsitePage() {
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   let cars: any[] = [];
   let settingsData: any = {};

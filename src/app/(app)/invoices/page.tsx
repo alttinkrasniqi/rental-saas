@@ -20,11 +20,12 @@ function invoiceLabel(r: any): string {
   return `FAT-${year}-${String(r.invoice_no).padStart(4, "0")}`;
 }
 
-export default async function InvoicesPage({ searchParams }: { searchParams: { f?: string } }) {
-  const t = getT();
+export default async function InvoicesPage(props: { searchParams: Promise<{ f?: string }> }) {
+  const searchParams = await props.searchParams;
+  const t = await getT();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data } = await supabase
     .from("rentals")

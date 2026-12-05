@@ -95,7 +95,7 @@ export async function changeMyPassword(_prev: ProfileResult, formData: FormData)
   if (password.length < 8) return { error: "Use at least 8 characters, with a number and an uppercase letter." };
   if (password !== confirm) return { error: "Passwords don't match." };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: error.message || "Couldn't update the password." };
   return { ok: true };

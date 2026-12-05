@@ -54,15 +54,16 @@ function asArray(v: string | string[] | undefined): string[] {
   return Array.isArray(v) ? v : [v];
 }
 
-export default async function AuthorizationPage({
-  params,
-  searchParams,
-}: {
-  params: { id: string };
-  searchParams: { to?: string; dest?: string | string[]; doc?: string; chassis?: string };
-}) {
+export default async function AuthorizationPage(
+  props: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ to?: string; dest?: string | string[]; doc?: string; chassis?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const business = await getBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("rentals")
     .select("*, vehicle:vehicles(*), client:clients(*)")

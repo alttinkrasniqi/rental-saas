@@ -8,7 +8,7 @@ import { requireBusiness } from "@/lib/business";
 // stamps the issue time. Idempotent: if already issued, it keeps the number.
 export async function issueInvoice(rentalId: string): Promise<{ ok?: boolean; error?: string }> {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data: r } = await supabase
     .from("rentals")

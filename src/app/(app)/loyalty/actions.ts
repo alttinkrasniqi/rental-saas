@@ -11,7 +11,7 @@ const clampInt = (v: FormDataEntryValue | null, min: number, max: number, def: n
 
 export async function saveLoyaltySettings(formData: FormData) {
   const business = await requireBusiness();
-  const supabase = createClient();
+  const supabase = await createClient();
   const loyalty_min_rentals = clampInt(formData.get("min_rentals"), 1, 50, 3);
   const winback_days = clampInt(formData.get("winback_days"), 7, 365, 60);
   const loyalty_discount_pct = clampInt(formData.get("discount_pct"), 0, 90, 10);

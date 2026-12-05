@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useEffect, useMemo, useRef, useState, useActionState } from "react";
 import { differenceInCalendarDays } from "date-fns";
+import { keepValues } from "@/components/keep-form-values";
 import {
   Car,
   ShieldCheck,
@@ -135,7 +135,7 @@ export function BookingApp({
   const [dMax, setDMax] = useState("");
   const [dSeats, setDSeats] = useState("");
 
-  const [state, formAction] = useFormState(createOnlineReservation, {} as BookingState);
+  const [state, formAction] = useActionState(createOnlineReservation, {} as BookingState);
 
   useEffect(() => {
     if (state.ok) {
@@ -403,7 +403,7 @@ export function BookingApp({
                 <p className="mb-4 text-sm text-white/50">{t.pickDatesToContinue}</p>
               )}
 
-              <form action={formAction} className="space-y-3">
+              <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-3">
                 <input type="hidden" name="slug" value={slug} />
                 <input type="hidden" name="vehicle_id" value={c.id} />
                 <input type="hidden" name="pickup_date" value={pickupDate} />

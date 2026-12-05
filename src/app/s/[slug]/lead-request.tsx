@@ -1,8 +1,9 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { createLead, type LeadState } from "./actions";
 import { useLang } from "./i18n";
+import { keepValues } from "@/components/keep-form-values";
 
 const Y = "#FED600";
 
@@ -28,7 +29,7 @@ const T = {
 export function LeadRequest({ slug }: { slug: string }) {
   const [lang] = useLang();
   const t = T[lang] ?? T.sq;
-  const [state, action] = useFormState(createLead, {} as LeadState);
+  const [state, action] = useActionState(createLead, {} as LeadState);
 
   return (
     <section className="mx-auto max-w-3xl px-4 py-16">
@@ -39,7 +40,7 @@ export function LeadRequest({ slug }: { slug: string }) {
             <p className="text-lg font-bold text-white">{t.thanks}</p>
           </div>
         ) : (
-          <form action={action} className="space-y-4">
+          <form action={action} onSubmit={keepValues(action)} className="space-y-4">
             <input type="hidden" name="slug" value={slug} />
             <div>
               <h2 className="text-2xl font-extrabold text-white">{t.heading}</h2>
