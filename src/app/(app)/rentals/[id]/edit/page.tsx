@@ -23,6 +23,10 @@ function combine(dateStr: string, timeStr: string, fallbackTime: string): Date |
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+// i18n key (src/lib/i18n/dict.ts); translated on the server because the form
+// renders `state.error` as-is.
+const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick different dates or another car.";
+
 async function updateRentalAction(_prev: EditState, formData: FormData): Promise<EditState> {
   "use server";
   const supabase = createClient();
@@ -67,7 +71,7 @@ async function updateRentalAction(_prev: EditState, formData: FormData): Promise
       .gt("return_at", pickup.toISOString());
     if (clash && clash.length > 0) {
       const who = (clash[0] as any).client?.full_name ? ` (${(clash[0] as any).client.full_name})` : "";
-      return { error: `That car is already booked for those dates${who}. Pick different dates or another car.` };
+      return { error: getT()(OVERLAP_MSG, { who }) };
     }
   }
 
@@ -111,10 +115,12 @@ async function updateRentalAction(_prev: EditState, formData: FormData): Promise
     })
     .eq("id", id);
   if (error) {
+    // DB guard (rentals_no_overlap) caught a booking that raced past the check.
     if (isOverlapViolation(error)) {
-      return { error: "That car is already booked for those dates. Pick different dates or another car." };
+      return { error: getT()(OVERLAP_MSG, { who: "" }) };
     }
-    return { error: error.message };
+    console.error("[rentals] edit failed:", error.code);
+    return { error: getT()("Could not save the rental. Please try again.") };
   }
 
   // Keep vehicle statuses sensible when the booking is live and the car changed.

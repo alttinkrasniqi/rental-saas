@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-01 · Rolet dhe lejet — mockup (MenaxhoRentin)</title>
+<style>
+:root{
+ --background:210 20% 98%;--foreground:222 47% 11%;--card:0 0% 100%;
+ --primary:356 62% 43%;--primary-foreground:0 0% 100%;
+ --muted:210 40% 96%;--muted-foreground:215 16% 47%;
+ --border:214 32% 91%;--input:214 32% 91%;--destructive:0 72% 51%;
+ --ok-bg:149 80% 90%;--ok-fg:163 94% 24%;
+ --info-bg:204 94% 94%;--info-fg:201 96% 32%;
+ --warn-bg:48 96% 89%;--warn-fg:26 90% 32%;
+ --err-bg:356 100% 95%;--err-fg:345 83% 41%;
+ --doc:220 14% 93%;--note-bg:250 100% 97%;--note-fg:250 45% 32%;--note-bd:250 60% 65%;
+}
+.dark{
+ --background:222 24% 9%;--foreground:210 20% 96%;--card:222 22% 12%;
+ --primary:356 72% 56%;--muted:217 20% 16%;--muted-foreground:215 18% 66%;
+ --border:217 18% 22%;--input:217 18% 24%;--destructive:0 70% 56%;
+ --ok-bg:160 60% 16%;--ok-fg:152 70% 68%;
+ --info-bg:201 70% 18%;--info-fg:199 90% 74%;
+ --warn-bg:35 70% 16%;--warn-fg:45 95% 68%;
+ --err-bg:345 55% 18%;--err-fg:351 95% 78%;
+ --doc:222 26% 6%;--note-bg:250 30% 16%;--note-fg:250 80% 85%;--note-bd:250 50% 55%;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;background:hsl(var(--doc));color:hsl(var(--foreground))}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i5{width:20px;height:20px}
+.bar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.bar .ttl{font-weight:700;margin-right:auto}
+.wrap{max-width:1340px;margin:0 auto;padding:24px}
+.intro{max-width:900px}
+.intro h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.intro p{margin-top:8px;color:hsl(var(--muted-foreground))}
+section.grp{margin-top:44px}
+section.grp>h2{font-size:20px;font-weight:700}
+section.grp>p{color:hsl(var(--muted-foreground));margin-top:4px;max-width:900px}
+.grid{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start;margin-top:18px}
+.shot{width:390px;margin:0}
+.shot.wide{width:100%}
+.shot>h3{font-size:13px;font-weight:700;margin:0 0 10px;color:hsl(var(--muted-foreground))}
+.phone{width:390px;border-radius:44px;padding:10px;background:#0b0d12;box-shadow:0 24px 50px -24px rgba(0,0,0,.5)}
+.scr{position:relative;min-height:780px;border-radius:34px;overflow:hidden;background:hsl(var(--background))}
+.scr.short{min-height:0}
+.sb{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12px;font-weight:700}
+.note{margin-top:12px;border:1px dashed hsl(var(--note-bd));background:hsl(var(--note-bg));color:hsl(var(--note-fg));border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5}
+.note ul{margin:4px 0 0;padding-left:16px}
+body.hide-notes .note{display:none}
+.dd{margin-top:20px;border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));overflow:hidden}
+.dd h2{font-size:16px;font-weight:700;padding:14px 18px;border-bottom:1px solid hsl(var(--border))}
+.dd table{width:100%;border-collapse:collapse;font-size:13px}
+.dd td,.dd th{padding:10px 18px;border-bottom:1px solid hsl(var(--border)/.7);text-align:left;vertical-align:top}
+.dd th{font-size:12px;color:hsl(var(--muted-foreground));font-weight:600}
+.dd tr:last-child td{border-bottom:0}
+.dd td:first-child{font-weight:700;white-space:nowrap;color:hsl(var(--muted-foreground))}
+.top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 8px 0 4px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.top .t{font-size:16px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg{padding:16px}
+.pg>*+*{margin-top:14px}
+.sub{font-size:12px;color:hsl(var(--muted-foreground))}
+.mut{color:hsl(var(--muted-foreground))}
+.card{border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.cb{padding:20px}.cb.tight{padding:16px}
+.ch{display:flex;align-items:flex-start;gap:12px;padding:16px 20px}
+.ch+.cb,.ch+.list{border-top:1px solid hsl(var(--border)/.6)}
+.ct{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.chip{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none}
+.chip.p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.chip.info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.chip.warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.chip.ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.chip.mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.chip.sm{width:32px;height:32px;border-radius:10px}
+.row{border-radius:12px;border:1px solid hsl(var(--border)/.8);padding:14px;background:hsl(var(--card))}
+.rows>*+*{margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge .i{width:12px;height:12px}
+.b-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.b-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.b-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.b-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.b-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground));box-shadow:inset 0 0 0 1px hsl(var(--border))}
+.b-p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-p{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.btn-s{background:hsl(var(--card));border-color:hsl(var(--border))}
+.btn-g{background:transparent;color:hsl(var(--muted-foreground))}
+.btn-dt{background:transparent;color:hsl(var(--err-fg))}
+.btn-blk{width:100%}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:0;background:transparent;cursor:pointer}
+.lbl{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
+.inp{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:0 12px;border-radius:10px;border:1px solid hsl(var(--input));background:hsl(var(--card));font-size:14px}
+.inp.ta{min-height:64px;align-items:flex-start;padding-top:10px}
+.inp.foc{border-color:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.18)}
+.inp.ro{background:hsl(var(--muted));color:hsl(var(--foreground))}
+.ph{color:hsl(var(--muted-foreground))}
+.help{font-size:12px;color:hsl(var(--muted-foreground));margin-top:6px}
+.seg{display:flex;background:hsl(var(--muted)/.8);border-radius:16px;padding:4px;gap:4px}
+.seg>span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border-radius:12px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));padding:0 8px;text-align:center}
+.seg>span.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.04)}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45}
+.alert .i{margin-top:2px}
+.a-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.a-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.a-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.a-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:6px 4px 14px}
+.nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:hsl(var(--muted-foreground));min-height:44px;justify-content:center}
+.nav span.on{color:hsl(var(--primary))}
+.flex{display:flex}.between{justify-content:space-between}.ac{align-items:center}.as{align-items:flex-start}.wr{flex-wrap:wrap}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g10{gap:10px}.g12{gap:12px}.f1{flex:1;min-width:0}
+.mt4{margin-top:4px}.mt6{margin-top:6px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.t12{font-size:12px}.t13{font-size:13px}.t15{font-size:15px}.t16{font-size:16px}.t18{font-size:18px}.t20{font-size:20px}.t22{font-size:22px}
+.w6{font-weight:600}.w7{font-weight:700}.w8{font-weight:800}
+.neg{color:hsl(var(--err-fg))}
+.hr{height:1px;background:hsl(var(--border)/.7);margin:12px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.kv+.kv{margin-top:6px}
+.money4{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.money4 p:first-child{font-size:12px;color:hsl(var(--muted-foreground))}
+.money4 p:last-child{font-size:17px;font-weight:700;margin-top:2px}
+.lockline{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:hsl(var(--muted-foreground));padding:10px 12px;border-radius:10px;border:1px dashed hsl(var(--border))}
+.lockline .i{width:14px;height:14px;margin-top:1px}
+.av{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;font-weight:800;font-size:14px;flex:none}
+.av.a1{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.av.a2{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.av.a3{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+/* switch list */
+.list>.sr{display:flex;gap:12px;align-items:center;padding:12px 16px;min-height:60px}
+.list>.sr+.sr{border-top:1px solid hsl(var(--border)/.6)}
+.sr .f1 p:first-child{font-size:14px;font-weight:600}
+.sr .f1 p+p{font-size:12px;color:hsl(var(--muted-foreground));margin-top:2px}
+.sw{width:44px;height:26px;border-radius:999px;background:hsl(var(--border));position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:hsl(var(--primary))}
+.sw.on::after{left:21px}
+.sr.dis{opacity:.55}
+.chg{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:hsl(var(--warn-fg));margin-left:6px}
+.chg::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.secthead{padding:14px 16px 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.sticky{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:hsl(var(--card));border-top:1px solid hsl(var(--border));display:flex;gap:10px;align-items:center;box-shadow:0 -8px 20px rgba(0,0,0,.06)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 24px 24px}
+.empty .ic{width:56px;height:56px;border-radius:16px;background:hsl(var(--muted));display:flex;align-items:center;justify-content:center;color:hsl(var(--muted-foreground))}
+/* desktop */
+.desk{width:100%;border-radius:16px;overflow:hidden;border:1px solid hsl(var(--border));background:hsl(var(--background));box-shadow:0 24px 50px -30px rgba(0,0,0,.5)}
+.chrome{height:34px;background:hsl(var(--muted));display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid hsl(var(--border))}
+.chrome i{width:10px;height:10px;border-radius:50%;background:hsl(var(--border));display:block}
+.chrome span{margin-left:12px;font-size:12px;color:hsl(var(--muted-foreground))}
+.dbody{display:flex;min-height:480px}
+.side{width:220px;flex:none;border-right:1px solid hsl(var(--border));background:hsl(var(--card));padding:16px 12px}
+.side .brand{font-weight:800;font-size:15px;padding:4px 12px 14px;color:hsl(var(--primary))}
+.side a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:hsl(var(--muted-foreground));font-weight:500;font-size:13px}
+.side a.on{background:hsl(var(--primary)/.1);color:hsl(var(--primary));font-weight:600}
+.dmain{flex:1;padding:28px 32px;min-width:0}
+table.mx{width:100%;border-collapse:collapse;font-size:13px}
+.mx th{font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));text-align:left;padding:10px 16px;border-bottom:1px solid hsl(var(--border))}
+.mx td{padding:12px 16px;border-bottom:1px solid hsl(var(--border)/.6);vertical-align:middle}
+.mx td.c,.mx th.c{text-align:center;width:130px}
+.mx tr.grp td{background:hsl(var(--muted)/.6);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.mx .sw{display:inline-block;vertical-align:middle}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+  <symbol id="clipcheck" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="mega" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="phone2" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></symbol>
+  <symbol id="lang" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+ </defs>
+</svg>
+
+<div class="bar">
+ <span class="ttl">MenaxhoRentin · M1-01 Rolet dhe lejet</span>
+ <button class="btn btn-s" id="tDark" type="button"><svg class="i"><use href="#moon"/></svg> Light / Dark</button>
+ <button class="btn btn-s" id="tNotes" type="button"><svg class="i"><use href="#note"/></svg> EN notes on/off</button>
+</div>
+
+<div class="wrap">
+ <div class="intro">
+  <h1>M1-01 · Roles and permissions that really protect the business</h1>
+  <p>Static mockup for <code>docs/product/prd/M1-01-roles-and-permissions.md</code> (SEC-02/03/06/07/09) and PDR-0008. Extends today's Team screen (<code>settings/team-section.tsx</code>: avatars, role pills, stat tiles) instead of replacing it. UI copy in Albanian; English design notes in the dashed boxes. Product Designer (Elira), 2026-12-05. <b>Release rule:</b> the Team screen ships only after SEC-02 and makes no database-protection claim before SEC-01 (PRD AC31); the copy below makes none.</p>
+ </div>
+
+ <div class="dd">
+  <h2>Design decisions (each with a one-line reason)</h2>
+  <table>
+   <tr><th>#</th><th>Decision</th><th>Reason</th></tr>
+   <tr><td>D1</td><td><b>Rule: hidden vs read-only vs explained.</b> (a) Areas the person can't use: hidden from navigation and from links on other pages. (b) Data they need for the job but can't change: shown read-only with a lock icon. (c) An action on a record they're working on that someone else must do: no button, one quiet line saying who does it.</td><td>Hiding what they don't need keeps the screen calm. Showing what they need avoids "where did the price go?". The one-line explanation prevents "the app is broken" calls.</td></tr>
+   <tr><td>D2</td><td>Rental page for an agent without finance / refund / override / void: price, paid and owed <b>visible</b>; price field <b>read-only</b> with "Çmimi llogaritet automatikisht"; "Rimburso", return/keep deposit and Invoice link <b>hidden</b>; "Anulo" on a paid rental replaced by the explanation line; "Regjistro pagesë" visible (payments.record is on).</td><td>PRD AC4 and AC13; the agent must quote and collect the price at handover.</td></tr>
+   <tr><td>D3</td><td><b>Recommendation to the Tech Lead: retire the Settings section switch.</b> After M1, Settings holds only owner-only business identity (the <code>businesses</code> row is already owner-write), Export (owner-only) and the public link; Extras and Reviews move to Marketing, 2FA/devices and Language move to Profile. Settings becomes owner-only, is hidden from non-owners' navigation, and is removed from the Team screen. Stored <code>settings</code> values are ignored, not deleted (rollback).</td><td>A switch that grants nothing breaks trust in every other switch. The PM's "hide if empty" becomes "always empty for non-owners", so it should go. Team shows <b>six</b> sections, so PRD AC26's "seven" must be updated by the PM.</td></tr>
+   <tr><td>D4</td><td>Language picker moves from Settings to <b>Profile</b>.</td><td>It's a personal choice (cookie/profile), not a business setting; without this, D3 would take it away from agents.</td></tr>
+   <tr><td>D5</td><td>Team has two tabs: <b>Anëtarët</b> (people) and <b>Rolet</b> (role defaults). On phone the role defaults are one role at a time (segmented control), never a grid; desktop shows a 3-column matrix with the owner column locked.</td><td>PRD AC30 forbids a checkbox grid on phones; on desktop the side-by-side compare helps the owner plan.</td></tr>
+   <tr><td>D6</td><td>Changes are saved with an explicit sticky <b>"Ruaj ndryshimet (2)"</b> bar, not on each tap.</td><td>Prevents accidental changes on a phone and gives one activity-log entry with before → after per save.</td></tr>
+   <tr><td>D7</td><td>A switch whose area is off is greyed with "Kërkon: Rentat dhe kalendari" (or "Kërkon: Financat"), never silently on.</td><td>Shows the dependency instead of letting the owner believe a switch works when it can't.</td></tr>
+   <tr><td>D8</td><td>Per-person overrides: an amber dot + "ndryshuar" next to each switch that differs from the role; badge "Ndryshuar" on the member card; "Kthe në parazgjedhje" button at the bottom of the person.</td><td>The owner must see at a glance who has extra (or fewer) rights than their role.</td></tr>
+   <tr><td>D9</td><td>Owner-only block: a read-only card titled "Vetëm pronari" with lock icons, no toggles, same on every person and role.</td><td>PRD AC27; it can't be granted, so it must not look like it can.</td></tr>
+   <tr><td>D10</td><td>The honest finance note is shown permanently under the Financat switch (not a tooltip).</td><td>PRD AC28; tooltips don't exist on phones and this sentence decides how the owner uses the switch.</td></tr>
+   <tr><td>D11</td><td>Changing someone's role opens a confirm: "Lejet personale kthehen te parazgjedhjet e rolit Menaxher."</td><td>Overrides made for the old role are almost never right for the new one; saying it avoids surprises.</td></tr>
+   <tr><td>D12</td><td>"Nuk ke qasje" page renders inside the app shell (nav stays), names the owner and has one button "Kthehu te Paneli".</td><td>Naming the owner turns "ask the owner" into a concrete next step; the shell shows that the app is working.</td></tr>
+   <tr><td>D13</td><td>A refused action (rights changed while the page was open) shows an inline rose alert at the top of the same form; inputs stay filled.</td><td>PRD AC15; a toast would vanish and a redirect would lose the work.</td></tr>
+   <tr><td>D14</td><td>Rollout messages are dismissible cards at the top of the Panel (and Team for owners) with "E kuptova"; shown once per person.</td><td>PRD AC33: enough to explain, not nagging; no modal blocking work at the counter.</td></tr>
+   <tr><td>D15</td><td>Role names: Pronar / Menaxher / Agjent qiraje. Section "Rentat" is labelled "Rentat dhe kalendari".</td><td>Glossary; the label makes the Calendar merge visible so owners don't look for a missing switch.</td></tr>
+  </table>
+ </div>
+
+ <!-- ===== TEAM ===== -->
+ <section class="grp">
+  <h2>1 · Team screen (owner only)</h2>
+  <div class="grid">
+
+   <figure class="shot">
+    <h3>1a · Team: Anëtarët</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Ekipi</span><button class="btn btn-p" style="min-height:40px;padding:0 12px"><svg class="i"><use href="#plus"/></svg>Shto</button></div>
+     <div class="pg">
+      <div class="seg"><span class="on">Anëtarët (3)</span><span>Rolet</span></div>
+      <p class="sub">Secili person sheh dhe bën vetëm atë që ia lejon ti.</p>
+      <div class="rows">
+       <div class="row flex ac g12"><span class="av a1">AG</span><div class="f1"><p class="w6">Arben Gashi <span class="mut w6">(ti)</span></p><p class="sub">arben@shembull.com</p></div><span class="badge b-p"><svg class="i"><use href="#crown"/></svg>Pronar</span></div>
+       <div class="row flex ac g12"><span class="av a2">AK</span><div class="f1"><p class="w6">Arta Krasniqi</p><p class="sub">arta@shembull.com</p></div><span class="badge b-info">Menaxher</span><svg class="i mut"><use href="#right"/></svg></div>
+       <div class="row flex ac g12"><span class="av a3">BH</span><div class="f1"><p class="w6">Blerim Hoxha</p><p class="sub">blerim@shembull.com</p><span class="badge b-warn mt4">Ndryshuar</span></div><span class="badge b-mu">Agjent qiraje</span><svg class="i mut"><use href="#right"/></svg></div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip mu"><svg class="i i5"><use href="#lock"/></svg></span><div class="f1"><p class="ct">Vetëm pronari</p><p class="sub">Këto nuk u jepen të tjerëve.</p></div></div>
+       <div class="cb tight t13">
+        <div class="flex g8 ac"><svg class="i mut"><use href="#lock"/></svg>Ekipi dhe lejet</div>
+        <div class="flex g8 ac mt8"><svg class="i mut"><use href="#lock"/></svg>Eksporti i plotë</div>
+        <div class="flex g8 ac mt8"><svg class="i mut"><use href="#lock"/></svg>Cilësimet e biznesit: IBAN, numri fiskal, valuta, zona kohore</div>
+        <div class="flex g8 ac mt8"><svg class="i mut"><use href="#lock"/></svg>Abonimi dhe mbyllja e biznesit</div>
+       </div>
+      </div>
+     </div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span class="on"><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">Existing stat tiles stay on ≥ sm (tile "Staf" renamed "Agjentë qiraje"); on phone they move below the list to keep people first. The owner row has no chevron: own role can't be changed (AC9). "Ndryshuar" = has overrides (AC25). The owner-only card is the PRD AC27 list, with "business settings" named per D3.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1b · Person: Blerim (Agjent qiraje, one override)</h3>
+    <div class="phone"><div class="scr" style="min-height:1640px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Blerim Hoxha</span></div>
+     <div class="pg" style="padding-bottom:100px">
+      <div class="flex ac g12"><span class="av a3">BH</span><div class="f1"><p class="w7 t16">Blerim Hoxha</p><p class="sub">blerim@shembull.com · u kyç para 2 orësh</p></div></div>
+      <div><p class="lbl">Roli</p><div class="seg"><span>Menaxher</span><span class="on">Agjent qiraje</span></div><p class="help">Agjenti punon në sportel: rezervime, dorëzime, kthime dhe pagesa.</p></div>
+
+      <div class="card">
+       <p class="secthead">Pjesët e aplikacionit</p>
+       <div class="list">
+        <div class="sr"><span class="chip sm p"><svg class="i"><use href="#clip"/></svg></span><div class="f1"><p>Rentat dhe kalendari</p><p>Rezervime, dorëzime, kthime. Sheh edhe veturat.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+        <div class="sr"><span class="chip sm p"><svg class="i"><use href="#users"/></svg></span><div class="f1"><p>Klientët</p><p>Ndryshon të dhënat e klientëve, sheh listën e pritjes.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+        <div class="sr"><span class="chip sm p"><svg class="i"><use href="#car"/></svg></span><div class="f1"><p>Veturat</p><p>Shton e ndryshon vetura, çmimet dhe mirëmbajtjen.</p></div><span class="sw" role="switch" aria-checked="false"></span></div>
+        <div class="sr"><span class="chip sm p"><svg class="i"><use href="#mega"/></svg></span><div class="f1"><p>Marketingu dhe çmimet</p><p>Rregullat e çmimeve, kodet e zbritjes, shtesat, vlerësimet.</p></div><span class="sw" role="switch" aria-checked="false"></span></div>
+        <div class="sr" style="align-items:flex-start"><span class="chip sm p"><svg class="i"><use href="#wallet"/></svg></span><div class="f1"><p>Financat</p><p>Të hyrat, raportet, shpenzimet, gjobat dhe faturat.</p>
+          <div class="alert a-info mt8" style="padding:10px 12px;font-size:12px"><svg class="i"><use href="#info"/></svg><span>Pa qasje në financa nuk sheh të hyrat, raportet, shpenzimet dhe gjobat. Sheh megjithatë çmimin dhe borxhin e rentës që po e dorëzon — i duhen për dorëzim.</span></div></div><span class="sw" role="switch" aria-checked="false"></span></div>
+        <div class="sr"><span class="chip sm p"><svg class="i"><use href="#globe"/></svg></span><div class="f1"><p>Faqja online</p><p>Faqja publike dhe sa mbahet vetura për kërkesat.</p></div><span class="sw" role="switch" aria-checked="false"></span></div>
+       </div>
+      </div>
+
+      <div class="card">
+       <p class="secthead">Leje të veçanta</p>
+       <div class="list">
+        <div class="sr"><div class="f1"><p>Regjistron pagesa dhe merr depozita</p><p>Pagesat nuk ndryshohen kurrë pasi regjistrohen.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+        <div class="sr"><div class="f1"><p>Rimburson dhe kthen depozita<span class="chg">ndryshuar</span></p><p>Deri në shumën e paguar, me arsye.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+        <div class="sr"><div class="f1"><p>Ndryshon çmimin ose jep zbritje</p><p>Çdo ndryshim kërkon arsye dhe të shfaqet ty.</p></div><span class="sw" role="switch" aria-checked="false"></span></div>
+        <div class="sr"><div class="f1"><p>Anulon rezervime që kanë pagesa</p><p>Pastaj vendos: kthe paratë ose mbaj.</p></div><span class="sw" role="switch" aria-checked="false"></span></div>
+        <div class="sr"><div class="f1"><p>Aprovon ose refuzon kërkesat online</p><p>Kërkesat nga faqja jote.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+        <div class="sr dis"><div class="f1"><p>Shton dhe ndryshon shpenzime, gjoba dhe fatura</p><p>Kërkon: Financat</p></div><span class="sw" role="switch" aria-checked="false" aria-disabled="true"></span></div>
+       </div>
+      </div>
+
+      <div class="card">
+       <div class="ch"><span class="chip mu"><svg class="i i5"><use href="#lock"/></svg></span><div class="f1"><p class="ct">Vetëm pronari</p><p class="sub">Nuk mund t'i jepen askujt.</p></div></div>
+       <div class="cb tight t13 mut">Ekipi dhe lejet · Eksporti i plotë · Cilësimet e biznesit (IBAN, numri fiskal, valuta, zona kohore) · Abonimi dhe mbyllja e biznesit</div>
+      </div>
+
+      <button class="btn btn-s btn-blk"><svg class="i"><use href="#restore"/></svg>Kthe në parazgjedhje</button>
+      <button class="btn btn-dt btn-blk">Hiqe nga ekipi</button>
+     </div>
+     <div class="sticky"><p class="sub f1">2 ndryshime pa u ruajtur</p><button class="btn btn-g">Hidh</button><button class="btn btn-p">Ruaj ndryshimet</button></div>
+    </div></div>
+    <div class="note"><ul><li>Whole row is the tap target (≥ 60px); switch has <code>role="switch"</code> + label from the row text.</li><li>D7: "finance.write" greyed with "Kërkon: Financat". Payment/void/refund switches show "Kërkon: Rentat dhe kalendari" if Rentals is off.</li><li>D8 marker on the refund switch (differs from agent default).</li><li>D6 sticky save; "Hidh" discards. The save writes one activity-log row: who, for whom, before → after.</li><li>Changing role → D11 confirm. "Hiqe nga ekipi" → confirm; their records keep their name.</li></ul></div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1c · Rolet tab on phone: one role at a time</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Ekipi</span></div>
+     <div class="pg">
+      <div class="seg"><span>Anëtarët (3)</span><span class="on">Rolet</span></div>
+      <div class="seg"><span>Menaxher</span><span class="on">Agjent qiraje</span></div>
+      <p class="sub">Këto vlejnë për çdo agjent qiraje, përveç kur ia ndryshon dikujt veç.</p>
+      <div class="card"><p class="secthead">Pjesët</p><div class="list">
+       <div class="sr"><div class="f1"><p>Rentat dhe kalendari</p></div><span class="sw on"></span></div>
+       <div class="sr"><div class="f1"><p>Klientët</p></div><span class="sw on"></span></div>
+       <div class="sr"><div class="f1"><p>Veturat</p><p>Pa këtë, agjenti i sheh veturat, por s'i ndryshon.</p></div><span class="sw"></span></div>
+       <div class="sr"><div class="f1"><p>Financat</p></div><span class="sw"></span></div>
+      </div></div>
+      <div class="card"><p class="secthead">Leje të veçanta</p><div class="list">
+       <div class="sr"><div class="f1"><p>Regjistron pagesa dhe merr depozita</p></div><span class="sw on"></span></div>
+       <div class="sr"><div class="f1"><p>Rimburson dhe kthen depozita</p></div><span class="sw"></span></div>
+       <div class="sr"><div class="f1"><p>Aprovon ose refuzon kërkesat online</p></div><span class="sw on"></span></div>
+      </div></div>
+      <p class="sub">… lista e plotë si te personi (6 pjesë, 6 leje të veçanta).</p>
+     </div>
+    </div></div>
+    <div class="note">Same rows as 1b, without per-person markers. Owner role is not in the segmented control (not editable, AC26); the desktop matrix shows it as locked.</div>
+   </figure>
+
+   <figure class="shot wide">
+    <h3>1d · Rolet tab on desktop: role matrix</h3>
+    <div class="desk">
+     <div class="chrome"><i></i><i></i><i></i><span>app.menaxhorentin.com/team</span></div>
+     <div class="dbody">
+      <div class="side"><p class="brand">MenaxhoRentin</p><a><svg class="i"><use href="#dash"/></svg>Paneli</a><a><svg class="i"><use href="#clip"/></svg>Rentat</a><a><svg class="i"><use href="#car"/></svg>Veturat</a><a><svg class="i"><use href="#users"/></svg>Klientët</a><a class="on"><svg class="i"><use href="#shield"/></svg>Ekipi</a></div>
+      <div class="dmain">
+       <div class="flex between ac"><div><p class="t22 w7">Ekipi</p><p class="sub">Parazgjedhjet për çdo rol. Ndryshimet për një person bëhen te Anëtarët.</p></div><div class="seg" style="width:280px"><span>Anëtarët (3)</span><span class="on">Rolet</span></div></div>
+       <div class="card mt16" style="overflow:hidden">
+        <table class="mx">
+         <thead><tr><th>Çka lejohet</th><th class="c">Pronar</th><th class="c">Menaxher</th><th class="c">Agjent qiraje</th></tr></thead>
+         <tbody>
+          <tr class="grp"><td colspan="4">Pjesët e aplikacionit</td></tr>
+          <tr><td><b>Rentat dhe kalendari</b><br><span class="sub">Rezervime, dorëzime, kthime. Sheh edhe veturat.</span></td><td class="c"><svg class="i mut" aria-label="Gjithmonë"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw on"></span></td></tr>
+          <tr><td><b>Klientët</b></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw on"></span></td></tr>
+          <tr><td><b>Veturat</b></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td><b>Marketingu dhe çmimet</b></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td><b>Financat</b><br><span class="sub">Pa qasje në financa nuk sheh të hyrat, raportet, shpenzimet dhe gjobat. Sheh megjithatë çmimin dhe borxhin e rentës që po e dorëzon — i duhen për dorëzim.</span></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td><b>Faqja online</b></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr class="grp"><td colspan="4">Leje të veçanta</td></tr>
+          <tr><td>Regjistron pagesa dhe merr depozita</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw on"></span></td></tr>
+          <tr><td>Rimburson dhe kthen depozita</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td>Ndryshon çmimin ose jep zbritje</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td>Anulon rezervime që kanë pagesa</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr><td>Aprovon ose refuzon kërkesat online</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw on"></span></td></tr>
+          <tr><td>Shton dhe ndryshon shpenzime, gjoba dhe fatura</td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><span class="sw on"></span></td><td class="c"><span class="sw"></span></td></tr>
+          <tr class="grp"><td colspan="4">Vetëm pronari</td></tr>
+          <tr><td class="mut">Ekipi dhe lejet · Eksporti i plotë · Cilësimet e biznesit (IBAN, numri fiskal, valuta, zona kohore) · Abonimi dhe mbyllja e biznesit</td><td class="c"><svg class="i" style="color:hsl(var(--ok-fg))"><use href="#check"/></svg></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td><td class="c"><svg class="i mut"><use href="#lock"/></svg></td></tr>
+         </tbody>
+        </table>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="note">Desktop only (≥ lg). Owner column: lock icons with <code>aria-label="Gjithmonë"</code>, not switches. Managers' defaults = PDR-0008 matrix. Settings row intentionally absent (D3). Same sticky save bar as on phone.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== NOT ALLOWED ===== -->
+ <section class="grp">
+  <h2>2 · Not-allowed experience</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>2a · "Nuk ke qasje" page (agent opens /reports)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Raportet</span></div>
+     <div class="empty">
+      <div class="ic"><svg class="i i5"><use href="#lock"/></svg></div>
+      <p class="t20 w7 mt16">Nuk ke qasje</p>
+      <p class="t13 mut mt8" style="max-width:290px">Kjo pjesë nuk është e hapur për rolin tënd. Nëse të duhet, kërkoja pronarit të biznesit.</p>
+      <div class="row mt16 flex ac g10" style="width:100%;max-width:300px;text-align:left"><span class="av a1" style="width:36px;height:36px;font-size:12px">AG</span><div class="f1"><p class="sub">Pronari</p><p class="w6 t13">Arben Gashi</p></div></div>
+      <button class="btn btn-p mt16" style="width:100%;max-width:300px">Kthehu te Paneli</button>
+     </div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">D12, PRD AC14. Used for every gated route (/reports, /expenses, /fines, /invoices, /invoice/[id], /activity, /export, /waitlist without clients, /team, /settings for non-owners). HTTP 403 status, page title "Nuk ke qasje". Empty-state pattern from the design system. No technical words.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2b · Action refused mid-work (inputs kept)</h3>
+    <div class="phone"><div class="scr" style="min-height:640px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Regjistro pagesë</span></div>
+     <div class="pg">
+      <div class="alert a-err" role="alert"><svg class="i"><use href="#lock"/></svg><span>Nuk ke leje për këtë veprim. Nëse të duhet, kërkoja pronarit.</span></div>
+      <div><label class="lbl">Shuma</label><div class="inp">€ <span class="w6">60</span></div></div>
+      <div><label class="lbl">Si u pagua</label><div class="seg"><span class="on">Kesh</span><span>Kartë</span><span>Bankë</span></div></div>
+      <div><label class="lbl">Data</label><div class="inp">05/12/2026</div></div>
+      <button class="btn btn-p btn-blk">Ruaj pagesën</button>
+     </div>
+    </div></div>
+    <div class="note">D13, PRD AC15. Alert is focused and announced (<code>role="alert"</code>). Values stay so the person can show the owner what they tried. Owner-only variant text: "Këtë mund ta bëjë vetëm pronari."</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== RENTAL AS AGENT ===== -->
+ <section class="grp">
+  <h2>3 · Rental page and form as an agent (default rights)</h2>
+  <p>Agent Blerim with defaults: Rentals + Clients on; finance off; no refund, no price change, no void.</p>
+  <div class="grid">
+   <figure class="shot">
+    <h3>3a · Rental page: what an agent sees</h3>
+    <div class="phone"><div class="scr" style="min-height:900px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rezervimi #A3F9C21B</span></div>
+     <div class="pg">
+      <div><p class="w7 t18">06/12/2026 → 09/12/2026</p><div class="flex g6 mt6"><span class="badge b-warn">E rezervuar</span><span class="badge b-warn">Paguar pjesërisht</span></div></div>
+      <div class="card cb tight"><div class="money4"><div><p>Çmimi ditor</p><p>€45</p></div><div><p>Totali (3 ditë)</p><p>€135</p></div><div><p>Paguar</p><p>€120</p></div><div><p>Për t'u paguar</p><p class="neg">€15</p></div></div></div>
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Menaxho rentën</p></div>
+       <div class="cb tight" style="padding-top:0">
+        <button class="btn btn-p btn-blk"><svg class="i"><use href="#clipcheck"/></svg>Dorëzo veturën</button>
+        <div class="flex g8 wr mt8">
+         <button class="btn btn-s f1"><svg class="i"><use href="#card"/></svg>Regjistro pagesë</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#edit"/></svg>Ndrysho</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#cal"/></svg>Zgjat</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#phone"/></svg>Thirr klientin</button>
+        </div>
+        <div class="lockline mt12"><svg class="i"><use href="#lock"/></svg><span>Ka pagesa — anulimin e bën pronari ose menaxheri.</span></div>
+       </div>
+      </div>
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Dokumentet</p></div>
+       <div class="cb tight flex g8" style="padding-top:0">
+        <div class="row f1 flex ac g8 t13 w6"><svg class="i" style="color:hsl(var(--primary))"><use href="#doc"/></svg>Kontrata</div>
+        <div class="row f1 flex ac g8 t13 w6"><svg class="i" style="color:hsl(var(--primary))"><use href="#plane"/></svg>Autorizimi</div>
+       </div>
+      </div>
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Pagesat</p></div>
+       <div class="cb tight rows" style="padding-top:0">
+        <div class="row"><div class="flex between ac"><p class="w7">€80</p><span class="sub">04/12 14:20</span></div><p class="sub mt4">Pagesë · Kesh · Regjistroi: Blerim Hoxha</p></div>
+       </div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note"><b>Visible:</b> price, total, paid, owed (AC4), payments of <i>this</i> rental, Record payment, Edit, Extend, handover. <b>Hidden:</b> Rimburso, return/keep deposit (no payments.refund), Invoice link (/invoice needs finance), Activity. <b>Explained:</b> cancel on a paid rental (D1c). With no money paid, "Anulo rezervimin" shows as for the owner.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>3b · Rental form: price read-only (no pricing.override)</h3>
+    <div class="phone"><div class="scr" style="min-height:700px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Ndrysho rentën</span></div>
+     <div class="pg">
+      <div class="flex g8"><div class="f1"><label class="lbl">Marrja</label><div class="inp">06/12/2026</div></div><div class="f1"><label class="lbl">Kthimi</label><div class="inp">09/12/2026</div></div></div>
+      <div><label class="lbl">Vetura</label><div class="inp">Golf 7 · 01-234-KS</div></div>
+      <div><label class="lbl">Kodi i zbritjes</label><div class="inp"><span class="ph">p.sh. VERA10</span></div></div>
+      <div>
+       <label class="lbl" for="pr">Çmimi total</label>
+       <div class="inp ro" id="pr" aria-readonly="true"><span class="w7">€135</span><span class="sub">3 ditë × €45</span><svg class="i mut" style="margin-left:auto" aria-hidden="true"><use href="#lock"/></svg></div>
+       <p class="help">Çmimi llogaritet automatikisht nga çmimet e veturës. Për çmim tjetër, kërkoja pronarit.</p>
+      </div>
+      <button class="btn btn-p btn-blk">Ruaj ndryshimet</button>
+     </div>
+    </div></div>
+    <div class="note">Read-only, not hidden (D1b): the agent must tell the customer the price. Promo codes stay usable (section rentals). The field updates live when dates/car/code change. Server ignores a typed total from this user (Tech Lead SEC-02 plan).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>3c · Same field with pricing.override (manager)</h3>
+    <div class="phone"><div class="scr short" style="padding-bottom:16px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="pg">
+      <div>
+       <label class="lbl">Çmimi total</label>
+       <div class="inp foc"><span>€</span><span class="w7">120</span><span class="sub" style="margin-left:auto">llogaritur: €135</span></div>
+      </div>
+      <div><label class="lbl">Arsyeja e ndryshimit të çmimit</label><div class="inp ta">Klient i rregullt, 3 herë këtë vit</div><p class="help">E detyrueshme. Pronari e sheh te historia e rentës.</p></div>
+      <button class="btn btn-g" style="padding:0">Kthe çmimin e llogaritur (€135)</button>
+     </div>
+    </div></div>
+    <div class="note">The reason field appears only when the typed price differs from the calculated one; save is blocked until it is filled. Change is logged (AC12).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>3d · Cars, agent with Rentals only (view)</h3>
+    <div class="phone"><div class="scr" style="min-height:560px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Veturat</span></div>
+     <div class="pg">
+      <div class="rows">
+       <div class="row flex ac g10"><div class="f1"><p class="w6 t13">Golf 7 · 01-234-KS</p><p class="sub">Naftë · Manual · €45/ditë</p></div><span class="badge b-ok">E lirë</span></div>
+       <div class="row flex ac g10"><div class="f1"><p class="w6 t13">Octavia · 03-778-KS</p><p class="sub">Naftë · Automatik · €55/ditë</p></div><span class="badge b-info">E zënë</span></div>
+       <div class="row flex ac g10"><div class="f1"><p class="w6 t13">Astra · 02-551-KS</p><p class="sub">Benzinë · Manual · €40/ditë</p></div><span class="badge b-warn">Mirëmbajtje</span></div>
+      </div>
+      <p class="sub">Shiko dokumentet dhe gjendjen. Ndryshimet i bën pronari ose menaxheri.</p>
+     </div>
+    </div></div>
+    <div class="note">AC11: no "Shto veturë", no Edit/Archive/status buttons, documents viewable. One muted line explains who edits (D1c). Without Rentals too → "Nuk ke qasje".</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== PROFILE ===== -->
+ <section class="grp">
+  <h2>4 · Profile: own 2-step login, devices, language (SEC-07)</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>4a · Profile (every member)</h3>
+    <div class="phone"><div class="scr" style="min-height:900px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Profili</span></div>
+     <div class="pg">
+      <div class="card cb tight flex ac g12"><span class="av a3">BH</span><div class="f1"><p class="w7">Blerim Hoxha</p><p class="sub">Agjent qiraje · Auto Shembull</p></div><button class="btn btn-s" style="padding:0 12px"><svg class="i"><use href="#edit"/></svg>Ndrysho</button></div>
+      <div class="card">
+       <div class="ch"><span class="chip ok"><svg class="i i5"><use href="#shield"/></svg></span><div class="f1"><p class="ct">Verifikimi në dy hapa</p><p class="sub">Kodi nga aplikacioni i telefonit, përveç fjalëkalimit.</p></div><span class="badge b-ok"><svg class="i"><use href="#check"/></svg>Aktiv</span></div>
+       <div class="cb tight"><button class="btn btn-s btn-blk">Çaktivizo</button></div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip info"><svg class="i i5"><use href="#phone2"/></svg></span><div class="f1"><p class="ct">Pajisjet e besuara</p><p class="sub">Këto nuk e kërkojnë kodin për 30 ditë.</p></div></div>
+       <div class="cb tight rows">
+        <div class="row flex ac g10"><div class="f1"><p class="w6 t13">iPhone · Safari <span class="badge b-p">Kjo pajisje</span></p><p class="sub">Prishtinë · sot 09:12</p></div></div>
+        <div class="row flex ac g10"><div class="f1"><p class="w6 t13">Windows · Chrome</p><p class="sub">Sporteli · 02/12/2026</p></div><button class="btn btn-dt" style="padding:0 10px">Hiqe</button></div>
+       </div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip warn"><svg class="i i5"><use href="#lang"/></svg></span><div class="f1"><p class="ct">Gjuha</p><p class="sub">Gjuha e aplikacionit për ty.</p></div></div>
+       <div class="cb tight"><div class="seg"><span class="on">Shqip</span><span>English</span></div></div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">AC23/24: reachable for everyone regardless of sections; these cards are removed from Settings. Language joins them (D4). Existing components <code>two-factor.tsx</code> and <code>devices-section.tsx</code> move as-is.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== ROLLOUT ===== -->
+ <section class="grp">
+  <h2>5 · One-time rollout messages</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>5a · Owner's Panel (once)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Paneli</span></div>
+     <div class="pg">
+      <div class="card" style="border-color:hsl(var(--primary)/.35)">
+       <div class="ch"><span class="chip p"><svg class="i i5"><use href="#shield"/></svg></span><div class="f1"><p class="ct">Ekipi tani mbrohet vërtet.</p></div><button class="ibtn" aria-label="Mbyll" style="margin:-10px -10px 0 0"><svg class="i"><use href="#x"/></svg></button></div>
+       <div class="cb tight t13">
+        <p>Secili person sheh dhe bën vetëm atë që ia lejon ti. Agjentët e qirasë nuk i shohin më të hyrat, nuk eksportojnë të dhënat dhe nuk bëjnë rimbursime — përveç nëse ua lejon ti te Ekipi.</p>
+        <p class="mt8">Pagesat dhe rentat nuk fshihen më: anulohen me arsye dhe mbeten në histori. Verifikimi në dy hapa tani është te Profili.</p>
+        <div class="flex g8 mt12"><button class="btn btn-p f1">Shiko Ekipin</button><button class="btn btn-g">E kuptova</button></div>
+       </div>
+      </div>
+      <div class="card cb tight" style="background:hsl(var(--primary));color:#fff;border:0"><p class="t12" style="opacity:.85">Të hyrat këtë muaj</p><p class="t22 w8">€6,480</p></div>
+      <div class="card cb tight"><p class="sub">Rentat aktive</p><p class="t22 w8">9</p></div>
+     </div>
+     <div class="nav"><span class="on"><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">Shown once per owner (Panel and Team); "E kuptova" or ✕ dismisses forever. Copy per PRD. KPI row below is today's dashboard (abbreviated).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>5b · Agent's Panel (once, no money cards)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Paneli</span></div>
+     <div class="pg">
+      <div class="card">
+       <div class="ch"><span class="chip info"><svg class="i i5"><use href="#info"/></svg></span><div class="f1"><p class="ct">Disa gjëra kanë ndryshuar.</p></div><button class="ibtn" aria-label="Mbyll" style="margin:-10px -10px 0 0"><svg class="i"><use href="#x"/></svg></button></div>
+       <div class="cb tight t13">
+        <p>Pronari i biznesit vendos çka mund të bësh në aplikacion. Nëse diçka nuk të shfaqet më, kërkoja pronarit. Verifikimi në dy hapa dhe pajisjet e tua tani janë te Profili.</p>
+        <div class="flex g8 mt12"><button class="btn btn-s f1">Hap Profilin</button><button class="btn btn-g">E kuptova</button></div>
+       </div>
+      </div>
+      <div class="card cb tight"><p class="sub">Dorëzime sot</p><p class="t22 w8">3</p></div>
+      <div class="card cb tight"><p class="sub">Kthime sot</p><p class="t22 w8">2</p></div>
+      <div class="card cb tight"><p class="sub">Kërkesa online në pritje</p><p class="t22 w8">1</p></div>
+     </div>
+     <div class="nav"><span class="on"><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">Managers and agents. Without finance the Panel shows operational cards only (today's handovers/returns/requests), no revenue (AC3). The cherry hero KPI moves to the first operational card for agents. "Hap Profilin" is secondary: the useful next step, not a must.</div>
+   </figure>
+  </div>
+ </section>
+ <p class="sub" style="margin:48px 0 24px">Self-contained file, no network calls. Names and emails are fictional.</p>
+</div>
+<script>
+document.getElementById('tDark').onclick=function(){document.documentElement.classList.toggle('dark')};
+document.getElementById('tNotes').onclick=function(){document.body.classList.toggle('hide-notes')};
+</script>
+</body>
+</html>

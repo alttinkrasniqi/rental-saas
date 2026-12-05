@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-02 · Asgjë nuk fshihet — mockup (MenaxhoRentin)</title>
+<style>
+/* ===== Tokens (copied from src/app/globals.css; status = Tailwind palettes with dark variants) ===== */
+:root{
+ --background:210 20% 98%;--foreground:222 47% 11%;--card:0 0% 100%;
+ --primary:356 62% 43%;--primary-foreground:0 0% 100%;
+ --muted:210 40% 96%;--muted-foreground:215 16% 47%;
+ --border:214 32% 91%;--input:214 32% 91%;--destructive:0 72% 51%;
+ --ok-bg:149 80% 90%;--ok-fg:163 94% 24%;
+ --info-bg:204 94% 94%;--info-fg:201 96% 32%;
+ --warn-bg:48 96% 89%;--warn-fg:26 90% 32%;
+ --err-bg:356 100% 95%;--err-fg:345 83% 41%;
+ --orange-bg:34 100% 92%;--orange-fg:17 88% 40%;
+ --doc:220 14% 93%;--note-bg:250 100% 97%;--note-fg:250 45% 32%;--note-bd:250 60% 65%;
+}
+.dark{
+ --background:222 24% 9%;--foreground:210 20% 96%;--card:222 22% 12%;
+ --primary:356 72% 56%;--muted:217 20% 16%;--muted-foreground:215 18% 66%;
+ --border:217 18% 22%;--input:217 18% 24%;--destructive:0 70% 56%;
+ --ok-bg:160 60% 16%;--ok-fg:152 70% 68%;
+ --info-bg:201 70% 18%;--info-fg:199 90% 74%;
+ --warn-bg:35 70% 16%;--warn-fg:45 95% 68%;
+ --err-bg:345 55% 18%;--err-fg:351 95% 78%;
+ --orange-bg:20 65% 17%;--orange-fg:30 95% 70%;
+ --doc:222 26% 6%;--note-bg:250 30% 16%;--note-fg:250 80% 85%;--note-bd:250 50% 55%;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;background:hsl(var(--doc));color:hsl(var(--foreground))}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit}
+a{color:inherit}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i5{width:20px;height:20px}
+/* doc chrome */
+.bar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.bar .ttl{font-weight:700;margin-right:auto}
+.wrap{max-width:1340px;margin:0 auto;padding:24px}
+.intro{max-width:900px}
+.intro h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.intro p{margin-top:8px;color:hsl(var(--muted-foreground))}
+section.grp{margin-top:44px}
+section.grp>h2{font-size:20px;font-weight:700}
+section.grp>p{color:hsl(var(--muted-foreground));margin-top:4px;max-width:900px}
+.grid{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start;margin-top:18px}
+.shot{width:390px;margin:0}
+.shot.wide{width:100%}
+.shot>h3{font-size:13px;font-weight:700;margin:0 0 10px;color:hsl(var(--muted-foreground));letter-spacing:.01em}
+.phone{width:390px;border-radius:44px;padding:10px;background:#0b0d12;box-shadow:0 24px 50px -24px rgba(0,0,0,.5)}
+.scr{position:relative;min-height:780px;border-radius:34px;overflow:hidden;background:hsl(var(--background))}
+.scr.short{min-height:0}
+.sb{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12px;font-weight:700}
+.note{margin-top:12px;border:1px dashed hsl(var(--note-bd));background:hsl(var(--note-bg));color:hsl(var(--note-fg));border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5}
+.note b{font-weight:700}
+.note ul{margin:4px 0 0;padding-left:16px}
+body.hide-notes .note{display:none}
+.dd{margin-top:20px;border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));overflow:hidden}
+.dd h2{font-size:16px;font-weight:700;padding:14px 18px;border-bottom:1px solid hsl(var(--border))}
+.dd table{width:100%;border-collapse:collapse;font-size:13px}
+.dd td,.dd th{padding:10px 18px;border-bottom:1px solid hsl(var(--border)/.7);text-align:left;vertical-align:top}
+.dd th{font-size:12px;color:hsl(var(--muted-foreground));font-weight:600}
+.dd tr:last-child td{border-bottom:0}
+.dd td:first-child{font-weight:700;white-space:nowrap;color:hsl(var(--muted-foreground))}
+/* app primitives */
+.top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 8px 0 4px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.top .t{font-size:16px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg{padding:16px}
+.pg>*+*{margin-top:14px}
+.h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.sub{font-size:12px;color:hsl(var(--muted-foreground))}
+.mut{color:hsl(var(--muted-foreground))}
+.card{border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.cb{padding:20px}
+.cb.tight{padding:16px}
+.ch{display:flex;align-items:flex-start;gap:12px;padding:16px 20px}
+.ch+.cb{border-top:1px solid hsl(var(--border)/.6)}
+.ct{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.chip{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none}
+.chip.p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.chip.info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.chip.warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.chip.ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.chip.mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.chip.err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.row{border-radius:12px;border:1px solid hsl(var(--border)/.8);padding:14px;background:hsl(var(--card))}
+.rows>*+*{margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge .i{width:12px;height:12px}
+.b-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.b-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.b-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.b-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.b-or{background:hsl(var(--orange-bg));color:hsl(var(--orange-fg))}
+.b-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground));box-shadow:inset 0 0 0 1px hsl(var(--border))}
+.b-p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-p{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.btn-s{background:hsl(var(--card));border-color:hsl(var(--border))}
+.btn-g{background:transparent;color:hsl(var(--muted-foreground))}
+.btn-d{background:hsl(var(--destructive));color:#fff}
+.btn-dt{background:transparent;color:hsl(var(--err-fg))}
+.btn-blk{width:100%}
+.btn[disabled],.btn.dis{opacity:.5;cursor:not-allowed}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:0;background:transparent;cursor:pointer}
+.ibtn.bd{border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.lbl{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
+.inp{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:0 12px;border-radius:10px;border:1px solid hsl(var(--input));background:hsl(var(--card));font-size:14px}
+.inp.ta{min-height:72px;align-items:flex-start;padding-top:10px}
+.inp.err{border-color:hsl(var(--err-fg));box-shadow:0 0 0 3px hsl(var(--err-fg)/.15)}
+.inp.foc{border-color:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.18)}
+.inp.ro{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.ph{color:hsl(var(--muted-foreground))}
+.help{font-size:12px;color:hsl(var(--muted-foreground));margin-top:6px}
+.errt{font-size:12px;color:hsl(var(--err-fg));margin-top:6px;display:flex;gap:6px;align-items:flex-start;font-weight:500}
+.errt .i{width:14px;height:14px;margin-top:2px}
+.opt{display:flex;gap:12px;align-items:center;min-height:48px;padding:10px 14px;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--card))}
+.opt+.opt{margin-top:8px}
+.opt.sel{border-color:hsl(var(--primary));background:hsl(var(--primary)/.05);box-shadow:inset 0 0 0 1px hsl(var(--primary))}
+.opt.dis{opacity:.55}
+.rd{width:20px;height:20px;border-radius:50%;border:2px solid hsl(var(--border));flex:none}
+.sel .rd{border:6px solid hsl(var(--primary))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--card));font-size:13px;font-weight:600}
+.pill.sel{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.seg{display:flex;background:hsl(var(--muted)/.8);border-radius:16px;padding:4px;gap:4px}
+.seg>span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border-radius:12px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));padding:0 8px;text-align:center}
+.seg>span.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.04)}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45}
+.alert .i{margin-top:2px}
+.a-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.a-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.a-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.a-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.a-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:hsl(var(--card));border-radius:24px 24px 0 0;padding:8px 20px 22px;box-shadow:0 -12px 32px rgba(0,0,0,.25)}
+.sheet>*+*{margin-top:14px}
+.grab{width:40px;height:4px;border-radius:4px;background:hsl(var(--border));margin:4px auto 6px}
+.sh-t{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:hsl(var(--foreground));color:hsl(var(--background));font-size:13px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.toast .act{margin-left:auto;color:hsl(var(--primary));filter:brightness(1.4);font-weight:700}
+.nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:6px 4px 14px}
+.nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:hsl(var(--muted-foreground));min-height:44px;justify-content:center}
+.nav span.on{color:hsl(var(--primary))}
+.flex{display:flex}.col{flex-direction:column}.between{justify-content:space-between}.ac{align-items:center}.as{align-items:flex-start}.wr{flex-wrap:wrap}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g10{gap:10px}.g12{gap:12px}.f1{flex:1;min-width:0}
+.mt4{margin-top:4px}.mt6{margin-top:6px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.t11{font-size:11px}.t12{font-size:12px}.t13{font-size:13px}.t15{font-size:15px}.t16{font-size:16px}.t18{font-size:18px}.t22{font-size:22px}
+.w6{font-weight:600}.w7{font-weight:700}.w8{font-weight:800}
+.strike{text-decoration:line-through;text-decoration-thickness:1.5px}
+.neg{color:hsl(var(--err-fg))}
+.hr{height:1px;background:hsl(var(--border)/.7);margin:12px 0}
+.thumb{width:56px;height:42px;border-radius:10px;background:linear-gradient(135deg,hsl(var(--muted)),hsl(var(--border)));display:flex;align-items:center;justify-content:center;color:hsl(var(--muted-foreground));flex:none}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.kv+.kv{margin-top:6px}
+.money4{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.money4 p:first-child{font-size:12px;color:hsl(var(--muted-foreground))}
+.money4 p:last-child{font-size:17px;font-weight:700;margin-top:2px}
+.lockline{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:hsl(var(--muted-foreground));padding:10px 12px;border-radius:10px;border:1px dashed hsl(var(--border))}
+.lockline .i{width:14px;height:14px;margin-top:1px}
+/* desktop frame */
+.desk{width:100%;border-radius:16px;overflow:hidden;border:1px solid hsl(var(--border));background:hsl(var(--background));box-shadow:0 24px 50px -30px rgba(0,0,0,.5)}
+.chrome{height:34px;background:hsl(var(--muted));display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid hsl(var(--border))}
+.chrome i{width:10px;height:10px;border-radius:50%;background:hsl(var(--border));display:block}
+.chrome span{margin-left:12px;font-size:12px;color:hsl(var(--muted-foreground))}
+.dbody{display:flex;min-height:480px}
+.side{width:220px;flex:none;border-right:1px solid hsl(var(--border));background:hsl(var(--card));padding:16px 12px}
+.side .brand{font-weight:800;font-size:15px;padding:4px 12px 14px;color:hsl(var(--primary))}
+.side a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:hsl(var(--muted-foreground));font-weight:500;text-decoration:none;font-size:13px}
+.side a.on{background:hsl(var(--primary)/.1);color:hsl(var(--primary));font-weight:600}
+.dmain{flex:1;padding:28px 32px;min-width:0}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th{font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));text-align:left;padding:10px 14px;border-bottom:1px solid hsl(var(--border))}
+.tb td{padding:12px 14px;border-bottom:1px solid hsl(var(--border)/.6);vertical-align:middle}
+.tb tr.void td{color:hsl(var(--muted-foreground))}
+.tb .r{text-align:right}
+@media (prefers-reduced-motion:no-preference){.btn,.opt,.pill{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></symbol>
+  <symbol id="receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="clipcheck" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+ </defs>
+</svg>
+
+<div class="bar">
+ <span class="ttl">MenaxhoRentin · M1-02 Asgjë nuk fshihet</span>
+ <button class="btn btn-s" id="tDark" type="button"><svg class="i"><use href="#moon"/></svg> Light / Dark</button>
+ <button class="btn btn-s" id="tNotes" type="button"><svg class="i"><use href="#note"/></svg> EN notes on/off</button>
+</div>
+
+<div class="wrap">
+ <div class="intro">
+  <h1>M1-02 · No permanent deletes of money history</h1>
+  <p>Static mockup for the PRD <code>docs/product/prd/M1-02-no-permanent-deletes.md</code> (DAT-01, PAY-02). Phone frames are 390&nbsp;px (the 360&nbsp;px rule is respected: no fixed widths inside the screens). UI copy is Albanian; the dashed purple boxes are English design notes (toggle them off to see the clean screens). Colours are the real tokens; status colours use the Tailwind palettes with dark variants, as the design system requires until status tokens are adopted. Product Designer (Elira), 2026-12-05.</p>
+ </div>
+
+ <div class="dd">
+  <h2>Design decisions (each with a one-line reason)</h2>
+  <table>
+   <tr><th>#</th><th>Decision</th><th>Reason</th></tr>
+   <tr><td>D1</td><td>Dismiss buttons in every dialog say <b>"Jo, kthehu"</b>, never "Anulo".</td><td>"Anulo" now means cancelling a booking or voiding a record; using it to close a dialog would invite the wrong tap.</td></tr>
+   <tr><td>D2</td><td>Cancel reasons: <b>Klienti anuloi · Klienti nuk erdhi · Gabim në regjistrim · Vetura nuk është në dispozicion · Tjetër</b> (Tjetër opens a required text field). After handover "Klienti nuk erdhi" is not offered.</td><td>One tap on a phone covers the common cases; a no-show is impossible once the car has been handed over.</td></tr>
+   <tr><td>D3</td><td>Cancel and the money decision are <b>one sheet with one confirm button</b> whose label states the outcome ("Anulo dhe kthe €80").</td><td>The PRD requires both to succeed or fail together; one button makes that visible and leaves no half-done state.</td></tr>
+   <tr><td>D4</td><td>"Kthe paratë" has an editable amount (max = net paid); whatever is not returned is shown as kept. "Mbaj paratë" keeps everything.</td><td>A partial refund with the rest kept as a cancellation fee is the common real case; a live summary removes the maths.</td></tr>
+   <tr><td>D5</td><td>One reason covers both the cancellation and the money decision; no second reason field.</td><td>The PRD needs a reason for both; asking twice costs time at the counter and adds nothing.</td></tr>
+   <tr><td>D6</td><td>A held deposit is <b>not</b> part of the cancel step; the sheet reminds "Depozita €200 kthehet veç, te Menaxho rentën".</td><td>Deposits live in their own ledger with their own permission (payments.refund); mixing them would make the atomic step larger and harder to test.</td></tr>
+   <tr><td>D7</td><td>Without <code>rentals.void</code>, a rental with money shows no "Anulo" button but one quiet line: "Ka pagesa — anulimin e bën pronari ose menaxheri."</td><td>Hiding the action without a word makes agents think the app is broken (PRD AC5 still holds: nothing is offered).</td></tr>
+   <tr><td>D8</td><td>Voided expense/fine row: stays in place in the list, amount <b>struck through</b>, neutral badge "E anuluar" with an ✕ icon, and a second line with reason · who · when. No fading/opacity.</td><td>Strike-through + text badge is not colour-only; muted text keeps 4.5:1 contrast, which opacity would break.</td></tr>
+   <tr><td>D9</td><td>Totals exclude voided rows and say so under the total ("1 e anuluar nuk llogaritet").</td><td>An owner adding up the rows by hand must understand why the total is lower.</td></tr>
+   <tr><td>D10</td><td>Archive filter is a segmented control "Në flotë (12) · Të arkivuara (2)" at the top of the fleet list; the second tab appears only when at least one car is archived.</td><td>Two states fit a segmented control on a phone; hiding an empty tab keeps new businesses' screens clean.</td></tr>
+   <tr><td>D11</td><td>"Rikthe" is a button directly on the archived row, no confirmation; a toast confirms and offers "Arkivo prapë".</td><td>Restoring is harmless and reversible, so a confirm step would only slow the owner down.</td></tr>
+   <tr><td>D12</td><td>Archive is a quiet secondary action at the bottom of the car page (not red). If the car has current/future bookings, the sheet lists them <b>before</b> any confirm button.</td><td>Archiving is reversible, so it should not look dangerous; showing blockers up front saves a failed tap.</td></tr>
+   <tr><td>D13</td><td>Refund sheet: quick reason chips (Kthim më herët · Gabim në pagesë · Zbritje pas ankesës) fill the required reason, which stays editable; the cap is shown before typing, and the error repeats it.</td><td>A required reason should cost seconds; showing the cap up front prevents the error instead of only reporting it.</td></tr>
+   <tr><td>D14</td><td>Payment lines show "Regjistroi: {emri}" under the amount; older lines show "Regjistroi: —".</td><td>PRD AC11: unknown is shown as unknown, never guessed.</td></tr>
+   <tr><td>D15</td><td>Account closure is an information card in the owner's Settings with one action: "Shkarko të dhënat". There is no red button.</td><td>ADR-0006: no self-service closure in M1, and export must come first.</td></tr>
+  </table>
+ </div>
+
+ <!-- ============ CARS ============ -->
+ <section class="grp">
+  <h2>1 · Cars: Archive and Restore</h2>
+  <p>Replaces "Fshij përgjithmonë" on <code>cars/[id]/page.tsx</code>. Archive needs the <code>cars</code> section (owner, manager).</p>
+  <div class="grid">
+
+   <figure class="shot">
+    <h3>1a · Car page, bottom (owner)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Volkswagen Golf 7</span><button class="ibtn" aria-label="Më shumë"><svg class="i i5"><use href="#more"/></svg></button></div>
+     <div class="pg">
+      <div class="card cb tight">
+       <div class="flex g12 ac"><div class="thumb" style="width:72px;height:54px"><svg class="i i5"><use href="#car"/></svg></div>
+        <div class="f1"><p class="w7 t16">Volkswagen Golf 7</p><p class="sub">01-234-KS · 2019 · Naftë · Manual</p>
+         <div class="flex g6 mt6"><span class="badge b-ok"><svg class="i"><use href="#check"/></svg>E lirë</span></div></div></div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip p"><svg class="i i5"><use href="#cal"/></svg></span><div class="f1"><p class="ct">Rezervimet e ardhshme</p><p class="sub">Asnjë rezervim i hapur</p></div></div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip ok"><svg class="i i5"><use href="#wallet"/></svg></span><div class="f1"><p class="ct">Këtë vit</p><p class="sub">38 renta · €14,250 të ardhura</p></div></div>
+      </div>
+      <div class="card cb tight">
+       <div class="flex g8 wr">
+        <button class="btn btn-s f1"><svg class="i"><use href="#edit"/></svg>Ndrysho</button>
+        <button class="btn btn-s f1"><svg class="i"><use href="#wrench"/></svg>Mirëmbajtje</button>
+       </div>
+      </div>
+      <div style="padding-top:8px">
+       <button class="btn btn-g btn-blk" style="justify-content:flex-start;color:hsl(var(--foreground))"><svg class="i"><use href="#archive"/></svg>Arkivo këtë veturë</button>
+       <p class="help" style="margin:0 16px">Hiqet nga flota. Rentat dhe pagesat mbeten në raporte.</p>
+      </div>
+     </div>
+    </div></div>
+    <div class="note"><b>What changed:</b> "Fshij përgjithmonë" is gone for every role. Archive sits last, as a quiet text button with an archive icon (not destructive red, see D12). Shown only with the <code>cars</code> section. An agent who sees cars read-only (M1-01) does not get it.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1b · Archive sheet: allowed</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Volkswagen Golf 7</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s1b">
+      <div class="grab"></div>
+      <span class="chip mu"><svg class="i i5"><use href="#archive"/></svg></span>
+      <p class="sh-t" id="s1b">Ta arkivosh këtë veturë?</p>
+      <p class="t13 mut">Hiqet nga flota dhe nga formularët e rezervimit. Rentat dhe pagesat e saj mbeten në raporte. Mund ta rikthesh kurdo.</p>
+      <div class="row" style="background:hsl(var(--muted)/.5)">
+       <div class="kv"><span class="mut">Vetura</span><span class="w6">Golf 7 · 01-234-KS</span></div>
+       <div class="kv"><span class="mut">Ruhen në histori</span><span class="w6">38 renta · €14,250</span></div>
+       <div class="kv"><span class="mut">Faqja online</span><span class="w6">Nuk shfaqet më</span></div>
+      </div>
+      <button class="btn btn-p btn-blk"><svg class="i"><use href="#archive"/></svg>Arkivo veturën</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note">Bottom sheet on phone, centered dialog (max-w-md) on desktop. Focus starts on the title; Escape / swipe-down = "Jo, kthehu". Primary is cherry, not red: archiving is reversible. The facts box tells the owner what is kept, which answers "will I lose last year's revenue?".</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1c · Archive sheet: refused (bookings ahead)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Škoda Octavia</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s1c">
+      <div class="grab"></div>
+      <p class="sh-t" id="s1c">Kjo veturë s'mund të arkivohet ende</p>
+      <div class="alert a-warn"><svg class="i"><use href="#warn"/></svg><span>Kjo veturë ka rezervime aktive ose të ardhshme. Anuloji ose kaloji në një veturë tjetër para se ta arkivosh.</span></div>
+      <div class="rows">
+       <div class="row flex ac g10"><div class="f1"><p class="w6 t13">06/12/2026 → 09/12/2026</p><p class="sub">Driton Berisha · <span class="badge b-warn">E rezervuar</span></p></div><svg class="i mut"><use href="#right"/></svg></div>
+       <div class="row flex ac g10"><div class="f1"><p class="w6 t13">Kërkesë online · 20/12 → 27/12</p><p class="sub">Mbahet edhe 3 orë</p></div><svg class="i mut"><use href="#right"/></svg></div>
+      </div>
+      <button class="btn btn-s btn-blk">Në rregull</button>
+     </div>
+    </div></div>
+    <div class="note">The blockers are checked when the sheet opens, so there is no confirm button to press and fail (D12). Each row links to the booking. A live web hold also blocks (PRD AC2). The server re-checks on save anyway.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1d · Fleet list, "Të arkivuara" tab + restore</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Veturat</span><button class="ibtn" aria-label="Kërko"><svg class="i i5"><use href="#search"/></svg></button></div>
+     <div class="pg">
+      <div class="seg" role="tablist"><span role="tab">Në flotë (12)</span><span role="tab" class="on" aria-selected="true"><svg class="i"><use href="#archive"/></svg>Të arkivuara (2)</span></div>
+      <p class="sub">Veturat e arkivuara nuk shfaqen te rezervimet, kalendari dhe faqja online. Historia e tyre mbetet në raporte.</p>
+      <div class="rows">
+       <div class="row flex ac g10"><div class="thumb"><svg class="i"><use href="#car"/></svg></div><div class="f1"><p class="w6 t13">Opel Astra J</p><p class="sub">02-551-KS · Arkivuar më 12/10/2026</p><span class="badge b-mu mt4"><svg class="i"><use href="#archive"/></svg>E arkivuar</span></div><button class="btn btn-s" style="padding:0 12px"><svg class="i"><use href="#restore"/></svg>Rikthe</button></div>
+       <div class="row flex ac g10"><div class="thumb"><svg class="i"><use href="#car"/></svg></div><div class="f1"><p class="w6 t13">Fiat Punto</p><p class="sub">01-090-KS · Arkivuar më 03/02/2026</p><span class="badge b-mu mt4"><svg class="i"><use href="#archive"/></svg>E arkivuar</span></div><button class="btn btn-s" style="padding:0 12px"><svg class="i"><use href="#restore"/></svg>Rikthe</button></div>
+      </div>
+     </div>
+     <div class="toast" role="status"><svg class="i"><use href="#check"/></svg>Opel Astra u rikthye në flotë.<span class="act">Arkivo prapë</span></div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span class="on"><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">D10/D11. The "Të arkivuara" tab only appears when the count is &gt; 0. Restore = one tap, no confirm, toast with undo. Archived cars keep the neutral "E arkivuar" badge wherever they still appear (reports, old rentals). The same pattern is reused for clients ("Arkivo klientin" / "Të arkivuar").</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ============ RENTALS ============ -->
+ <section class="grp">
+  <h2>2 · Rentals: Cancel (no money) and Void (with money)</h2>
+  <p>Replaces "Fshij këtë rezervim" on <code>rentals/[id]/page.tsx</code> and the old "Cancel rental" confirm in <code>rental-actions.tsx</code>.</p>
+  <div class="grid">
+
+   <figure class="shot">
+    <h3>2a · Rental page: Manage card + payments (owner)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rezervimi #A3F9C21B</span></div>
+     <div class="pg">
+      <div><p class="w7 t18">06/12/2026 → 09/12/2026</p><div class="flex g6 mt6"><span class="badge b-warn">E rezervuar</span><span class="badge b-warn">Paguar pjesërisht</span></div></div>
+      <div class="card cb tight"><div class="money4"><div><p>Totali (3 ditë)</p><p>€135</p></div><div><p>Paguar</p><p>€120</p></div><div><p>Për t'u paguar</p><p class="neg">€15</p></div><div><p>Depozita</p><p>€200</p></div></div></div>
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Menaxho rentën</p></div>
+       <div class="cb tight" style="padding-top:0">
+        <button class="btn btn-p btn-blk"><svg class="i"><use href="#clipcheck"/></svg>Dorëzo veturën</button>
+        <div class="flex g8 wr mt8">
+         <button class="btn btn-s f1"><svg class="i"><use href="#card"/></svg>Regjistro pagesë</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#undo"/></svg>Rimburso</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#edit"/></svg>Ndrysho</button>
+         <button class="btn btn-s f1"><svg class="i"><use href="#phone"/></svg>Thirr klientin</button>
+        </div>
+        <div class="hr"></div>
+        <button class="btn btn-dt btn-blk" style="justify-content:flex-start"><svg class="i"><use href="#xc"/></svg>Anulo rezervimin</button>
+       </div>
+      </div>
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Pagesat</p></div>
+       <div class="cb tight rows" style="padding-top:0">
+        <div class="row"><div class="flex between ac"><p class="w7">€80</p><span class="sub">04/12/2026 14:20</span></div><p class="sub mt4"><span class="w6" style="color:hsl(var(--foreground))">Pagesë</span> · Kesh</p><p class="sub">Regjistroi: <span class="w6" style="color:hsl(var(--foreground))">Blerim Hoxha</span></p></div>
+        <div class="row"><div class="flex between ac"><p class="w7">€40</p><span class="sub">28/11/2026 10:05</span></div><p class="sub mt4"><span class="w6" style="color:hsl(var(--foreground))">Pagesë</span> · Transfer bankar</p><p class="sub">Regjistroi: —</p></div>
+       </div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note"><ul><li>"Anulo rezervimin" is the last action, in rose text (it ends the booking), never a delete.</li><li>Payment line adds "Regjistroi: {name}" (D14). Old lines say "—". A removed team member's name still shows.</li><li>No edit/delete on payment lines for anyone.</li><li>Primary action stays "Dorëzo veturën" (one primary per screen).</li></ul></div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2b · Cancel sheet: no money (phone-fast)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Rezervimi #C77D0E12</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s2b">
+      <div class="grab"></div>
+      <div><p class="sh-t" id="s2b">Anulo rezervimin</p><p class="sub mt4">Golf 7 · 06/12 → 09/12 · Driton Berisha</p></div>
+      <div role="radiogroup" aria-label="Pse po anulohet?">
+       <p class="lbl">Pse po anulohet?</p>
+       <div class="opt"><span class="rd"></span>Klienti anuloi</div>
+       <div class="opt sel" aria-checked="true"><span class="rd"></span>Klienti nuk erdhi</div>
+       <div class="opt"><span class="rd"></span>Gabim në regjistrim</div>
+       <div class="opt"><span class="rd"></span>Vetura nuk është në dispozicion</div>
+       <div class="opt"><span class="rd"></span>Tjetër</div>
+      </div>
+      <div class="alert a-mu"><svg class="i"><use href="#info"/></svg><span>Rezervimi mbetet në histori si i anuluar. Asgjë nuk fshihet. Datat lirohen menjëherë.</span></div>
+      <button class="btn btn-d btn-blk"><svg class="i"><use href="#xc"/></svg>Anulo rezervimin</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note">Allowed for O/M/A (section rentals) when net paid = 0 and not handed over. Two taps: reason, then confirm. The confirm button stays disabled until a reason is picked. "Tjetër" reveals a required text field (one line, max 200 chars). The button label repeats the action (D1). Writes status, reason, who and when plus an activity-log row.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2c · Cancel with money (void): one step</h3>
+    <div class="phone"><div class="scr" style="min-height:860px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Rezervimi #A3F9C21B</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s2c">
+      <div class="grab"></div>
+      <div><p class="sh-t" id="s2c">Anulo rezervimin</p><p class="sub mt4">Golf 7 · 06/12 → 09/12 · Driton Berisha</p></div>
+      <div>
+       <p class="lbl">1 · Pse po anulohet?</p>
+       <div class="chips"><span class="pill sel">Klienti anuloi</span><span class="pill">Klienti nuk erdhi</span><span class="pill">Gabim në regjistrim</span><span class="pill">Vetura s'është në dispozicion</span><span class="pill">Tjetër</span></div>
+      </div>
+      <div>
+       <p class="lbl">2 · Për këtë rezervim janë paguar €120. Çka bëhet me paratë?</p>
+       <div class="opt sel as" style="flex-direction:column;align-items:stretch;gap:10px">
+        <div class="flex ac g12"><span class="rd"></span><span class="w6">Kthe paratë</span></div>
+        <div class="flex g8">
+         <div class="f1"><label class="lbl">Shuma</label><div class="inp foc">€ <span class="w6">80</span></div></div>
+         <div class="f1"><label class="lbl">Si</label><div class="inp">Kesh <svg class="i" style="margin-left:auto"><use href="#right"/></svg></div></div>
+        </div>
+        <p class="help" style="margin:0">Mund të kthesh deri në €120 — aq sa është paguar për këtë rentë.</p>
+       </div>
+       <div class="opt"><span class="rd"></span><span>Mbaj paratë <span class="mut">(p.sh. tarifë anulimi)</span></span></div>
+      </div>
+      <div class="row" style="background:hsl(var(--muted)/.5)">
+       <div class="kv"><span class="mut">Kthehen te klienti</span><span class="w7">€80</span></div>
+       <div class="kv"><span class="mut">Mbahen (tarifë anulimi)</span><span class="w7">€40</span></div>
+       <p class="sub mt8">Depozita €200 kthehet veç, te "Menaxho rentën".</p>
+      </div>
+      <p class="sub">Anulimi dhe pagesa ruhen bashkë. Nëse diçka nuk shkon, nuk ndryshon asgjë.</p>
+      <button class="btn btn-d btn-blk"><svg class="i"><use href="#xc"/></svg>Anulo dhe kthe €80</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note"><b>Needs <code>rentals.void</code></b> (O, M by default). D3–D6: reasons become chips here to save height; one reason covers both steps; the amount defaults to the full net paid and the summary updates live. With "Mbaj paratë" the button reads "Anulo dhe mbaj €120". Amount &gt; €120 → inline error with the same sentence as the cap, button disabled. The server does cancel + refund in one transaction (Tech Lead plan).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2d · States of the same sheet and rental</h3>
+    <div class="phone"><div class="scr short" style="padding-bottom:16px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="pg">
+      <p class="lbl">A · Manager with rentals.void but no payments.refund</p>
+      <div class="opt dis"><span class="rd"></span><span class="f1">Kthe paratë</span><svg class="i mut"><use href="#lock"/></svg></div>
+      <p class="help" style="margin-top:-6px">Rimbursimin e bën pronari. Mund të zgjedhësh "Mbaj paratë" dhe pronari i kthen më vonë.</p>
+      <div class="opt sel"><span class="rd"></span>Mbaj paratë <span class="mut">(p.sh. tarifë anulimi)</span></div>
+      <div class="hr"></div>
+      <p class="lbl">B · Agent (no rentals.void), rental has €120 paid</p>
+      <div class="lockline"><svg class="i"><use href="#lock"/></svg><span>Ka pagesa — anulimin e bën pronari ose menaxheri.</span></div>
+      <div class="hr"></div>
+      <p class="lbl">C · Already handed over (needs rentals.void)</p>
+      <div class="alert a-warn"><svg class="i"><use href="#warn"/></svg><span>Vetura është dorëzuar më 06/12 në 09:10. Ky anulim është korrigjim, jo mosardhje.</span></div>
+      <p class="sub">Arsyet: Klienti anuloi · Gabim në regjistrim · Vetura nuk është në dispozicion · Tjetër</p>
+      <div class="hr"></div>
+      <p class="lbl">D · Returned (completed) rental</p>
+      <div class="lockline"><svg class="i"><use href="#info"/></svg><span>Renta e përfunduar nuk anulohet. Për gabime, përdor "Rimburso".</span></div>
+      <div class="hr"></div>
+      <p class="lbl">E · Save failed (nothing changed)</p>
+      <div class="alert a-err"><svg class="i"><use href="#xc"/></svg><span>Anulimi nuk u ruajt dhe pagesat nuk ndryshuan. Provo përsëri.</span></div>
+     </div>
+    </div></div>
+    <div class="note">A: the lock + one line replace a silent disabled control. B: D7, the agent sees why there is no Anulo button. C: PRD AC7, "Klienti nuk erdhi" removed. D: PRD AC8. E: atomic failure copy; the sheet stays open with inputs kept.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2e · Cancelled rental (history kept)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rentat</span><button class="ibtn" aria-label="Kërko"><svg class="i i5"><use href="#search"/></svg></button></div>
+     <div class="pg">
+      <div class="flex g6" style="overflow:hidden"><span class="pill">Të gjitha</span><span class="pill">Aktive</span><span class="pill">Të rezervuara</span><span class="pill sel">Të anuluara</span></div>
+      <div class="rows">
+       <div class="row"><div class="flex between ac"><p class="w6">Golf 7 · 01-234-KS</p><span class="badge b-mu"><svg class="i"><use href="#xc"/></svg>E anuluar</span></div><p class="sub mt4">06/12 → 09/12/2026 · Driton Berisha</p><p class="t12 mt6"><span class="mut">Klienti anuloi · Arta Krasniqi · 04/12 15:02</span></p><p class="t12 mt4">Mbajtur: <span class="w7">€40</span> · Kthyer: €80</p></div>
+       <div class="row"><div class="flex between ac"><p class="w6">Octavia · 03-778-KS</p><span class="badge b-mu"><svg class="i"><use href="#xc"/></svg>E anuluar</span></div><p class="sub mt4">02/12 → 05/12/2026 · Liridona Morina</p><p class="t12 mt6 mut">Klienti nuk erdhi · Blerim Hoxha · 02/12 11:30</p></div>
+      </div>
+      <div class="card cb tight">
+       <p class="lbl">Te faqja e rentës</p>
+       <div class="alert a-mu"><svg class="i"><use href="#xc"/></svg><span><b>E anuluar</b> më 04/12/2026 në 15:02 nga Arta Krasniqi · Klienti anuloi. Fatura shënohet "E anuluar"; numri nuk ripërdoret.</span></div>
+      </div>
+     </div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span class="on"><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">PRD AC9. Cancelled = existing neutral "Cancelled" badge (today <code>bg-slate-200</code>; implement as <code>bg-muted text-muted-foreground</code> + ring so it works in dark mode). Money kept/returned is shown on the row, because money is never hidden. Revenue counts only the kept €40.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ============ REFUND ============ -->
+ <section class="grp">
+  <h2>3 · Refund / correction with cap and required reason (PAY-02)</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>3a · Refund sheet: over-cap error state</h3>
+    <div class="phone"><div class="scr" style="min-height:820px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Rezervimi #A3F9C21B</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s3a">
+      <div class="grab"></div>
+      <p class="sh-t" id="s3a">Rimburso ose korrigjo</p>
+      <div class="seg"><span class="on">Rimbursim (para prapa)</span><span>Korrigjim</span></div>
+      <div>
+       <label class="lbl" for="amt">Shuma</label>
+       <div class="inp err" id="amt">€ <span class="w6">150</span></div>
+       <p class="errt" role="alert"><svg class="i"><use href="#xc"/></svg>Mund të kthesh deri në €120 — aq sa është paguar për këtë rentë.</p>
+      </div>
+      <div><label class="lbl">Si u kthye</label><div class="seg"><span class="on">Kesh</span><span>Kartë</span><span>Bankë</span></div></div>
+      <div>
+       <label class="lbl">Arsyeja (e detyrueshme)</label>
+       <div class="chips" style="margin-bottom:8px"><span class="pill">Kthim më herët</span><span class="pill sel">Gabim në pagesë</span><span class="pill">Zbritje pas ankesës</span></div>
+       <div class="inp ta">Gabim në pagesë: u pagua dy herë në kesh</div>
+      </div>
+      <p class="sub">Shtohet si rresht i ri në histori. Pagesat e mëparshme nuk ndryshohen kurrë.</p>
+      <button class="btn btn-p btn-blk dis" disabled><svg class="i"><use href="#undo"/></svg>Kthe €150</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note">Needs <code>payments.refund</code>; the "Rimburso" button is hidden otherwise (M1-01 AC13). The cap is shown as helper text before typing and becomes the error text (D13). Reason chips prefill the field, which stays editable; empty reason → "Shkruaj arsyen." Exactly €120 is allowed. The deposit return/keep sheets get the same cap pattern (AC17: "Mund të kthesh ose mbash deri në €200 — aq sa është marrë depozitë.").</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>3b · Ledger after a refund</h3>
+    <div class="phone"><div class="scr short" style="padding-bottom:16px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="pg">
+      <div class="card">
+       <div class="ch" style="padding-bottom:8px"><p class="ct">Pagesat</p></div>
+       <div class="cb tight rows" style="padding-top:0">
+        <div class="row"><div class="flex between ac"><p class="w7 neg">−€40</p><span class="sub">05/12/2026 09:12</span></div><p class="sub mt4"><span class="w6 neg">Rimbursim</span> · Kesh · Gabim në pagesë: u pagua dy herë në kesh</p><p class="sub">Regjistroi: <span class="w6" style="color:hsl(var(--foreground))">Arta Krasniqi</span></p></div>
+        <div class="row"><div class="flex between ac"><p class="w7">€80</p><span class="sub">04/12/2026 14:20</span></div><p class="sub mt4"><span class="w6" style="color:hsl(var(--foreground))">Pagesë</span> · Kesh</p><p class="sub">Regjistroi: <span class="w6" style="color:hsl(var(--foreground))">Blerim Hoxha</span></p></div>
+        <div class="row"><div class="flex between ac"><p class="w7">€40</p><span class="sub">28/11/2026 10:05</span></div><p class="sub mt4"><span class="w6" style="color:hsl(var(--foreground))">Pagesë</span> · Transfer bankar</p><p class="sub">Regjistroi: —</p></div>
+       </div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">Negative lines use the rose text plus the word "Rimbursim" (not colour alone). The reason is always present on refunds/corrections from now on. On ≥ md the "Regjistroi" text moves to the right column next to the time.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ============ EXPENSES / FINES ============ -->
+ <section class="grp">
+  <h2>4 · Expenses and fines: Void instead of delete</h2>
+  <p>Needs section <code>finance</code> + switch <code>finance.write</code>. No restore in M1 (PRD AC19): the fix is to add a new correct entry.</p>
+  <div class="grid">
+   <figure class="shot">
+    <h3>4a · Expenses list with a voided row (phone)</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Shpenzimet</span><button class="ibtn bd" aria-label="Shto shpenzim"><svg class="i i5"><use href="#plus"/></svg></button></div>
+     <div class="pg">
+      <div class="card cb tight"><p class="sub">Dhjetor 2026</p><p class="t22 w8" style="letter-spacing:-.02em">€385</p><p class="sub">1 e anuluar nuk llogaritet</p></div>
+      <div class="rows">
+       <div class="row flex ac g10"><span class="chip mu" style="width:36px;height:36px"><svg class="i"><use href="#wrench"/></svg></span><div class="f1"><p class="w6 t13">Servis · Golf 7</p><p class="sub">03/12/2026 · Auto Servis Lipjani</p></div><p class="w7">€160</p><button class="ibtn" aria-label="Veprime"><svg class="i"><use href="#more"/></svg></button></div>
+       <div class="row g10"><div class="flex ac g10"><span class="chip mu" style="width:36px;height:36px"><svg class="i"><use href="#receipt"/></svg></span><div class="f1"><p class="w6 t13 mut">Gomat dimërore · Octavia</p><p class="sub">02/12/2026</p></div><p class="w7 strike mut">€420</p></div>
+        <div class="flex ac g6 wr mt8" style="padding-left:46px"><span class="badge b-mu"><svg class="i"><use href="#xc"/></svg>E anuluar</span><span class="t12 mut">U regjistrua dy herë · Arben Gashi · 03/12 18:40</span></div></div>
+       <div class="row flex ac g10"><span class="chip mu" style="width:36px;height:36px"><svg class="i"><use href="#receipt"/></svg></span><div class="f1"><p class="w6 t13">Larje · 4 vetura</p><p class="sub">01/12/2026</p></div><p class="w7">€45</p><button class="ibtn" aria-label="Veprime"><svg class="i"><use href="#more"/></svg></button></div>
+       <div class="row flex ac g10"><span class="chip mu" style="width:36px;height:36px"><svg class="i"><use href="#wallet"/></svg></span><div class="f1"><p class="w6 t13">Sigurimi · Astra</p><p class="sub">01/12/2026</p></div><p class="w7">€180</p><button class="ibtn" aria-label="Veprime"><svg class="i"><use href="#more"/></svg></button></div>
+      </div>
+     </div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span class="on"><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">D8/D9. The voided row keeps its date position, has no "…" menu (nothing more to do with it), strike-through amount, neutral badge with ✕ icon and a reason · who · when line. Total and reports exclude it. The "…" menu on live rows has "Ndrysho" and "Anulo shpenzimin" (no "Fshi").</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>4b · Void expense sheet</h3>
+    <div class="phone"><div class="scr" style="min-height:620px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Shpenzimet</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s4b">
+      <div class="grab"></div>
+      <p class="sh-t" id="s4b">Ta anulosh këtë shpenzim?</p>
+      <div class="row" style="background:hsl(var(--muted)/.5)"><div class="kv"><span>Gomat dimërore · Octavia</span><span class="w7">€420</span></div><p class="sub mt4">02/12/2026</p></div>
+      <p class="t13 mut">Mbetet në listë si i anuluar dhe nuk llogaritet më në totale.</p>
+      <div><label class="lbl">Arsyeja (e detyrueshme)</label>
+       <div class="chips" style="margin-bottom:8px"><span class="pill sel">U regjistrua dy herë</span><span class="pill">Shumë e gabuar</span><span class="pill">Tjetër</span></div>
+       <div class="inp ta"><span class="ph">Shkruaj shkurt pse…</span></div></div>
+      <p class="sub">Nëse shuma ishte gabim, anuloje dhe shto shpenzimin e saktë.</p>
+      <button class="btn btn-d btn-blk"><svg class="i"><use href="#xc"/></svg>Anulo shpenzimin</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note">Fines use the same sheet with "Ta anulosh këtë gjobë? Mbetet në listë si e anuluar." and chips "U regjistrua dy herë · Gjoba u anulua nga policia · Tjetër". The reason text field is required only for "Tjetër"; otherwise the chip is the reason.</div>
+   </figure>
+
+   <figure class="shot wide">
+    <h3>4c · Fines on desktop (table, voided row)</h3>
+    <div class="desk">
+     <div class="chrome"><i></i><i></i><i></i><span>app.menaxhorentin.com/fines</span></div>
+     <div class="dbody">
+      <div class="side"><p class="brand">MenaxhoRentin</p><a><svg class="i"><use href="#dash"/></svg>Paneli</a><a><svg class="i"><use href="#clip"/></svg>Rentat</a><a><svg class="i"><use href="#car"/></svg>Veturat</a><a><svg class="i"><use href="#users"/></svg>Klientët</a><a><svg class="i"><use href="#receipt"/></svg>Shpenzimet</a><a class="on"><svg class="i"><use href="#warn"/></svg>Gjobat</a></div>
+      <div class="dmain">
+       <div class="flex between ac"><div><p class="t22 w7">Gjobat</p><p class="sub">Gjobat e trafikut të lidhura me rentat. Të anuluarat mbeten në listë.</p></div><button class="btn btn-p"><svg class="i"><use href="#plus"/></svg>Shto gjobë</button></div>
+       <div class="card mt16">
+        <table class="tb">
+         <thead><tr><th>Data</th><th>Vetura</th><th>Klienti</th><th>Përshkrimi</th><th>Statusi</th><th class="r">Shuma</th><th></th></tr></thead>
+         <tbody>
+          <tr><td>01/12/2026</td><td>Golf 7 · 01-234-KS</td><td>Driton Berisha</td><td>Shpejtësi, Ferizaj</td><td><span class="badge b-warn">Pa paguar</span></td><td class="r w7">€40</td><td class="r"><button class="ibtn" aria-label="Veprime"><svg class="i"><use href="#more"/></svg></button></td></tr>
+          <tr class="void"><td>27/11/2026</td><td>Octavia · 03-778-KS</td><td>Liridona Morina</td><td>Parkim<br><span class="t12">Gjoba u anulua nga policia · Arta Krasniqi · 29/11 10:14</span></td><td><span class="badge b-mu"><svg class="i"><use href="#xc"/></svg>E anuluar</span></td><td class="r w7 strike">€20</td><td></td></tr>
+          <tr><td>20/11/2026</td><td>Astra · 02-551-KS</td><td>Gent Shala</td><td>Semafor, Prishtinë</td><td><span class="badge b-ok">E paguar</span></td><td class="r w7">€100</td><td class="r"><button class="ibtn" aria-label="Veprime"><svg class="i"><use href="#more"/></svg></button></td></tr>
+         </tbody>
+        </table>
+       </div>
+       <p class="sub mt8">Totali: €140 · 1 e anuluar nuk llogaritet</p>
+      </div>
+     </div>
+    </div>
+    <div class="note">Desktop keeps the table. The voided row's reason sits under the description so the column count doesn't change. On phones the table becomes the stacked rows of 4a.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ============ ACCOUNT CLOSURE ============ -->
+ <section class="grp">
+  <h2>5 · Account closure: owner information card</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>5a · Settings (owner only), bottom of page</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Cilësimet</span></div>
+     <div class="pg">
+      <div class="card">
+       <div class="ch"><span class="chip mu"><svg class="i i5"><use href="#download"/></svg></span><div class="f1"><p class="ct">Eksporto të dhënat</p><p class="sub">Kopje e plotë e biznesit: veturat, klientët, rentat, pagesat, shpenzimet, gjobat dhe më shumë.</p></div></div>
+       <div class="cb tight"><button class="btn btn-p btn-blk"><svg class="i"><use href="#download"/></svg>Shkarko kopjen e plotë</button><div class="flex g8 wr mt8"><span class="pill">Rentat (CSV)</span><span class="pill">Klientët (CSV)</span><span class="pill">Pagesat (CSV)</span></div></div>
+      </div>
+      <div class="card">
+       <div class="ch"><span class="chip info"><svg class="i i5"><use href="#info"/></svg></span><div class="f1"><p class="ct">Mbyllja e llogarisë</p><p class="sub">Vetëm pronari e sheh këtë.</p></div></div>
+       <div class="cb tight">
+        <p class="t13">Mbyllja e llogarisë: shkarko së pari të gjitha të dhënat (Eksporto), pastaj na shkruaj.</p>
+        <p class="t13 mut mt8">Brenda aplikacionit askush nuk mund ta fshijë biznesin. Pasi të na konfirmosh që e ke kopjen, e mbyllim ne dhe të njoftojmë.</p>
+        <div class="flex g8 wr mt12"><button class="btn btn-s f1"><svg class="i"><use href="#download"/></svg>Shkarko të dhënat</button><button class="btn btn-g f1"><svg class="i"><use href="#mail"/></svg>Na shkruaj</button></div>
+       </div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">PRD AC21, D15. Info (sky) chip, not a warning. No destructive button anywhere. "Na shkruaj" opens a support mailto/WhatsApp chosen by the founder (open question: which channel). The Export card above is owner-only too (M1-01).</div>
+   </figure>
+  </div>
+ </section>
+
+ <p class="sub" style="margin:48px 0 24px">Font: Plus Jakarta Sans when installed locally (no network calls), system sans-serif otherwise. Icons: inline copies of lucide shapes. Prepared by the Product Designer for M1 implementation; customer-invisible except via invoices marked "E anuluar".</p>
+</div>
+<script>
+document.getElementById('tDark').onclick=function(){document.documentElement.classList.toggle('dark')};
+document.getElementById('tNotes').onclick=function(){document.body.classList.toggle('hide-notes')};
+</script>
+</body>
+</html>

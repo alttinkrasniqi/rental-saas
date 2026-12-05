@@ -58,7 +58,24 @@ vehicle and client documents (signed URLs). `avatars` bucket used by profile.
 5. Verification scripts (read-only, `begin … rollback`) live in `supabase/checks/`.
 6. The founder applies migrations; agents never run SQL against production.
 
+## Applied migrations log
+
+One line per migration file applied to **production** (ADR-0002: SQL editor + a log line per file,
+until the founder opts for the CLI). "Verification result" = the outcome of the read-only query in
+the file's header. Apply guide for the first batch:
+[runbook 2026-12-04](runbooks/2026-12-04-m1-step1-urgent-fixes.md).
+
+| File | Applied on | By | Verification result |
+|---|---|---|---|
+| `supabase/migrations/202612041200_add_rentals_no_overlap.sql` (BKG-00) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
+| `supabase/migrations/202612041201_lock_rate_limit_hit.sql` (SEC-08) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
+| `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
+
 ## Live-database verification checklist (for the founder, read-only)
+
+> **Superseded** by the founder-ready queries Q0–Q21 in
+> [decision pack §5](../decisions/founder-decisions-m1.md); run on 2026-12-04 — results in §5.6 there
+> and per issue in `docs/quality/known-issues.md`. The list below is kept for history.
 
 1. `select tablename, rowsecurity from pg_tables where schemaname='public';`
 2. `select tablename, policyname, cmd, roles from pg_policies where schemaname='public' order by 1,2;`

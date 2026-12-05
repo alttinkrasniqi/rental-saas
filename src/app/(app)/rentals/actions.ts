@@ -7,11 +7,17 @@ import { requireBusiness } from "@/lib/business";
 import { numberToCents, rentalDays, formatMoney } from "@/lib/format";
 import { evalPromo } from "@/lib/promo";
 import { isOverlapViolation } from "@/lib/db-errors";
+import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
 import { sanitizeExtras, extrasSum, type ExtraItem } from "@/lib/extras";
 import type { RentalStatus } from "@/lib/types";
 
 export type RentalFormState = { error?: string };
+
+// i18n keys (src/lib/i18n/dict.ts). Messages are translated here on the server
+// because the forms render `state.error` as-is.
+const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick different dates or another car.";
+const EXTEND_OVERLAP_MSG = "The car is booked again before that date. Choose an earlier return.";
 
 function moneyToCents(v: FormDataEntryValue | null): number {
   const s = String(v ?? "").trim().replace(",", ".");
@@ -125,9 +131,7 @@ export async function createRental(
     if (overlaps.length > 0) {
       const o = overlaps[0];
       const who = o.client?.full_name ? ` (${o.client.full_name})` : "";
-      return {
-        error: `This car is already booked for those dates${who}. Pick different dates or another car.`,
-      };
+      return { error: getT()(OVERLAP_MSG, { who }) };
     }
   }
 
@@ -212,9 +216,10 @@ export async function createRental(
     // The DB's no-overlap guard caught a double-booking that raced past the
     // check above — show the same friendly message, not a raw SQL error.
     if (isOverlapViolation(error)) {
-      return { error: "This car is already booked for those dates. Pick different dates or another car." };
+      return { error: getT()(OVERLAP_MSG, { who: "" }) };
     }
-    return { error: error?.message ?? "Could not create the rental." };
+    console.error("[rentals] create failed:", error?.code ?? "no row");
+    return { error: getT()("Could not create the rental.") };
   }
 
   // Count the redemption (best-effort).
@@ -472,7 +477,7 @@ export async function extendRental(
 
   const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
   if (overlaps.length > 0) {
-    return { error: "The car is booked again before that date. Choose an earlier return." };
+    return { error: getT()(EXTEND_OVERLAP_MSG) };
   }
 
   const maintBlocks = await maintenanceOverlaps(vehicleId, rental.pickup_at, ret.toISOString());
@@ -488,10 +493,12 @@ export async function extendRental(
     .update({ return_at: ret.toISOString(), total_cents: totalCents, open_ended: false, updated_at: new Date().toISOString() })
     .eq("id", rentalId);
   if (extErr) {
+    // DB guard (rentals_no_overlap) caught a booking that raced past the check.
     if (isOverlapViolation(extErr)) {
-      return { error: "The car is booked again before that date. Choose an earlier return." };
+      return { error: getT()(EXTEND_OVERLAP_MSG) };
     }
-    return { error: extErr.message };
+    console.error("[rentals] extend failed:", extErr.code);
+    return { error: getT()("Could not save the rental. Please try again.") };
   }
 
   revalidatePath(`/rentals/${rentalId}`);

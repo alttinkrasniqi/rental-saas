@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M1-03 · Kërkesat online dhe disponueshmëria — mockup (MenaxhoRentin)</title>
+<style>
+:root{
+ --background:210 20% 98%;--foreground:222 47% 11%;--card:0 0% 100%;
+ --primary:356 62% 43%;--primary-foreground:0 0% 100%;
+ --muted:210 40% 96%;--muted-foreground:215 16% 47%;
+ --border:214 32% 91%;--input:214 32% 91%;--destructive:0 72% 51%;
+ --ok-bg:149 80% 90%;--ok-fg:163 94% 24%;
+ --info-bg:204 94% 94%;--info-fg:201 96% 32%;
+ --warn-bg:48 96% 89%;--warn-fg:26 90% 32%;
+ --err-bg:356 100% 95%;--err-fg:345 83% 41%;
+ --orange-bg:34 100% 92%;--orange-fg:17 88% 40%;
+ --doc:220 14% 93%;--note-bg:250 100% 97%;--note-fg:250 45% 32%;--note-bd:250 60% 65%;
+ /* public booking site sub-theme (separate dark world; not admin tokens) */
+ --pub-bg:#0a0a0a;--pub-y:#FED600;
+}
+.dark{
+ --background:222 24% 9%;--foreground:210 20% 96%;--card:222 22% 12%;
+ --primary:356 72% 56%;--muted:217 20% 16%;--muted-foreground:215 18% 66%;
+ --border:217 18% 22%;--input:217 18% 24%;--destructive:0 70% 56%;
+ --ok-bg:160 60% 16%;--ok-fg:152 70% 68%;
+ --info-bg:201 70% 18%;--info-fg:199 90% 74%;
+ --warn-bg:35 70% 16%;--warn-fg:45 95% 68%;
+ --err-bg:345 55% 18%;--err-fg:351 95% 78%;
+ --orange-bg:20 65% 17%;--orange-fg:30 95% 70%;
+ --doc:222 26% 6%;--note-bg:250 30% 16%;--note-fg:250 80% 85%;--note-bd:250 50% 55%;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;background:hsl(var(--doc));color:hsl(var(--foreground))}
+h1,h2,h3,h4,p{margin:0}
+button{font:inherit;color:inherit}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i5{width:20px;height:20px}
+.bar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.bar .ttl{font-weight:700;margin-right:auto}
+.wrap{max-width:1340px;margin:0 auto;padding:24px}
+.intro{max-width:900px}
+.intro h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.intro p{margin-top:8px;color:hsl(var(--muted-foreground))}
+section.grp{margin-top:44px}
+section.grp>h2{font-size:20px;font-weight:700}
+section.grp>p{color:hsl(var(--muted-foreground));margin-top:4px;max-width:900px}
+.grid{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start;margin-top:18px}
+.shot{width:390px;margin:0}
+.shot.wide{width:100%}
+.shot>h3{font-size:13px;font-weight:700;margin:0 0 10px;color:hsl(var(--muted-foreground))}
+.phone{width:390px;border-radius:44px;padding:10px;background:#0b0d12;box-shadow:0 24px 50px -24px rgba(0,0,0,.5)}
+.scr{position:relative;min-height:780px;border-radius:34px;overflow:hidden;background:hsl(var(--background))}
+.scr.short{min-height:0}
+.sb{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12px;font-weight:700}
+.note{margin-top:12px;border:1px dashed hsl(var(--note-bd));background:hsl(var(--note-bg));color:hsl(var(--note-fg));border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5}
+.note ul{margin:4px 0 0;padding-left:16px}
+body.hide-notes .note{display:none}
+.founder{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--pub-y);color:#000;margin-left:6px;vertical-align:middle}
+.dd{margin-top:20px;border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));overflow:hidden}
+.dd h2{font-size:16px;font-weight:700;padding:14px 18px;border-bottom:1px solid hsl(var(--border))}
+.dd table{width:100%;border-collapse:collapse;font-size:13px}
+.dd td,.dd th{padding:10px 18px;border-bottom:1px solid hsl(var(--border)/.7);text-align:left;vertical-align:top}
+.dd th{font-size:12px;color:hsl(var(--muted-foreground));font-weight:600}
+.dd tr:last-child td{border-bottom:0}
+.dd td:first-child{font-weight:700;white-space:nowrap;color:hsl(var(--muted-foreground))}
+.top{display:flex;align-items:center;gap:6px;min-height:56px;padding:0 8px 0 4px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.top .t{font-size:16px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg{padding:16px}
+.pg>*+*{margin-top:14px}
+.sub{font-size:12px;color:hsl(var(--muted-foreground))}
+.mut{color:hsl(var(--muted-foreground))}
+.card{border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.cb{padding:20px}.cb.tight{padding:16px}
+.ch{display:flex;align-items:flex-start;gap:12px;padding:16px 20px}
+.ch+.cb{border-top:1px solid hsl(var(--border)/.6)}
+.ct{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.chip{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none}
+.chip.p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.chip.ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.chip.mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.row{border-radius:12px;border:1px solid hsl(var(--border)/.8);padding:14px;background:hsl(var(--card))}
+.rows>*+*{margin-top:8px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge .i{width:12px;height:12px}
+.b-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.b-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.b-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.b-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.b-or{background:hsl(var(--orange-bg));color:hsl(var(--orange-fg))}
+.b-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground));box-shadow:inset 0 0 0 1px hsl(var(--border))}
+.b-p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid transparent;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-p{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.btn-s{background:hsl(var(--card));border-color:hsl(var(--border))}
+.btn-g{background:transparent;color:hsl(var(--muted-foreground))}
+.btn-wa{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg));border-color:hsl(var(--ok-fg)/.25)}
+.btn-blk{width:100%}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:0;background:transparent;cursor:pointer;flex:none}
+.ibtn.bd{border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.lbl{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
+.inp{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:0 12px;border-radius:10px;border:1px solid hsl(var(--input));background:hsl(var(--card));font-size:14px}
+.inp.ta{min-height:64px;align-items:flex-start;padding-top:10px}
+.inp.foc{border-color:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.18)}
+.ph{color:hsl(var(--muted-foreground))}
+.help{font-size:12px;color:hsl(var(--muted-foreground));margin-top:6px}
+.opt{display:flex;gap:12px;align-items:center;min-height:48px;padding:10px 14px;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--card))}
+.opt+.opt{margin-top:8px}
+.opt.sel{border-color:hsl(var(--primary));background:hsl(var(--primary)/.05);box-shadow:inset 0 0 0 1px hsl(var(--primary))}
+.rd{width:20px;height:20px;border-radius:50%;border:2px solid hsl(var(--border));flex:none}
+.sel .rd{border:6px solid hsl(var(--primary))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--card));font-size:13px;font-weight:600}
+.pill.sel{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.seg{display:flex;background:hsl(var(--muted)/.8);border-radius:16px;padding:4px;gap:4px}
+.seg>span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;border-radius:12px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));padding:0 8px;text-align:center}
+.seg>span.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.04)}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45}
+.alert .i{margin-top:2px}
+.a-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.a-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.a-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.a-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.a-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:hsl(var(--card));border-radius:24px 24px 0 0;padding:8px 20px 22px;box-shadow:0 -12px 32px rgba(0,0,0,.25)}
+.sheet>*+*{margin-top:14px}
+.grab{width:40px;height:4px;border-radius:4px;background:hsl(var(--border));margin:4px auto 6px}
+.sh-t{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.nav{position:absolute;left:0;right:0;bottom:0;display:flex;background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:6px 4px 14px}
+.nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:hsl(var(--muted-foreground));min-height:44px;justify-content:center}
+.nav span.on{color:hsl(var(--primary))}
+.flex{display:flex}.col{flex-direction:column}.between{justify-content:space-between}.ac{align-items:center}.as{align-items:flex-start}.wr{flex-wrap:wrap}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g10{gap:10px}.g12{gap:12px}.f1{flex:1;min-width:0}
+.mt4{margin-top:4px}.mt6{margin-top:6px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt24{margin-top:24px}
+.t12{font-size:12px}.t13{font-size:13px}.t15{font-size:15px}.t16{font-size:16px}.t18{font-size:18px}.t22{font-size:22px}.t26{font-size:26px}
+.w6{font-weight:600}.w7{font-weight:700}.w8{font-weight:800}
+.neg{color:hsl(var(--err-fg))}
+.hr{height:1px;background:hsl(var(--border)/.7);margin:12px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.kv+.kv{margin-top:6px}
+.lockline{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:hsl(var(--muted-foreground));padding:10px 12px;border-radius:10px;border:1px dashed hsl(var(--border))}
+.lockline .i{width:14px;height:14px;margin-top:1px}
+.wa{border-radius:12px;padding:10px 12px;font-size:12px;background:hsl(var(--muted));color:hsl(var(--foreground));border-left:3px solid hsl(var(--ok-fg))}
+.thumb{width:56px;height:42px;border-radius:10px;background:linear-gradient(135deg,hsl(var(--muted)),hsl(var(--border)));display:flex;align-items:center;justify-content:center;color:hsl(var(--muted-foreground));flex:none}
+.sw{width:44px;height:26px;border-radius:999px;background:hsl(var(--border));position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:hsl(var(--primary))}.sw.on::after{left:21px}
+/* public site sub-theme */
+.pub{background:var(--pub-bg);color:#fff;min-height:780px;position:relative;border-radius:34px;overflow:hidden}
+.pub .sb{color:#fff}
+.pub-top{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.pub-logo{font-weight:800;letter-spacing:-.02em}
+.pub-logo span{color:var(--pub-y)}
+.pcard{border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);padding:16px}
+.pbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:10px;font-weight:700;font-size:15px;background:var(--pub-y);color:#000;width:100%;border:0}
+.pbtn2{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#fff;width:100%}
+.pmut{color:rgba(255,255,255,.7)}
+.pmut2{color:rgba(255,255,255,.55)}
+.ycirc{width:64px;height:64px;border-radius:50%;background:var(--pub-y);color:#000;display:flex;align-items:center;justify-content:center;margin:0 auto}
+.phold{border-radius:14px;border:1px solid rgba(254,214,0,.35);background:rgba(254,214,0,.08);padding:14px;display:flex;gap:10px;text-align:left}
+.pin{display:flex;align-items:center;min-height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);padding:0 12px;font-size:14px}
+.pin.sel{border-color:var(--pub-y)}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px}
+.calg span{min-height:40px;display:flex;align-items:center;justify-content:center;border-radius:10px}
+.calg .h{color:rgba(255,255,255,.45);font-size:11px;min-height:24px}
+.calg .past{color:rgba(255,255,255,.25)}
+.calg .today{background:var(--pub-y);color:#000;font-weight:800}
+.perr{border-radius:10px;padding:10px 12px;background:rgba(239,68,68,.15);color:#fca5a5;font-size:13px}
+/* desktop */
+.desk{width:100%;border-radius:16px;overflow:hidden;border:1px solid hsl(var(--border));background:hsl(var(--background));box-shadow:0 24px 50px -30px rgba(0,0,0,.5)}
+.chrome{height:34px;background:hsl(var(--muted));display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid hsl(var(--border))}
+.chrome i{width:10px;height:10px;border-radius:50%;background:hsl(var(--border));display:block}
+.chrome span{margin-left:12px;font-size:12px;color:hsl(var(--muted-foreground))}
+.dbody{display:flex;min-height:420px}
+.side{width:220px;flex:none;border-right:1px solid hsl(var(--border));background:hsl(var(--card));padding:16px 12px}
+.side .brand{font-weight:800;font-size:15px;padding:4px 12px 14px;color:hsl(var(--primary))}
+.side a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:hsl(var(--muted-foreground));font-weight:500;font-size:13px}
+.side a.on{background:hsl(var(--primary)/.1);color:hsl(var(--primary));font-weight:600}
+.dmain{flex:1;padding:28px 32px;min-width:0}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="wa" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="auto" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+ </defs>
+</svg>
+
+<div class="bar">
+ <span class="ttl">MenaxhoRentin · M1-03 Kërkesat online dhe disponueshmëria</span>
+ <button class="btn btn-s" id="tDark" type="button"><svg class="i"><use href="#moon"/></svg> Light / Dark (back office)</button>
+ <button class="btn btn-s" id="tNotes" type="button"><svg class="i"><use href="#note"/></svg> EN notes on/off</button>
+</div>
+
+<div class="wrap">
+ <div class="intro">
+  <h1>M1-03 · Online requests and availability you can trust</h1>
+  <p>Static mockup for <code>docs/product/prd/M1-03-online-requests-and-availability.md</code> and PDR-0007 (BKG-01/02/03, VEH-00, PRC-00). Section 1 is the <b>public booking site</b> (its own dark world with yellow #FED600; the light/dark toggle doesn't apply there). Screens marked <span class="founder">Founder: glance</span> are seen by customers. Example times use the night rule: a request sent at 20:30 with a 6-hour hold is held until 10:00 next morning. Product Designer (Elira), 2026-12-05.</p>
+ </div>
+
+ <div class="dd">
+  <h2>Design decisions (each with a one-line reason)</h2>
+  <table>
+   <tr><th>#</th><th>Decision</th><th>Reason</th></tr>
+   <tr><td>D1</td><td>Confirmation title is <b>"Kërkesa u dërgua"</b> (never "Rezervimi u bë"); the hold sentence is in a highlighted box with the time in bold and "(ora lokale)".</td><td>It's a request, not a booking (PDR-0007), and many customers book from abroad, so the time zone must be explicit.</td></tr>
+   <tr><td>D2</td><td>The confirmation's primary button is "Shkruaj biznesit në WhatsApp" with the PRD prefill; "Thirr" is secondary.</td><td>WhatsApp is how Kosovo businesses confirm; the prefill says "sapo dërgova një kërkesë", never "e rezervova".</td></tr>
+   <tr><td>D3</td><td>Today stays selectable in the date picker; picking it replaces the price/continue panel with "Për sot, na thirrni" + Call + WhatsApp. Past days are disabled.</td><td>A greyed-out today gives no reason; the call card turns a dead end into a lead.</td></tr>
+   <tr><td>D4</td><td>More than 30 days or more than 12 months ahead: the same card pattern ("Për më shumë se 30 ditë, na kontaktoni").</td><td>One pattern for every "not online, call us" case.</td></tr>
+   <tr><td>D5</td><td>No-hold confirmation (third request from the same phone) uses the same layout without the yellow hold box.</td><td>The customer must not see a promise that doesn't exist (PRD AC4).</td></tr>
+   <tr><td>D6</td><td>Countdown badge: amber clock "Mbahet edhe 3 orë"; under 1 hour rose "Mbahet edhe 40 min"; neutral "Afati skadoi"; neutral "Pa mbajtje". List sorted by hold end, soonest first.</td><td>Urgency at a glance, with text plus icon so it isn't colour-only.</td></tr>
+   <tr><td>D7</td><td>Back-office Approve is the <b>cherry primary</b> button, not yellow (today's <code>requests-list.tsx</code> uses #FED600 and gray-* utilities).</td><td>Yellow belongs to the public site; admin uses tokens only (design system §9–10).</td></tr>
+   <tr><td>D8</td><td>Approve always opens a short confirm sheet (summary, price, what happens next) rather than acting on one tap.</td><td>It commits the car and sends the customer an email; the sheet is also where the price note and conflicts appear.</td></tr>
+   <tr><td>D9</td><td>Price on approval: the shown price is kept by default. Users with <code>pricing.override</code> get "Ndrysho çmimin" + required reason; others see the note only.</td><td>PDR-0007 D22: honour the quote; changing it is a logged exception.</td></tr>
+   <tr><td>D10</td><td>Conflict sheet: conflicting dates only (no names), up to 3 free alternatives sorted by smallest price difference, each with "Aprovo me këtë"; then "Refuzo dhe shkruaj në WhatsApp" and "Thirr klientin".</td><td>Most requests can be saved with a similar car; three is enough to choose from on a phone.</td></tr>
+   <tr><td>D11</td><td>Decline: optional reason chips; after declining, the WhatsApp prefill appears immediately.</td><td>The reason is optional per the PRD; the message is the part that matters to the customer.</td></tr>
+   <tr><td>D12</td><td>Walk-in over a hold: an inline amber warning in the rental form, and the save button changes to "Rezervo dhe refuzo kërkesën online". No extra modal.</td><td>The warning is read before the tap that matters; one fewer step at a busy counter.</td></tr>
+   <tr><td>D13</td><td>After a walk-in save: a success state with one-tap "Lajmëro klientin online" (WhatsApp); the same button stays on the declined request in Historiku.</td><td>PRD AC18: the message must not depend on someone remembering later.</td></tr>
+   <tr><td>D14</td><td>Open-ended rental: switch "Pa datë kthimi" reveals "Kthimi i pritshëm (opsional)" with the nudge and quick chips "+3 ditë · +1 javë · +2 javë".</td><td>Chips make the estimate a one-tap habit, which addresses the PM's concern about cars blocked forever.</td></tr>
+   <tr><td>D15</td><td>Overdue: rose "Me vonesë" badge with a clock icon on dashboard, calendar and rental page, plus a banner on the rental with Call / WhatsApp / "Vendos datë të re".</td><td>An overdue car blocks others; the next step should be one tap away.</td></tr>
+   <tr><td>D16</td><td>Car status is a 3-option radio list: <b>Automatik</b> (shows the calculated badge and why), <b>Mirëmbajtje</b>, <b>E padisponueshme</b>. "E zënë"/"E rezervuar" are never options.</td><td>ADR-0005: only human decisions are stored; showing "why" builds trust in the calculated badge.</td></tr>
+   <tr><td>D17</td><td>Hold length lives in Website settings as a 2 / 6 / 12 / 24 orë segmented control with "Vlen vetëm për kërkesat e reja".</td><td>PRD decision; the note prevents owners from expecting existing holds to change.</td></tr>
+  </table>
+ </div>
+
+ <!-- ===== PUBLIC ===== -->
+ <section class="grp">
+  <h2>1 · Public booking site (customers see this) <span class="founder">Founder: glance</span></h2>
+  <p>Extends the existing "done" screen in <code>s/[slug]/booking-app.tsx</code> (yellow check circle, WhatsApp CTA). SQ shown; EN uses the PRD's English keys.</p>
+  <div class="grid">
+
+   <figure class="shot">
+    <h3>1a · Confirmation with hold <span class="founder">Founder: glance</span></h3>
+    <div class="phone"><div class="pub">
+     <div class="sb"><span>20:31</span><span>5G</span></div>
+     <div class="pub-top"><span class="pub-logo">Auto<span>Shembull</span></span><span class="pmut2 t12">SQ · EN</span></div>
+     <div style="padding:32px 20px 20px;text-align:center">
+      <div class="ycirc"><svg class="i" style="width:30px;height:30px;stroke-width:3"><use href="#check"/></svg></div>
+      <p class="t26 w8 mt16">Kërkesa u dërgua</p>
+      <div class="phold mt16"><svg class="i i5" style="color:var(--pub-y);margin-top:1px"><use href="#clock"/></svg><p class="t15">Vetura mbahet për ju deri në <b style="color:var(--pub-y)">10:00, 05/12/2026</b> <span class="pmut2">(ora lokale)</span>. Biznesi do t'ju konfirmojë me telefon ose WhatsApp.</p></div>
+      <div class="pcard mt16" style="text-align:left">
+       <div class="flex between t13"><span class="pmut">Vetura</span><span class="w6">Volkswagen Golf 7</span></div>
+       <div class="flex between t13 mt8"><span class="pmut">Datat</span><span class="w6">06/12 – 09/12/2026</span></div>
+       <div class="flex between t13 mt8"><span class="pmut">Marrja · Kthimi</span><span class="w6">09:00 · 18:00</span></div>
+       <div class="flex between t13 mt8"><span class="pmut">Çmimi (3 ditë)</span><span class="w7">€135</span></div>
+      </div>
+      <div class="mt24"><button class="pbtn"><svg class="i i5"><use href="#wa"/></svg>Shkruaj biznesit në WhatsApp</button></div>
+      <button class="pbtn2 mt8"><svg class="i"><use href="#phone"/></svg>Thirr +383 44 123 456</button>
+      <p class="pmut2 t12 mt16">Ende s'është rezervim i konfirmuar. Nëse biznesi s'ju përgjigjet deri atëherë, vetura mund t'i jepet dikujt tjetër.</p>
+      <p class="pmut t13 mt16">Kthehu te faqja</p>
+     </div>
+    </div></div>
+    <div class="note">PRD AC3 + D1/D2. The small grey line sets honest expectations about what happens when the hold ends. WhatsApp prefill (opens wa.me): "Përshëndetje, sapo dërgova një kërkesë për Volkswagen Golf 7 nga 06/12 deri 09/12. A mund të ma konfirmoni?" Price = server-calculated, same as the back office (PRC-00).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1b · Same-day picked: "Për sot, na thirrni" <span class="founder">Founder: glance</span></h3>
+    <div class="phone"><div class="pub">
+     <div class="sb"><span>11:05</span><span>5G</span></div>
+     <div class="pub-top"><span class="pub-logo">Auto<span>Shembull</span></span><span class="pmut2 t12">SQ · EN</span></div>
+     <div style="padding:20px">
+      <p class="w7 t18">Volkswagen Golf 7</p><p class="pmut t13">€45 / ditë · Naftë · Manual</p>
+      <p class="w6 t13 mt16">Kur e merrni veturën?</p>
+      <div class="pcard mt8" style="padding:12px">
+       <div class="flex between ac"><span class="pmut">‹</span><span class="w7">Dhjetor 2026</span><span class="pmut">›</span></div>
+       <div class="calg mt8">
+        <span class="h">H</span><span class="h">M</span><span class="h">M</span><span class="h">E</span><span class="h">P</span><span class="h">S</span><span class="h">D</span>
+        <span class="past">1</span><span class="past">2</span><span class="past">3</span><span class="past">4</span><span class="today">5</span><span>6</span><span>7</span>
+        <span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span>
+       </div>
+      </div>
+      <div class="pcard mt16" style="border-color:rgba(254,214,0,.35)">
+       <p class="w7 t18">Për sot, na thirrni</p>
+       <p class="pmut t13 mt4">Kërkesat online pranohen nga nesër. Për një veturë sot, biznesi ju përgjigjet më shpejt në telefon.</p>
+       <div class="mt16"><button class="pbtn"><svg class="i i5"><use href="#phone"/></svg>Thirr tani</button></div>
+       <button class="pbtn2 mt8"><svg class="i"><use href="#wa"/></svg>Shkruaj në WhatsApp</button>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">D3, PRD AC1. "Today" = Europe/Tirane local day. WhatsApp prefill: "Përshëndetje, a keni Volkswagen Golf 7 të lirë për sot?" (new key). The card replaces the price/continue panel; choosing a later date brings the form back.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>1c · Other public states <span class="founder">Founder: glance</span></h3>
+    <div class="phone"><div class="pub" style="min-height:0;padding-bottom:20px">
+     <div class="sb"><span>21:10</span><span>5G</span></div>
+     <div style="padding:8px 20px 0">
+      <p class="pmut2 t12 w7">A · Third live request from the same phone (no hold)</p>
+      <div class="pcard mt8" style="text-align:center">
+       <div class="ycirc" style="width:44px;height:44px"><svg class="i i5" style="stroke-width:3"><use href="#check"/></svg></div>
+       <p class="w8 t18 mt8">Kërkesa u dërgua</p>
+       <p class="pmut t13 mt4">Kërkesa juaj u dërgua. Biznesi do t'ju kontaktojë për ta konfirmuar.</p>
+      </div>
+      <p class="pmut2 t12 w7 mt16">B · Longer than 30 days</p>
+      <div class="pcard mt8">
+       <p class="w7">Për më shumë se 30 ditë, na kontaktoni</p>
+       <p class="pmut t13 mt4">Për qira të gjata biznesi ju bën ofertë të veçantë.</p>
+       <div class="flex g8 mt12"><button class="pbtn2" style="flex:1"><svg class="i"><use href="#phone"/></svg>Thirr</button><button class="pbtn2" style="flex:1"><svg class="i"><use href="#wa"/></svg>WhatsApp</button></div>
+      </div>
+      <p class="pmut2 t12 w7 mt16">C · Car held or booked for these dates</p>
+      <div class="pcard mt8">
+       <p class="w7">Kjo veturë nuk është e lirë për këto data</p>
+       <p class="pmut t13 mt4">Shikoni veturat e tjera të lira, ose na lini numrin dhe ju lajmërojmë.</p>
+       <div class="flex g8 mt12"><button class="pbtn" style="flex:1;font-size:14px">Vetura të lira</button><button class="pbtn2" style="flex:1">Na lini numrin</button></div>
+      </div>
+      <p class="pmut2 t12 w7 mt16">D · Check failed (never silently accepted)</p>
+      <div class="perr mt8">Diçka nuk shkoi. Provoni përsëri pas pak ose na thirrni.</div>
+     </div>
+    </div></div>
+    <div class="note">A = PRD AC4 / D5. B = AC2 (date picker also stops at 12 months ahead). C = PDR-0007 §5 (second request into a held slot), reuses the existing waitlist ("Na lini numrin"). It never says "held by someone else". D = AC5.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== REQUESTS ===== -->
+ <section class="grp">
+  <h2>2 · Requests screen (office)</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>2a · Kërkesat: Në pritje</h3>
+    <div class="phone"><div class="scr" style="min-height:900px">
+     <div class="sb"><span>08:20</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Kërkesat online</span></div>
+     <div class="pg" style="padding-bottom:90px">
+      <div class="seg"><span class="on">Në pritje (3)</span><span>Historiku</span></div>
+      <div class="card cb tight">
+       <div class="flex between as"><div><p class="w7">Golf 7 <span class="mut w6">· 01-234-KS</span></p><p class="sub">06/12 → 09/12/2026 · 3 ditë</p></div><span class="badge b-err"><svg class="i"><use href="#clock"/></svg>Mbahet edhe 40 min</span></div>
+       <div class="flex ac g8 mt12"><svg class="i mut"><use href="#user"/></svg><p class="t13 w6 f1">Ilir Rexhepi <span class="badge b-info">Klient i ri</span></p><p class="w7">€135</p></div>
+       <p class="sub mt4">Çmimi që iu shfaq klientit · dërguar dje 20:31</p>
+       <div class="flex g8 mt12"><button class="ibtn bd" aria-label="Thirr"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" aria-label="WhatsApp" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div>
+      </div>
+      <div class="card cb tight">
+       <div class="flex between as"><div><p class="w7">Octavia <span class="mut w6">· 03-778-KS</span></p><p class="sub">12/12 → 19/12/2026 · 7 ditë</p></div><span class="badge b-warn"><svg class="i"><use href="#clock"/></svg>Mbahet edhe 3 orë</span></div>
+       <div class="flex ac g8 mt12"><svg class="i mut"><use href="#user"/></svg><p class="t13 w6 f1">Liridona Morina <span class="badge b-mu">Klient ekzistues</span></p><p class="w7">€330</p></div>
+       <div class="flex g8 mt12"><button class="ibtn bd" aria-label="Thirr"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" aria-label="WhatsApp" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div>
+      </div>
+      <div class="card cb tight">
+       <div class="flex between as"><div><p class="w7">Astra <span class="mut w6">· 02-551-KS</span></p><p class="sub">08/12 → 10/12/2026 · 2 ditë</p></div><span class="badge b-mu"><svg class="i"><use href="#clock"/></svg>Afati skadoi</span></div>
+       <div class="flex ac g8 mt12"><svg class="i mut"><use href="#user"/></svg><p class="t13 w6 f1">Gent Shala <span class="badge b-info">Klient i ri</span></p><p class="w7">€80</p></div>
+       <p class="sub mt4">Mund të aprovohet nëse vetura është ende e lirë.</p>
+       <div class="flex g8 mt12"><button class="ibtn bd" aria-label="Thirr"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" aria-label="WhatsApp" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div>
+      </div>
+     </div>
+     <div class="nav"><span><svg class="i i5"><use href="#dash"/></svg>Paneli</span><span class="on"><svg class="i i5"><use href="#clip"/></svg>Rentat</span><span><svg class="i i5"><use href="#car"/></svg>Veturat</span><span><svg class="i i5"><use href="#users"/></svg>Klientët</span><span><svg class="i i5"><use href="#menu"/></svg>Më shumë</span></div>
+    </div></div>
+    <div class="note">PRD AC12, D6/D7. Badge also covers "Pa mbajtje" (neutral). Countdown recomputes on render/focus; no background job needed for correctness. Historiku = declined + expired-and-closed + approved (link to the rental), never deleted; declined ones keep the WhatsApp button.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2b · Approve sheet with price note</h3>
+    <div class="phone"><div class="scr" style="min-height:820px">
+     <div class="sb"><span>08:20</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Kërkesat online</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s2b">
+      <div class="grab"></div>
+      <p class="sh-t" id="s2b">Aprovo kërkesën</p>
+      <div class="row" style="background:hsl(var(--muted)/.5)">
+       <div class="kv"><span class="mut">Vetura</span><span class="w6">Octavia · 03-778-KS</span></div>
+       <div class="kv"><span class="mut">Datat</span><span class="w6">12/12 → 19/12/2026</span></div>
+       <div class="kv"><span class="mut">Klienti</span><span class="w6">Liridona Morina</span></div>
+      </div>
+      <div class="alert a-warn"><svg class="i"><use href="#info"/></svg><span>Klientit iu shfaq <b>€330</b>. Sot çmimi do të ishte <b>€385</b> (sezoni i festave).</span></div>
+      <div>
+       <div class="opt sel"><span class="rd"></span><div class="f1"><p class="w6">Mbaj €330</p><p class="sub">Çmimi që pa klienti</p></div></div>
+       <div class="opt"><span class="rd"></span><div class="f1"><p class="w6">Ndrysho çmimin</p><p class="sub">Kërkon arsye. Lajmëroje klientin para se ta aprovosh.</p></div></div>
+      </div>
+      <p class="sub">Pas aprovimit, vetura zihet për këto data dhe klienti merr email konfirmimi.</p>
+      <button class="btn btn-p btn-blk"><svg class="i"><use href="#check"/></svg>Aprovo me €330</button>
+      <button class="btn btn-g btn-blk">Jo, kthehu</button>
+     </div>
+    </div></div>
+    <div class="note">PRD AC14, D8/D9. Without <code>pricing.override</code>, the two options are replaced by one line: "Mbetet €330 — çmimi që pa klienti." When prices match, no amber note. Double-tap / colleague race → "Kjo kërkesë është trajtuar tashmë nga një koleg" (no second email).</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2c · Conflict sheet with alternative cars</h3>
+    <div class="phone"><div class="scr" style="min-height:820px">
+     <div class="sb"><span>08:20</span><span>5G</span></div>
+     <div class="top"><span class="ibtn"></span><span class="t">Kërkesat online</span></div>
+     <div class="scrim"></div>
+     <div class="sheet" role="dialog" aria-labelledby="s2c">
+      <div class="grab"></div>
+      <p class="sh-t" id="s2c">Kjo veturë nuk është më e lirë për këto data</p>
+      <div class="alert a-err"><svg class="i"><use href="#cal"/></svg><span>Golf 7 është e zënë <b>07/12 → 08/12/2026</b>. Kërkesa: 06/12 → 09/12.</span></div>
+      <p class="lbl" style="margin:16px 0 0">Vetura të lira për të njëjtat data</p>
+      <div class="rows">
+       <div class="row flex ac g10"><div class="thumb"><svg class="i"><use href="#car"/></svg></div><div class="f1"><p class="w6 t13">Seat Leon · 04-112-KS</p><p class="sub">€135 · i njëjti çmim</p></div><button class="btn btn-s" style="padding:0 12px">Aprovo me këtë</button></div>
+       <div class="row flex ac g10"><div class="thumb"><svg class="i"><use href="#car"/></svg></div><div class="f1"><p class="w6 t13">Octavia · 03-778-KS</p><p class="sub">€165 · +€30</p></div><button class="btn btn-s" style="padding:0 12px">Aprovo me këtë</button></div>
+      </div>
+      <button class="btn btn-wa btn-blk"><svg class="i"><use href="#wa"/></svg>Refuzo dhe shkruaj në WhatsApp</button>
+      <button class="btn btn-s btn-blk"><svg class="i"><use href="#phone"/></svg>Thirr klientin</button>
+     </div>
+    </div></div>
+    <div class="note">PRD AC15, D10. Only dates, never the other customer's name. "Aprovo me këtë" → the approve sheet for the new car with the price difference and a reminder to tell the customer (WhatsApp prefill: "Golf 7 u zu, por kemi Seat Leon për të njëjtat data me €135. A ju përshtatet?"). If no alternative: section hidden, "Nuk ka vetura të tjera të lira për këto data".</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>2d · Decline, agent without requests.decide, handled</h3>
+    <div class="phone"><div class="scr short" style="padding-bottom:16px">
+     <div class="sb"><span>08:20</span><span>5G</span></div>
+     <div class="pg">
+      <p class="lbl">A · Decline sheet (reason optional)</p>
+      <div class="card cb tight">
+       <p class="w7">Refuzo kërkesën?</p>
+       <p class="sub mt4">Datat lirohen menjëherë. Kërkesa mbetet te Historiku.</p>
+       <div class="chips mt12"><span class="pill sel">Vetura nuk është e lirë</span><span class="pill">S'u arrit klienti</span><span class="pill">Tjetër</span></div>
+       <div class="flex g8 mt12"><button class="btn btn-g f1">Jo, kthehu</button><button class="btn btn-s f1" style="color:hsl(var(--err-fg))">Refuzo</button></div>
+      </div>
+      <p class="lbl">B · Right after declining</p>
+      <div class="alert a-ok"><svg class="i"><use href="#check"/></svg><span>Kërkesa u refuzua.</span></div>
+      <div class="wa">Na vjen keq, vetura nuk është e lirë për këto data. A ju intereson një veturë tjetër?</div>
+      <button class="btn btn-wa btn-blk"><svg class="i"><use href="#wa"/></svg>Dërgo në WhatsApp</button>
+      <p class="lbl">C · Agent with requests.decide off</p>
+      <div class="lockline"><svg class="i"><use href="#lock"/></svg><span>Kërkesat i aprovon pronari ose menaxheri. Ti mund ta thirrësh klientin.</span></div>
+      <p class="lbl">D · Already handled by a colleague</p>
+      <div class="alert a-info"><svg class="i"><use href="#info"/></svg><span>Kjo kërkesë është trajtuar tashmë nga një koleg.</span></div>
+     </div>
+    </div></div>
+    <div class="note">A/B = PRD AC16, D11 (decline isn't red-filled: it's not destructive, nothing is deleted). C = AC13: Call/WhatsApp stay, Approve/Decline are replaced by the line. D = PDR-0007 approval rule 3; the card refreshes into Historiku.</div>
+   </figure>
+
+   <figure class="shot wide">
+    <h3>2e · Requests on desktop</h3>
+    <div class="desk">
+     <div class="chrome"><i></i><i></i><i></i><span>app.menaxhorentin.com/requests</span></div>
+     <div class="dbody">
+      <div class="side"><p class="brand">MenaxhoRentin</p><a><svg class="i"><use href="#dash"/></svg>Paneli</a><a><svg class="i"><use href="#clip"/></svg>Rentat</a><a class="on"><svg class="i"><use href="#inbox"/></svg>Kërkesat <span class="badge b-p" style="margin-left:auto">3</span></a><a><svg class="i"><use href="#car"/></svg>Veturat</a><a><svg class="i"><use href="#users"/></svg>Klientët</a><a><svg class="i"><use href="#globe"/></svg>Faqja online</a></div>
+      <div class="dmain">
+       <div class="flex between ac"><div><p class="t22 w7">Kërkesat online</p><p class="sub">Vetura mbahet 6 orë për çdo kërkesë · ndrysho te Faqja online</p></div><div class="seg" style="width:300px"><span class="on">Në pritje (3)</span><span>Historiku</span></div></div>
+       <div class="dgrid mt16">
+        <div class="card cb tight"><div class="flex between as"><div><p class="w7">Golf 7 · 01-234-KS</p><p class="sub">06/12 → 09/12/2026</p></div><span class="badge b-err"><svg class="i"><use href="#clock"/></svg>Mbahet edhe 40 min</span></div><p class="t13 w6 mt8">Ilir Rexhepi <span class="badge b-info">Klient i ri</span> <span style="float:right" class="w7">€135</span></p><div class="flex g8 mt12"><button class="ibtn bd"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div></div>
+        <div class="card cb tight"><div class="flex between as"><div><p class="w7">Octavia · 03-778-KS</p><p class="sub">12/12 → 19/12/2026</p></div><span class="badge b-warn"><svg class="i"><use href="#clock"/></svg>Mbahet edhe 3 orë</span></div><p class="t13 w6 mt8">Liridona Morina <span class="badge b-mu">Klient ekzistues</span> <span style="float:right" class="w7">€330</span></p><div class="flex g8 mt12"><button class="ibtn bd"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div></div>
+        <div class="card cb tight"><div class="flex between as"><div><p class="w7">Astra · 02-551-KS</p><p class="sub">08/12 → 10/12/2026</p></div><span class="badge b-mu"><svg class="i"><use href="#clock"/></svg>Afati skadoi</span></div><p class="t13 w6 mt8">Gent Shala <span class="badge b-info">Klient i ri</span> <span style="float:right" class="w7">€80</span></p><div class="flex g8 mt12"><button class="ibtn bd"><svg class="i"><use href="#phone"/></svg></button><button class="ibtn bd" style="color:hsl(var(--ok-fg))"><svg class="i"><use href="#wa"/></svg></button><button class="btn btn-s f1">Refuzo</button><button class="btn btn-p f1">Aprovo</button></div></div>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="note">Desktop = same cards in a responsive grid; sheets become centered dialogs. Nav count badge shows pending requests.</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== WALK-IN ===== -->
+ <section class="grp">
+  <h2>3 · Walk-in over a hold</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>3a · New rental form: warning before save</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>11:40</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rentë e re</span></div>
+     <div class="pg">
+      <div class="flex g8"><div class="f1"><label class="lbl">Marrja</label><div class="inp">06/12/2026</div></div><div class="f1"><label class="lbl">Kthimi</label><div class="inp">09/12/2026</div></div></div>
+      <div><label class="lbl">Vetura</label><div class="inp">Golf 7 · 01-234-KS <span class="badge b-ok" style="margin-left:auto">E lirë</span></div></div>
+      <div><label class="lbl">Klienti</label><div class="inp">Arbnor Kelmendi</div></div>
+      <div class="card cb tight"><div class="kv"><span class="mut">3 ditë × €45</span><span class="w7">€135</span></div></div>
+      <div class="alert a-warn" role="alert"><svg class="i"><use href="#warn"/></svg><span>Ka një kërkesë online për këto data, mbahet deri në 18:30 — nëse vazhdon, kërkesa refuzohet.</span></div>
+      <button class="btn btn-p btn-blk">Rezervo dhe refuzo kërkesën online</button>
+      <button class="btn btn-g btn-blk">Zgjidh veturë tjetër</button>
+     </div>
+    </div></div>
+    <div class="note">D12, PDR-0007 §2. Shown to anyone who can create rentals, even without <code>requests.decide</code>. The car badge stays "E lirë" (a hold never changes the badge, AC25). The web customer's name is not shown. If the save fails, the request is untouched.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>3b · Saved: tell the web customer</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>11:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rezervimi #E21B07AA</span></div>
+     <div class="pg">
+      <div class="alert a-ok"><svg class="i"><use href="#check"/></svg><span>Rezervimi u ruajt. Kërkesa online u refuzua: "Rezervim në zyrë nga Blerim Hoxha".</span></div>
+      <div class="card">
+       <div class="ch"><span class="chip ok"><svg class="i i5"><use href="#wa"/></svg></span><div class="f1"><p class="ct">Lajmëro klientin online</p><p class="sub">Ilir Rexhepi priste konfirmim për këtë veturë.</p></div></div>
+       <div class="cb tight">
+        <div class="wa">Na vjen keq, vetura u zu ndërkohë për këto data. A ju intereson një veturë tjetër?</div>
+        <button class="btn btn-wa btn-blk mt12"><svg class="i"><use href="#wa"/></svg>Dërgo në WhatsApp</button>
+        <p class="help">Ky buton mbetet edhe te Kërkesat → Historiku.</p>
+       </div>
+      </div>
+      <div><p class="w7 t18">06/12/2026 → 09/12/2026</p><div class="flex g6 mt6"><span class="badge b-warn">E rezervuar</span><span class="badge b-err">Pa paguar</span></div></div>
+     </div>
+    </div></div>
+    <div class="note">D13, PRD AC17–18. Customer message is always Albanian. Showing the web customer's name here is fine (internal staff, same business).</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== OPEN-ENDED ===== -->
+ <section class="grp">
+  <h2>4 · Open-ended rentals: expected return and overdue (BKG-03)</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>4a · Form: optional expected return + refusal</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>11:40</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rentë e re</span></div>
+     <div class="pg">
+      <div><label class="lbl">Marrja</label><div class="inp">05/12/2026 · 12:00</div></div>
+      <div class="card cb tight flex ac g12"><div class="f1"><p class="w6">Pa datë kthimi</p><p class="sub">Klienti s'e di ende kur e kthen.</p></div><span class="sw on" role="switch" aria-checked="true"></span></div>
+      <div>
+       <label class="lbl">Kthimi i pritshëm (opsional)</label>
+       <div class="inp foc"><span class="ph">dd/MM/yyyy</span><svg class="i mut" style="margin-left:auto"><use href="#cal"/></svg></div>
+       <div class="chips mt8"><span class="pill">+3 ditë</span><span class="pill">+1 javë</span><span class="pill">+2 javë</span></div>
+       <p class="help">Shto një datë të përafërt që vetura të mund të rezervohet pas saj.</p>
+      </div>
+      <div class="alert a-err" role="alert"><svg class="i"><use href="#cal"/></svg><span>Kjo veturë ka rezervim më 12/12/2026. Vendos kthimin e pritshëm para kësaj date ose zgjidh një veturë tjetër.</span></div>
+      <button class="btn btn-p btn-blk">Ruaj rentën</button>
+     </div>
+    </div></div>
+    <div class="note">D14, PRD AC19–20. The red alert appears only when the car has a later booking and the expected return is empty or after it. Without an expected return the car stays blocked until returned (ADR-0005). Booking a car on an open-ended rental shows: "Kjo veturë është me qira pa datë kthimi që nga 01/12/2026. Mund të rezervohet kur të kthehet, ose vendos kthimin e pritshëm." + link "Hap rentën" if the user may edit it.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>4b · Rental page: overdue</h3>
+    <div class="phone"><div class="scr">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Rezervimi #77C0A1F3</span></div>
+     <div class="pg">
+      <div><p class="w7 t18">01/12/2026 → pa datë kthimi</p>
+       <div class="flex g6 wr mt6"><span class="badge b-info">Aktive</span><span class="badge b-mu">Pa datë kthimi</span><span class="badge b-err"><svg class="i"><use href="#clock"/></svg>Me vonesë</span><span class="badge b-warn">Paguar pjesërisht</span></div></div>
+      <div class="alert a-err"><svg class="i"><use href="#clock"/></svg><span>Kthimi i pritshëm ishte <b>03/12/2026</b>. Vetura s'është kthyer ende. Rezervimi tjetër për këtë veturë: 07/12/2026.</span></div>
+      <div class="flex g8"><button class="btn btn-s f1"><svg class="i"><use href="#phone"/></svg>Thirr</button><button class="btn btn-wa f1"><svg class="i"><use href="#wa"/></svg>WhatsApp</button></div>
+      <button class="btn btn-s btn-blk"><svg class="i"><use href="#cal"/></svg>Vendos datë të re kthimi</button>
+      <div class="card cb tight">
+       <div class="kv"><span class="mut">Deri tani (4 ditë × €45)</span><span class="w7">€180</span></div>
+       <div class="kv"><span class="mut">Paguar</span><span class="w7">€100</span></div>
+       <div class="kv"><span class="mut">Për t'u paguar</span><span class="w7 neg">€80</span></div>
+      </div>
+      <button class="btn btn-p btn-blk">Kthe veturën</button>
+     </div>
+    </div></div>
+    <div class="note">D15, PRD AC23. "Me vonesë" = existing "Overdue" key, rose + clock icon. Same badge on the dashboard list and the calendar block (block gets a rose striped end). Later bookings on this car show an amber conflict warning in the office; the public site shows the car unavailable. Primary stays "Kthe veturën".</div>
+   </figure>
+  </div>
+ </section>
+
+ <!-- ===== CAR STATUS ===== -->
+ <section class="grp">
+  <h2>5 · Calculated car status (VEH-00) and hold length setting</h2>
+  <div class="grid">
+   <figure class="shot">
+    <h3>5a · Car page: manual status choices</h3>
+    <div class="phone"><div class="scr" style="min-height:700px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Kthehu"><svg class="i i5"><use href="#back"/></svg></button><span class="t">Octavia · 03-778-KS</span></div>
+     <div class="pg">
+      <div class="flex ac g8"><span class="badge b-info">E zënë</span><span class="sub">nga rezervimi 04/12 → 08/12 (Liridona Morina)</span></div>
+      <div role="radiogroup" aria-label="Statusi i veturës">
+       <p class="lbl">Statusi</p>
+       <div class="opt sel"><span class="rd"></span><svg class="i mut"><use href="#auto"/></svg><div class="f1"><p class="w6">Automatik</p><p class="sub">Llogaritet nga rezervimet dhe mirëmbajtja. Rekomandohet.</p></div></div>
+       <div class="opt"><span class="rd"></span><svg class="i mut"><use href="#wrench"/></svg><div class="f1"><p class="w6">Mirëmbajtje</p><p class="sub">Në servis. Nuk rezervohet derisa ta kthesh në Automatik.</p></div></div>
+       <div class="opt"><span class="rd"></span><svg class="i mut"><use href="#ban"/></svg><div class="f1"><p class="w6">E padisponueshme</p><p class="sub">P.sh. pa regjistrim ose e dëmtuar.</p></div></div>
+      </div>
+      <p class="sub">Për servis me data të caktuara, përdor "Shto mirëmbajtje" te kalendari.</p>
+      <div class="card cb tight">
+       <p class="lbl">Badget e veturës (kudo njësoj)</p>
+       <div class="flex g6 wr"><span class="badge b-ok">E lirë</span><span class="badge b-info">E zënë</span><span class="badge b-warn">E rezervuar</span><span class="badge b-or"><svg class="i"><use href="#wrench"/></svg>Mirëmbajtje</span><span class="badge b-mu"><svg class="i"><use href="#ban"/></svg>E padisponueshme</span><span class="badge b-err"><svg class="i"><use href="#clock"/></svg>Me vonesë</span></div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">D16, PRD AC25–26. Radio list replaces today's 5 status buttons in <code>car-status-actions.tsx</code>. Needs section <code>cars</code>; agents see only the badge. The "why" line under the badge makes calculated status trustworthy. Badge colours follow <code>VEHICLE_STATUS_META</code> (Unavailable moves from <code>slate-*</code> to <code>bg-muted</code> for dark mode). A web request never changes the badge.</div>
+   </figure>
+
+   <figure class="shot">
+    <h3>5b · Website settings: hold length</h3>
+    <div class="phone"><div class="scr short" style="padding-bottom:16px">
+     <div class="sb"><span>09:41</span><span>5G</span></div>
+     <div class="top"><button class="ibtn" aria-label="Menyja"><svg class="i i5"><use href="#menu"/></svg></button><span class="t">Faqja online</span></div>
+     <div class="pg">
+      <div class="card">
+       <div class="ch"><span class="chip p"><svg class="i i5"><use href="#clock"/></svg></span><div class="f1"><p class="ct">Sa mbahet vetura për kërkesat online</p><p class="sub">Gjatë kësaj kohe, vizitorët e tjerë e shohin veturën të zënë. Në zyrë mund ta rezervosh gjithmonë.</p></div></div>
+       <div class="cb tight">
+        <div class="seg"><span>2 orë</span><span class="on">6 orë</span><span>12 orë</span><span>24 orë</span></div>
+        <p class="help">Vlen vetëm për kërkesat e reja. Nëse afati bie natën (21:00–09:00), zgjatet deri në 10:00 të mëngjesit.</p>
+       </div>
+      </div>
+     </div>
+    </div></div>
+    <div class="note">D17, PRD AC11. Owner + manager (section <code>website</code>). The night-rule sentence explains why customers see "10:00".</div>
+   </figure>
+  </div>
+ </section>
+ <p class="sub" style="margin:48px 0 24px">Self-contained file, no network calls. Names, plates and phone numbers are fictional.</p>
+</div>
+<script>
+document.getElementById('tDark').onclick=function(){document.documentElement.classList.toggle('dark')};
+document.getElementById('tNotes').onclick=function(){document.body.classList.toggle('hide-notes')};
+</script>
+</body>
+</html>

@@ -907,6 +907,11 @@ export const SQ: Record<string, string> = {
   "This car is already booked for those dates{who}. Pick different dates or another car.":
     "Kjo makinë është tashmë e zënë për ato data{who}. Zgjidh data të tjera ose një makinë tjetër.",
   "Could not create the rental.": "S'u krijua dot rezervimi.",
+  "Could not save the rental. Please try again.": "S'u ruajt dot rezervimi. Provo përsëri.",
+  "The car is booked again before that date. Choose an earlier return.":
+    "Makina është e rezervuar përsëri para asaj date. Zgjidh një datë kthimi më të hershme.",
+  "That didn't work and nothing was changed. Please try again.":
+    "Nuk funksionoi dhe asgjë nuk u ndryshua. Provo përsëri.",
 
   // edit rental
   "Rental period": "Periudha e qirasë",

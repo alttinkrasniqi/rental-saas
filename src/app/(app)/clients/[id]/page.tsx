@@ -20,7 +20,18 @@ async function softDeleteClientAction(formData: FormData) {
   if (!id) return;
   const business = await requireBusiness();
   const supabase = createClient();
-  await supabase.from("clients").update({ deleted: true, updated_at: new Date().toISOString() }).eq("id", id).eq("business_id", business.id);
+  const { data, error } = await supabase
+    .from("clients")
+    .update({ deleted: true, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("business_id", business.id)
+    .select("id");
+  // Error (e.g. the `deleted` column is missing) or 0 rows changed (not this
+  // business's client / not allowed): never show a success toast.
+  if (error || !data || data.length === 0) {
+    if (error) console.error("[clients] soft-delete failed:", error.code);
+    redirect(`/clients/${id}?toast=failed`);
+  }
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
   redirect("/clients?toast=deleted");
@@ -32,7 +43,16 @@ async function restoreClientAction(formData: FormData) {
   if (!id) return;
   const business = await requireBusiness();
   const supabase = createClient();
-  await supabase.from("clients").update({ deleted: false, updated_at: new Date().toISOString() }).eq("id", id).eq("business_id", business.id);
+  const { data, error } = await supabase
+    .from("clients")
+    .update({ deleted: false, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("business_id", business.id)
+    .select("id");
+  if (error || !data || data.length === 0) {
+    if (error) console.error("[clients] restore failed:", error.code);
+    redirect(`/clients/${id}?toast=failed`);
+  }
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
   redirect(`/clients/${id}?toast=restored`);
