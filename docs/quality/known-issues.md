@@ -66,6 +66,13 @@ Full detail: [audit review](../audit/2026-12-03-audit-review.md).
 | 58 | Win-back counts days since the last **pickup**, not return: a 3-month rental returned 5 days ago shows "95 days absent" | T (`loyalty.test.ts`) | Marketing | — | Open — product to confirm |
 | 59 | `carsReservedSoon` (`src/lib/availability.ts`) has no "soon" window: a booking a year ahead marks the car RESERVED today | T (`availability.test.ts`) | Fleet | VEH-00 / ADR-0005 | Open — product to confirm |
 | 60 | `sanitizeExtras`: a flat extra with quantity 0 is stored as qty 0 but charged as qty 1 (minor) | T (`extras.test.ts`) | Pricing | #52 fix | Open |
+| 61 | **P1** Policy `own businesses` is FOR ALL to role `public`: an owner's session can **delete the business row through the API**, cascading (ON DELETE CASCADE) to rentals, payments and all history; any logged-in user can also insert a business directly, bypassing onboarding | **DB ✔ F2/F4** | Security / Money | SEC-01 + DAT-01 (ADR-0006) | Open |
+| 62 | Legacy owner policies (`own X`, role `public`) sit beside `members_access` on 16 tables + `own audit select`; permissive policies OR together, so the owner path bypasses membership | **DB ✔ F4** | Security | SEC-01 | Open — remove both sets when role-aware policies land |
+| 63 | `payments`, `deposit_transactions`, `rental_conditions` are ON DELETE CASCADE from `rentals`; every table cascades from `businesses` — a delete wipes money history | **DB ✔ F2** | Money | DAT-01 / ADR-0006 | Open |
+| 64 | `email_log` is writable/deletable by every member (`members_access` FOR ALL) | **DB ✔ F4** | Audit | SEC-01 | Open |
+| 65 | `anon`/`authenticated` hold all table privileges incl. TRUNCATE (Supabase defaults); a new table created without RLS is exposed immediately | **DB ✔ F6** | Security | FND-01 CI guard: fail if any public table lacks RLS | Open (hardening) |
+| 66 | Public buckets `avatars`/`site` allow anyone to list all objects (avatar folders = user ids); no size or MIME limits on any bucket | **DB ✔ F4/F7** | Security / Storage | SEC (new, M2) | Open |
+| 67 | Missing indexes: `rentals.client_id`, `business_memberships.user_id` (used inside every RLS check), `payments.business_id`, `rental_extras.business_id`, `traffic_fines.rental_id/vehicle_id`, `audit_log.user_id`; `idx_businesses_slug` duplicates the unique index; no FK on `email_log.user_id`; no CHECKs on status/amount sign/`return_at >= pickup_at`; `updated_at` never auto-maintained | **DB ✔ F1–F5** | Performance / Data | HK (M2) | Open |
 
 Rows 28–44 = findings F1–F17 of the [M1 decision pack §7](../decisions/founder-decisions-m1.md)
 (2026-12-04), mapped to the backlog IDs added on 2026-12-04 (SEC-06…09, PAY-02, VEH-00, BKG-03,
@@ -73,6 +80,7 @@ INV-01, EXP-01).
 
 Rows 47–53 come from the Technical Lead's step-2 plan (2026-12-05); row #31 already covers its F-2.
 Rows 54–60 were found by the first automatic tests (FND-02 phase 1, 2026-12-05; source "T" = test file). Each test pins today's behaviour and is marked KNOWN ISSUE.
+Rows 61–67 come from the live schema fingerprint (F1–F7, captured by the founder 2026-12-05, FND-01).
 
 Live database checked by the founder on 2026-12-04 (queries Q0–Q21, results summarised in the
 [decision pack §5.6](../decisions/founder-decisions-m1.md)). **DB ✔ Qn** = verified live by that query.

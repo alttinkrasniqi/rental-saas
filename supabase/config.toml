@@ -1,0 +1,53 @@
+# Local Supabase stack — used ONLY by CI (.github/workflows/db.yml) and developers' machines.
+# Never points at production; holds no secrets (the local stack uses the CLI's built-in demo keys).
+# FND-01 / FND-02 phase 2 · plan docs/engineering/plans/M1-step2-plan.md §2.3 step 5 · ADR-0001, ADR-0002.
+#
+# Migrations: the CLI applies supabase/migrations/<timestamp>_<name>.sql in order on an empty
+# database. The legacy un-timestamped files in that folder (audit_log.sql, ...) are expected to be
+# skipped with a warning [assumption, checked in the first db.yml run]; they are superseded by
+# 202612040000_baseline.sql and move to supabase/archive/ after the founder's yes.
+#
+# Kept minimal on purpose: only what the fingerprint comparison needs (Postgres 17 like production,
+# plus auth and storage so auth.users / storage.buckets / storage.objects exist with their real shape).
+
+project_id = "menaxhorentin-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+# Production is Postgres 17 (fingerprint F7: server_major=17).
+major_version = 17
+
+[db.seed]
+# No seed data: the baseline proof is structure-only. FND-02 phase 2 adds test seeds.
+enabled = false
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
