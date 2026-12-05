@@ -1,18 +1,20 @@
 # Database
 
-Supabase Postgres with Row-Level Security. **The live database has never been inspected by the AI
-team.** Everything here comes from the SQL in the repo and from how the code uses tables; items
-marked `[needs live DB check]` must be confirmed by the founder (read-only scripts) before anyone
-relies on them.
+Supabase Postgres with Row-Level Security. **Source of truth for the structure (since FND-01):**
+`supabase/migrations/202612040000_baseline.sql` + the numbered files after it, proven against
+production's read-only catalog capture of **2026-12-05** (`supabase/checks/expected/2026-12-05/`,
+see "Baseline and drift" below). Facts about live *data* still come only from the founder's read-only
+checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` remain unconfirmed.
 
-## Where the schema lives today
+## Where the schema lives
 
-| Location | Content | Problem |
+| Location | Content | Status |
 |---|---|---|
-| `supabase/schema.sql` | businesses, vehicles, clients, rentals, payments, deposit_transactions, expenses, traffic_fines, email_log, site_settings, rental_extras, leads, reviews, trusted_devices, login_locations, RLS owner policies, `site` bucket, no-overlap constraint | Alters `rentals` (lines ~40–41) **before** creating it (~83) → fails on an empty DB |
-| `supabase/*.sql` (root) | client docs bucket, client documents, `client_stats` view, cover position, rental reminder columns | Loose, unordered |
-| `supabase/migrations/*.sql` | 26 files: audit_log, staff_memberships, role_permissions, rate_limits, … | Alphabetical names, no order; hidden dependencies (e.g. `member_profile.sql` needs `staff_memberships.sql`; `role_permissions.sql` needs `my_business_ids()`) |
-| **Nowhere in the repo** | `price_rules`, `promo_codes` (only in `Claude outputs/promo_codes.sql`), `maintenance_blocks`, `rental_conditions`; columns `discount_cents`, `promo_code`, `weekly_price_cents`, `monthly_price_cents`, `service_due*` | Exist only in production (presumably) → schema not reproducible |
+| `supabase/migrations/202612040000_baseline.sql` | Complete `public` schema (23 tables, constraints, indexes, RLS + 44 policies, `my_business_ids`, `rate_limit_hit`, view `client_stats`), btree_gist, 4 storage buckets + 5 storage policies — production **as it was before M1 step 1** | **Baseline.** Describes what is live; never applied to production (see below) |
+| `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
+| `supabase/checks/fingerprint.sql` + `expected/2026-12-05/F1–F7.csv` | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
+| `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
+| `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
 
 ## Core tables (from repo SQL + code)
 
@@ -22,41 +24,97 @@ relies on them.
 | `business_memberships` | User ↔ business with role | `role` owner/manager/staff, `permissions` jsonb overrides, profile fields; unique (business_id, user_id) |
 | `role_permissions` | Per-business defaults for manager/staff | jsonb permissions |
 | `vehicles` | Fleet | prices in cents (daily + tiers), `status` (stored; mutated as a side effect), `photos` jsonb (public URLs), `documents` jsonb (private paths), `archived` |
-| `clients` | Renters | identity/licence numbers, `documents`, notes. No delete/flag |
+| `clients` | Renters | identity/licence numbers, `documents`, notes, `deleted` (soft-delete flag, since 2026-12-05) |
 | `rentals` | Reservation → rental | `status` RESERVED/ACTIVE/COMPLETED/CANCELLED, `source` manual/online, `approved`, `open_ended`, `pickup_at`/`return_at` timestamptz, `daily_rate_cents`, `total_cents`, `paid_cents` (cached), `deposit_cents`, `extras` jsonb snapshot, handover/return fields, reminder stamps, invoice no. |
 | `payments` | Money ledger | `kind` payment/refund/adjustment, `amount_cents`, `method`, FK rental **on delete cascade** |
 | `deposit_transactions` | Deposit returns/deductions | FK rental on delete cascade |
-| `price_rules`, `promo_codes`, `rental_extras` | Pricing & marketing | first two have no SQL in repo |
-| `maintenance_blocks` | Car unavailable for service | no SQL in repo; **not** part of the overlap constraint |
-| `rental_conditions` | Pickup/return condition reports | no SQL in repo |
+| `price_rules`, `promo_codes`, `rental_extras` | Pricing & marketing | `price_rules`/`promo_codes` SQL first written in the baseline (from the live capture) |
+| `maintenance_blocks` | Car unavailable for service | SQL first written in the baseline; **not** part of the overlap constraint |
+| `rental_conditions` | Pickup/return condition reports | SQL first written in the baseline; unique (rental_id, phase) |
 | `expenses`, `traffic_fines`, `leads`, `reviews` | Finance & growth | |
 | `audit_log`, `email_log`, `rate_limits`, `trusted_devices`, `login_locations` | Platform | |
 | view `client_stats` | Per-client aggregates | `security_invoker = on` |
 
 **Invariants intended by the design:**
 - `rentals_no_overlap`: exclusion constraint on (vehicle, `tstzrange(pickup, return)`) where status
-  in (ACTIVE, RESERVED) `[needs live DB check]`. Back-to-back allowed (`[)` range).
+  in (ACTIVE, RESERVED) — **live since 2026-12-05** (202612041200; fingerprint F2). Back-to-back allowed
+  (`[)` range). Open-ended rentals (empty range) are not yet covered (BKG-03).
 - Money in integer cents. Balance = `total_cents − paid_cents` (derived in app).
 
 ## Storage
 
-`site` bucket — public (logos, car photos); writes only via service role. Private buckets for
-vehicle and client documents (signed URLs). `avatars` bucket used by profile.
-`[needs live DB check]` for bucket policies.
+Buckets (live, F7; none has a size limit or MIME restriction):
 
-## Migration process (current → target)
+| Bucket | Public | Policies on `storage.objects` (F4) | Access path |
+|---|---|---|---|
+| `site` | yes | `public read site` (SELECT, PUBLIC) | logos, car photos; writes via service role |
+| `avatars` | yes | `avatars_read` (SELECT, PUBLIC); `avatars_insert/update/delete` (authenticated, own folder `<uid>/…`) | team member photos |
+| `client-docs` | no | none | service role only (server actions + signed URLs) |
+| `vehicle-docs` | no | none | service role only (server actions + signed URLs) |
 
-**Current:** SQL pasted manually into the Supabase SQL editor by the founder; no record of what ran.
+## Migration process
 
-**Target (proposed ADR-0001/0002):**
-1. Founder exports a schema-only dump of production (policies, functions, grants; **no data**).
-2. Commit it as the baseline migration; move legacy SQL to `supabase/archive/`.
-3. Prove it by replaying on a scratch Supabase project and diffing against production.
-4. New migrations: `supabase/migrations/YYYYMMDDHHMM_description.sql`, forward-only, idempotent,
-   one change per file, header with purpose / dependencies / verification query / rollback notes.
-   Each new table ships with its own RLS policies (no catalog loops).
-5. Verification scripts (read-only, `begin … rollback`) live in `supabase/checks/`.
-6. The founder applies migrations; agents never run SQL against production.
+1. New migrations: `supabase/migrations/YYYYMMDDHHMM_description.sql`, forward-only, idempotent,
+   one change per file, header with purpose / dependencies / verification query / rollback notes
+   (ADR-0002). Each new table ships with RLS enabled and its own explicit policies (no catalog loops).
+2. CI (`.github/workflows/db.yml`) rebuilds an empty local Supabase (Postgres 17) from all timestamped
+   files and compares the fingerprint with production's capture. A PR that changes the structure must
+   either keep the comparison green or come with a **new expected capture** after the founder has
+   applied it (re-run `fingerprint.sql`, new folder `expected/<date>/`, update `EXPECTED_DIR` in db.yml).
+3. Read-only verification scripts live in `supabase/checks/`.
+4. The founder applies migrations to production (SQL editor + a log line below); agents never run SQL
+   against production.
+
+## Baseline and drift (FND-01)
+
+**What the baseline is.** `202612040000_baseline.sql` reconstructs production's structure on
+2026-12-04 **before** the three step-1 files (plan decision D-2). It was written from the repo SQL
+where that matched production and from the live catalog capture where the repo had nothing. Because
+its timestamp sorts before `202612041200…1202`, those three files replay on top of it unchanged, and
+**baseline + step 1 = production after step 1**.
+
+**How it was proven.** The founder ran the seven read-only fingerprint queries on production on
+2026-12-05, after step 1 (`supabase/checks/expected/2026-12-05/F1–F7.csv`). Locally (PGlite,
+Postgres 17.5, with stand-ins for Supabase's roles, `auth`, `storage` and default privileges) the
+baseline + step-1 files reproduce F1–F4 exactly (279 table/column rows, 69 constraints, 54 indexes,
+49 policies incl. storage) and every row for our own objects in F5–F7 (functions, view, privileges,
+btree_gist, buckets). The remaining differences are Supabase-platform objects on the allow-list. The
+CI run against the real Supabase CLI image is the acceptance gate (`db.yml`, report-only until green).
+
+**It is never applied to production.** It is recorded below as "already applied (describes
+production)". If it were run there by mistake it would change nothing: every statement is
+create-if-missing, and the pre-step-1 `rate_limit_hit` grants are only issued when the function is
+created by the file itself (checked locally by applying everything twice).
+
+**Expected fingerprint:** `supabase/checks/expected/2026-12-05/` (captured after step 1). Refresh it
+whenever production's structure changes.
+
+### Drift: production had it, the repo did not → **kept** (now in the baseline)
+| Item | Decision |
+|---|---|
+| Tables `price_rules`, `promo_codes`, `maintenance_blocks`, `rental_conditions` (columns, PK/UNIQUE/CHECK, FKs, 8 indexes, `own …` + `members_access` policies) | Keep — written from the capture |
+| Columns `rentals.promo_code`, `rentals.discount_cents`; `vehicles.weekly_price_cents`, `monthly_price_cents`, `insurance_expiry`, `registration_expiry`, `inspection_expiry`, `service_due` | Keep |
+| Column order of every table (production's order, from columns added over time) | Keep (baseline uses production's order) |
+| `my_business_ids()` executable by `anon` (repo granted `authenticated` only; platform default privileges added `anon`/`service_role`) | Keep for now; harmless (returns nothing without a login); tighten with SEC-01 |
+| Table/view privileges: `anon`, `authenticated`, `service_role` have all privileges on every table and the view (platform defaults) | Keep (RLS is the barrier); privilege review with SEC-01 |
+
+### Drift: the repo had it, production did not
+| Item | Decision |
+|---|---|
+| `rentals_no_overlap` (schema.sql, `no_overlap_guard.sql`) | Fixed forward by `202612041200` (live 2026-12-05) |
+| `clients.deleted` used by the app, no SQL | Fixed forward by `202612041202` |
+| Nothing else: every other object in the legacy SQL exists live with the same definition | — |
+
+### Security and integrity findings seen in the capture (fix in follow-up migrations, not in the baseline)
+Tracked for `known-issues.md` by the orchestrator; summary: duplicate legacy owner policies (role
+PUBLIC) next to `members_access`; `members_access` is FOR ALL on money tables and on `email_log`;
+`own businesses` FOR ALL lets an owner delete the business through the API, cascading to all
+rentals/payments; `ON DELETE CASCADE` from rentals to payments/deposits/conditions; `role_perms_read`
+targets PUBLIC; anon has full table privileges by default (incl. TRUNCATE); public buckets have
+list-all SELECT policies; no size/MIME limits on any bucket; missing indexes (`rentals.client_id`,
+`business_memberships.user_id`, `rental_extras.business_id`, `payments.business_id`,
+`traffic_fines.rental_id/vehicle_id`); duplicate index `idx_businesses_slug`; no CHECK constraints on
+status/kind/amount columns; no `updated_at` triggers.
 
 ## Applied migrations log
 
@@ -67,6 +125,7 @@ the file's header. Apply guide for the first batch:
 
 | File | Applied on | By | Verification result |
 |---|---|---|---|
+| `supabase/migrations/202612040000_baseline.sql` (FND-01) | — **not applied**: describes production as of 2026-12-04 (before step 1); recorded as already applied | n/a | Fingerprint vs `expected/2026-12-05`: local PGlite harness matches (allow-listed platform rows only); CI `db.yml` run pending |
 | `supabase/migrations/202612041200_add_rentals_no_overlap.sql` (BKG-00) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612041201_lock_rate_limit_hit.sql` (SEC-08) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
@@ -89,4 +148,4 @@ the file's header. Apply guide for the first batch:
 
 Record results (no personal data) in `docs/quality/known-issues.md`.
 
-_Owner: Technical Lead (with Backend Engineer) · Last reviewed: 2026-12-03_
+_Owner: Technical Lead (with Backend Engineer) · Last reviewed: 2026-12-05 (FND-01 baseline)_

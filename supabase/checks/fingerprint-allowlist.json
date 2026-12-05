@@ -1,0 +1,65 @@
+{
+  "_about": [
+    "Allow-list for scripts/db/compare-fingerprint.mjs (FND-01, ADR-0001 Amendment 2026-12-05, plan §2.3 step 6 / §2.5).",
+    "Only differences in objects that belong to the Supabase PLATFORM may be listed here, never our own tables, columns, constraints, indexes, policies, functions, views, grants on our objects or storage buckets.",
+    "side: expected-only = row only in production's capture; actual-only = row only in the rebuilt (CI/local) database; both = either side, or the same object with different details.",
+    "match: column -> exact text, or { \"regex\": \"...\" } (JavaScript syntax, anchor it). Every entry needs a reason; unused entries are reported by the script.",
+    "Adding an entry is a reviewed change (Technical Lead + Backend), like a migration."
+  ],
+  "entries": [
+    {
+      "id": "F5-platform-event-triggers",
+      "section": "F5",
+      "side": "both",
+      "match": { "kind": "event trigger" },
+      "reason": "Event triggers (pg_graphql/pg_cron/pg_net access hooks, PostgREST schema-reload watchers) are installed by the Supabase platform image, owned by supabase_admin, and differ between the hosted project and the local CLI image/version. None is created by our migrations."
+    },
+    {
+      "id": "F5-platform-schema-triggers",
+      "section": "F5",
+      "side": "both",
+      "match": {
+        "kind": "trigger",
+        "schema_name": { "regex": "^(auth|storage|realtime|_realtime|supabase_functions|supabase_migrations|net|cron|vault|graphql|graphql_public|pgbouncer|extensions|pgsodium)$" }
+      },
+      "reason": "Triggers inside Supabase-owned schemas (storage bucket/object protection and lifecycle triggers, realtime.subscription filter check, auth) are created by the storage/realtime/auth services' own migrations and change with their versions. Triggers in schema public stay strict (production has none)."
+    },
+    {
+      "id": "F6-supabase-admin-default-privileges",
+      "section": "F6",
+      "side": "both",
+      "match": {
+        "object_type": { "regex": "^default privileges for new " },
+        "object_name": "objects made by supabase_admin"
+      },
+      "reason": "Default privileges of the platform role supabase_admin. Our migrations run as postgres, so these never apply to our objects; their presence/shape depends on the platform image. The rows for objects made by postgres stay strict because they decide the privileges of our tables and views."
+    },
+    {
+      "id": "F7-platform-extensions",
+      "section": "F7",
+      "side": "both",
+      "match": {
+        "kind": "extension",
+        "name": { "regex": "^(?!btree_gist$).+$" }
+      },
+      "reason": "Extensions other than btree_gist (plpgsql, pgcrypto, uuid-ossp, pg_stat_statements, supabase_vault, pg_graphql, pg_net, ...) are installed and versioned by the Supabase platform; the local image installs a different set/versions than the hosted project. Our schema only relies on btree_gist (in public, v1.7), which stays strict."
+    },
+    {
+      "id": "F7-platform-schemas",
+      "section": "F7",
+      "side": "both",
+      "match": {
+        "kind": "schema",
+        "schema_name": { "regex": "^(?!public$).+$" }
+      },
+      "reason": "Schemas other than public (auth, storage, realtime, graphql, vault, pgbouncer, extensions, supabase_migrations, ...) are created by the platform or the CLI (supabase_migrations tracks applied files locally) and differ between hosted and local. Schema public stays strict."
+    },
+    {
+      "id": "F7-platform-realtime-publication",
+      "section": "F7",
+      "side": "both",
+      "match": { "kind": "publication", "name": "supabase_realtime" },
+      "reason": "The supabase_realtime publication itself is created by the platform (present or absent depending on the local services started). Tables added to a publication ('publication table' rows) stay strict: production has none."
+    }
+  ]
+}

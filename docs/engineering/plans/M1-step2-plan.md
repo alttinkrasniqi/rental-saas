@@ -77,7 +77,7 @@ No two engineers edit the same file. Where a file is shared by nature (`dict.ts`
 
 | Stream | Item | Engineer | Owns these files (exclusive during step 2) |
 |---|---|---|---|
-| S1 | FND-02 ph. 1 | QA Engineer (TL reviews) | `package.json`, `package-lock.json`, `vitest.config.ts`, `.eslintrc.json`, `.nvmrc`, `.gitignore`, `tsconfig.tsbuildinfo` (untrack), `.github/workflows/ci.yml`, `scripts/check-merge-markers.mjs`, tests `src/lib/{pricing,availability,format,promo,extras,loyalty}.test.ts` |
+| S1 | FND-02 ph. 1 | QA Engineer (TL reviews) | `package.json`, `package-lock.json`, `vitest.config.mts`, `.eslintrc.json`, `.nvmrc`, `.gitignore`, `tsconfig.tsbuildinfo` (untrack), `.github/workflows/ci.yml`, `scripts/check-merge-markers.mjs`, tests `src/lib/{pricing,availability,format,promo,extras,loyalty}.test.ts` |
 | S2 | FND-01 | Backend Engineer A (TL pairs) | `supabase/config.toml`, `supabase/migrations/202612040000_baseline.sql`, `supabase/checks/fingerprint.sql`, `supabase/checks/expected/**`, `scripts/db/compare-fingerprint.mjs`, `.github/workflows/db.yml`, founder note `docs/engineering/runbooks/FND-01-capture-fingerprint.md`; later the drift section of `docs/engineering/database.md` (after the current edits on that file land) |
 | S3 | SEC-02 | Backend Engineer B | `src/lib/authz.ts`, `src/lib/authz.test.ts`, `src/lib/authorize.ts`, `src/lib/action-errors.ts`, `src/lib/business.ts`, `src/lib/permissions.ts` + `permissions.test.ts`, `src/lib/audit.ts`, `src/lib/rental-price.ts` + test, `src/lib/rental-price.server.ts`, `src/lib/device-trust.ts` (new), `src/lib/supabase/middleware.ts` (phase F only), `scripts/check-authorize.mjs` + `scripts/authz-expected.json`, and **every action file in §4.5 except** those owned by S4/S5 |
 | S4 | SEC-03 | Backend Engineer C | `src/app/(app)/export/route.ts`, `src/lib/csv.ts` + `csv.test.ts`, `src/lib/export-tables.ts` |
@@ -213,13 +213,13 @@ Nothing is applied to production — the baseline describes production. Rollback
 |---|---|---|
 | `vitest` | latest stable major at install time; record exact version in the lockfile | unit runner |
 | `eslint` | `^8.57` | Next 14's `next lint` uses ESLint 8 + `.eslintrc` |
-| `eslint-config-next` | `14.2.15` (match `next`) | rules for `next lint` |
+| `eslint-config-next` | ~~`14.2.15`~~ `14.2.35` exact (match `next`; see §3.7) | rules for `next lint` |
 
 Nothing else (no jsdom, testing-library, coverage, tsconfig-paths plugin) in phase 1. *code:* no ESLint
 config or package exists today, so `next lint` would stop at an interactive prompt in CI.
 
 ### 3.2 Config
-- `vitest.config.ts`: `test.environment = "node"`, `include: ["src/**/*.test.ts"]`, `resolve.alias`
+- `vitest.config.mts` (renamed, §3.7 D7): `test.environment = "node"`, `include: ["src/**/*.test.ts"]`, `resolve.alias`
   `@` → `./src`, no globals (tests `import { describe, it, expect } from "vitest"` so `tsc` is happy).
 - `.eslintrc.json`: `{ "extends": "next/core-web-vitals" }`.
 - `.nvmrc`: `22`. **Do not** add `engines` to `package.json` (it would change Vercel's production Node
@@ -229,8 +229,9 @@ config or package exists today, so `next lint` would stop at an interactive prom
   — ADR-0008 covers this; it is not a file deletion).
 
 ### 3.3 First tests (S1 writes; characterisation first)
-Rule: tests describe today's behaviour. Where today's behaviour is a known bug, write `it.fails(...)`
-with the known-issue number in the title, so the bug is documented and the test flips when fixed.
+Rule: tests describe today's behaviour. ~~Where today's behaviour is a known bug, write `it.fails(...)`~~
+**Superseded by §3.7 D2:** a known bug is pinned with a normal assertion of today's (wrong) value plus a
+`// KNOWN ISSUE #NN` comment; the fix PR changes the assertion deliberately.
 
 | Module | Cases |
 |---|---|
@@ -269,6 +270,24 @@ Permissions: `contents: read`. No production secrets anywhere.
 Throwaway PRs prove each gate: a failing test → red; a merge marker → red; a type error → still green
 with count reported; `git ls-files | grep tsbuildinfo` → empty. Rollback: revert; nothing runs in
 production. **Size [estimate]: S–M** (1–2 agent-days).
+
+### 3.7 Technical Lead decisions after the S1 review (2026-12-05; addendum to ADR-0008)
+| # | Question | Decision | Reason |
+|---|---|---|---|
+| D1 | vitest 4 vs 5 | **vitest 4** (`^4.1.12`) | 5 wants `@types/node` ≥ 22; bumping Node types is out of phase-1 scope. Revisit with the Node 22 production decision. |
+| D2 | Known-bug convention | **Assert today's value + `// KNOWN ISSUE #NN` comment** (not `it.fails`) | `it.fails` passes on *any* failure (a thrown error, a renamed export), so it hides regressions; several items are "product to confirm" and have no agreed correct value to write. The fix PR flips the assertion. Comments now carry #13, #52, #54–#60. |
+| D3 | `TZ` default in vitest config | **Keep `process.env.TZ ??= "UTC"`** | Same results on a laptop in Prishtina and in CI until TIME-01 (#13) makes date logic zone-explicit; an explicit `TZ=` still wins. |
+| D4 | `next-env.d.ts` in `.gitignore` | **Keep it ignored (QA was right)** | Generated by Next on every build/dev and never tracked in this repo; Next's own template ignores it. Checked: `tsc` gives the same 16 errors with and without it, so CI (which typechecks before building) is unaffected. |
+| D5 | `tsconfig` includes `Claude outputs/` | **Excluded** (`"exclude": ["node_modules", "Claude outputs"]`) | Archive, not product code; its stale copies added 3 type errors. Baseline is now **16** (15 dup keys in `dict.ts`, 1 in `s/[slug]/layout.tsx`). |
+| D6 | `actions/checkout@v5`, `setup-node@v5` | **Keep v5** | Current majors; GitHub-hosted runners support them. |
+| D7 | Vite "ESM in a file loaded as CommonJS" warning | **Renamed to `vitest.config.mts`** | Explicit ESM without adding `"type": "module"` (which would change how Next/PostCSS configs load). |
+| D8 | Next.js security exposure | **Upgrade now `next` + `eslint-config-next` 14.2.15 → 14.2.35 (exact pin)**; schedule a supported-line upgrade (Next 15.5/16 + React 19) as a separate, founder-approved M1 item | 14.2.35 is the last 14.x release and closes CVE-2025-29927 (middleware bypass) and the Dec 2025 App Router DoS (CVE-2025-55184/67779). Next 14 is end-of-life: later advisories (e.g. CVE-2026-23864 App Router DoS, Server Actions DoS GHSA-m99w/p3m5) have **no 14.x fix**. `npm audit` still reports them against 14.2.35. |
+
+Residual `npm audit` items after D8 (assessed, not fixed in phase 1): `next` (EOL line, see D8);
+`zod` 3.x memory exhaustion GHSA-mrhx-c7xc-m3w5 (fix only in zod 4 — major; Server Action bodies are
+capped at 6 MB, track with the framework upgrade); `postcss` inside `next` (build-time only, our own
+CSS — not reachable by users); `eslint`/`glob`/`minimatch`/`rimraf`/`flat-cache` (dev tooling only).
+**Never run `npm audit fix --force`** — it installs Next 16 and zod 4 unreviewed.
 
 ---
 

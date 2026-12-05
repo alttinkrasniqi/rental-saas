@@ -1,0 +1,121 @@
+# FND-01 database baseline proof — ADR-0001 (Amendment 2026-12-05), ADR-0002,
+# docs/engineering/plans/M1-step2-plan.md §2.3 step 6 and §2.6.
+#
+# Rebuilds an EMPTY local Supabase (Postgres 17) from supabase/migrations/, runs the read-only
+# catalog queries in supabase/checks/fingerprint.sql with production's search_path, and compares
+# the result with production's capture (supabase/checks/expected/2026-12-05/) using
+# scripts/db/compare-fingerprint.mjs and the reviewed allow-list
+# supabase/checks/fingerprint-allowlist.json.
+#
+# REPORT-ONLY for now (continue-on-error on the steps below): this is the first real run of the
+# Supabase CLI against our migration folder (legacy file names, explicit BEGIN/COMMIT in
+# 202612041202, storage/auth schema shapes of the local image are all unverified until it runs).
+# Make it BLOCKING (remove the two `continue-on-error: true` lines) once it is green — plan §2.3
+# step 6 — and QA has re-run it once from a clean cache (§2.6).
+#
+# No production access and no secrets of any kind: the local stack uses the CLI's built-in demo
+# credentials on localhost inside the runner.
+name: DB baseline
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "scripts/db/**"
+      - ".github/workflows/db.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "scripts/db/**"
+      - ".github/workflows/db.yml"
+  schedule:
+    - cron: "23 3 * * *" # nightly: catches drift in the local Supabase image itself
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPECTED_DIR: supabase/checks/expected/2026-12-05
+  LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+jobs:
+  fingerprint:
+    name: Rebuild from migrations and compare with production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Tool versions
+        run: |
+          supabase --version
+          psql --version
+          node --version
+
+      # Starts Postgres 17 (config.toml), runs the platform's own auth/storage schema setup, then
+      # applies supabase/migrations/<timestamp>_*.sql in order from an empty database.
+      - name: Start local database and apply migrations from empty
+        id: start
+        continue-on-error: true # REPORT-ONLY (first run) — see header
+        run: |
+          set -o pipefail
+          supabase db start 2>&1 | tee db-start.log
+
+      - name: Migrations recorded by the CLI
+        if: ${{ steps.start.outcome == 'success' }}
+        run: |
+          psql "$LOCAL_DB_URL" -X -A -t -c \
+            "select version || '  ' || coalesce(name, '') from supabase_migrations.schema_migrations order by version" \
+            || echo "could not read supabase_migrations.schema_migrations"
+          grep -i "skipping" db-start.log || echo "no 'skipping' lines in the CLI log"
+
+      - name: Fingerprint (F1-F7) and compare with production
+        id: compare
+        if: ${{ steps.start.outcome == 'success' }}
+        continue-on-error: true # REPORT-ONLY (first run) — see header
+        run: |
+          node scripts/db/compare-fingerprint.mjs --run \
+            --db-url "$LOCAL_DB_URL" \
+            --expected "$EXPECTED_DIR" \
+            --actual fingerprint-local \
+            --allow supabase/checks/fingerprint-allowlist.json
+
+      # Catalog listings only (no data, no credentials) — kept for review of any difference.
+      - name: Upload local fingerprint
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fingerprint-local
+          path: |
+            fingerprint-local/
+            db-start.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### DB baseline (report-only)"
+            echo ""
+            echo "- Start + migrations: ${{ steps.start.outcome }}"
+            echo "- Fingerprint comparison: ${{ steps.compare.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop local database
+        if: ${{ always() }}
+        run: supabase stop --no-backup || true
