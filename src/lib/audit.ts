@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadTenant, type TenantQueryClient } from "@/lib/tenant";
 
 export type AuditInput = {
   action: string;              // e.g. "login", "password_changed", "rental_deleted"
@@ -9,14 +10,17 @@ export type AuditInput = {
   metadata?: Record<string, unknown>;
   userId?: string;             // pass to skip the user lookup
   businessId?: string | null;  // pass to skip the business lookup
+  // SEC-02: pass the authorize() context — the preferred way. Its userId /
+  // businessId win over the lookups below.
+  ctx?: { userId: string; businessId: string | null };
 };
 
 // Records a sensitive action. Writes with the service role so it always lands,
 // regardless of RLS. Never throws — auditing must not break the real action.
 export async function logAudit(input: AuditInput): Promise<void> {
   try {
-    let userId = input.userId;
-    let businessId = input.businessId;
+    let userId = input.ctx?.userId ?? input.userId;
+    let businessId = input.ctx ? input.ctx.businessId : input.businessId;
 
     if (userId === undefined || businessId === undefined) {
       const supabase = await createClient();
@@ -25,15 +29,13 @@ export async function logAudit(input: AuditInput): Promise<void> {
       } = await supabase.auth.getUser();
       if (userId === undefined) userId = user?.id;
       if (businessId === undefined) {
-        if (user) {
-          const { data: biz } = await supabase
-            .from("businesses")
-            .select("id")
-            .eq("owner_id", user.id)
-            .maybeSingle();
-          businessId = biz?.id ?? null;
-        } else {
-          businessId = null;
+        // SEC-02 (plan F-5): the same tenant rule as authorize(), so agents' and
+        // managers' actions are logged with their business (the old lookup used
+        // owner_id only). Only for the session user — never guess for another id.
+        businessId = null;
+        if (user && user.id === userId) {
+          const tenant = await loadTenant(supabase as unknown as TenantQueryClient, user.id);
+          if (tenant.kind === "one") businessId = tenant.businessId;
         }
       }
     }

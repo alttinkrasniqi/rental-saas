@@ -37,6 +37,58 @@ export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   staff: ["rentals", "calendar", "clients"],
 };
 
+// ---------------------------------------------------------------------------
+// PDR-0008 (M1): sections the server checks, and the six special switches.
+// The server-side decision lives in src/lib/authz.ts; these are its built-in
+// defaults (SEC-01 moves them into the database and adds a test that both
+// agree — ADR-0003 §2). `calendar` is NOT a server section: Calendar = Rentals
+// (PRD AC32). It stays in PERMISSIONS above only for today's nav/Team screen.
+export const SECTIONS = [
+  "rentals", "clients", "cars", "marketing", "finance", "website", "settings",
+] as const;
+export type Section = (typeof SECTIONS)[number];
+
+export const SWITCHES = [
+  "payments.record", "payments.refund", "pricing.override",
+  "rentals.void", "requests.decide", "finance.write",
+] as const;
+export type Switch = (typeof SWITCHES)[number];
+
+// A switch is only effective when its parent section is also allowed.
+export const SWITCH_PARENT: Record<Switch, Section> = {
+  "payments.record": "rentals",
+  "payments.refund": "rentals",
+  "pricing.override": "rentals",
+  "rentals.void": "rentals",
+  "requests.decide": "rentals",
+  "finance.write": "finance",
+};
+
+// English labels (PRD M1-01 copy keys; translated via t()).
+export const SWITCH_LABELS: Record<Switch, string> = {
+  "payments.record": "Record payments and take deposits",
+  "payments.refund": "Refunds and returning deposits",
+  "pricing.override": "Change the price or give a discount",
+  "rentals.void": "Cancel bookings that already have payments",
+  "requests.decide": "Approve or decline online requests",
+  "finance.write": "Add and edit expenses, fines and invoices",
+};
+
+// Built-in section defaults for the server check (PDR-0008 matrix). Same as
+// ROLE_DEFAULTS minus `calendar`, so nobody's access changes.
+export const ROLE_SECTION_DEFAULTS: Record<Role, readonly Section[]> = {
+  owner: SECTIONS,
+  manager: ["rentals", "clients", "cars", "marketing", "finance", "website", "settings"],
+  staff: ["rentals", "clients"],
+};
+
+// Built-in switch defaults (PDR-0008 "The six special switches").
+export const ROLE_SWITCH_DEFAULTS: Record<Role, readonly Switch[]> = {
+  owner: SWITCHES,
+  manager: SWITCHES,
+  staff: ["payments.record", "requests.decide"],
+};
+
 export type PermMap = Partial<Record<string, boolean>> | null | undefined;
 
 // A business's customized role defaults (owner edits these on the Team page).
