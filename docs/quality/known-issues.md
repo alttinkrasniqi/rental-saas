@@ -42,15 +42,15 @@ Full detail: [audit review](../audit/2026-12-03-audit-review.md).
 | 34 | Delete rental ignores the delete error but still logs `rental_deleted` and redirects (`rentals/[id]/page.tsx:38-40`) | C | Data | DAT-01 | Open |
 | 35 | Role/permission changes not written to the activity log (`settings/staff-actions.ts`) | C | Security | SEC-09, SEC-02 | Open |
 | 36 | Personal 2-step login and trusted devices live inside the Settings section → switching Settings off can cut a member off from their own login security (`settings/two-factor.tsx`, `devices-section.tsx`) | C | Security | SEC-07 | Open |
-| 37 | `clients.deleted` used by the code but not created in any repo SQL (`clients/[id]/page.tsx:16-40`) | C + **DB ✔ Q12** | Database | FND-01 (drift report) | **Confirmed live** — client delete/restore silently do nothing; client list uses the slow fallback; clients report likely empty (`clients/page.tsx:58`, `reports/clients/page.tsx:42`) |
-| 38 | **P1** `rate_limit_hit` executable by `anon` with any key/limit/window → anyone with the public key can lock an owner out of login or reset brute-force counters; app needs it only via service role; `ratelimit.ts` also fails open on error (`supabase/migrations/rate_limits.sql:14-44`, grant `:44`; `src/lib/ratelimit.ts:15-27`) | C + **DB ✔ Q7** | Security | SEC-08 | **Confirmed live** — `anon_exec = true` |
+| 37 | `clients.deleted` used by the code but not created in any repo SQL (`clients/[id]/page.tsx:16-40`) | C + **DB ✔ Q12** | Database | FND-01 (drift report) | **Confirmed live** — client delete/restore silently do nothing; client list uses the slow fallback; clients report likely empty (`clients/page.tsx:58`, `reports/clients/page.tsx:42`) · **Fixed 2026-12-05** (migration applied, PR #2 live) |
+| 38 | **P1** `rate_limit_hit` executable by `anon` with any key/limit/window → anyone with the public key can lock an owner out of login or reset brute-force counters; app needs it only via service role; `ratelimit.ts` also fails open on error (`supabase/migrations/rate_limits.sql:14-44`, grant `:44`; `src/lib/ratelimit.ts:15-27`) | C + **DB ✔ Q7** | Security | SEC-08 | **Confirmed live** — `anon_exec = true` · **Fixed 2026-12-05** (migration applied, PR #2 live) |
 | 39 | Staff handovers/returns write `vehicles` (status, mileage) and `promo_codes` (counter) directly → blocks role-aware RLS until moved into permission-checked functions (`rentals/actions.ts:221-241,434-435,519-524`, `handover/actions.ts:33`) | C | Security | VEH-00, SEC-01 | Open |
 | 40 | Payments don't record who entered them; recording payments/refunds writes no activity-log entry; refunds have no upper limit (`schema.sql:108-117`, `rentals/actions.ts:272-350`) — extends #12 | C + DB (Q12) | Money | PAY-02 (M1), PAY-01 (M2) | Open |
 | 41 | Maintenance-block date matching uses UTC date slices → off by one day around local midnight (`rentals/actions.ts:62-63`) | C | Booking | BKG-01 (interim Europe/Tirane), TIME-01 | Open |
 | 42 | Approve sends the confirmation email even when nothing changed (double click → two emails) (`requests/actions.ts:29-60`) | C | Booking | BKG-01 | Open |
 | 43 | Comment claims approve/decline run only for the owner — false, any member can (`requests/actions.ts:9-13`) | C | Security | BKG-01, SEC-02 | Open |
 | 44 | Export omits expenses, fines and deposits — conflicts with "export always available" (`export/route.ts:48,61-66`) | C | Security / Data | SEC-03, EXP-01 | Open |
-| 45 | **P0** **`rentals_no_overlap` does not exist in production** (Q9: only the primary key on `rentals`). Double bookings are prevented only by an app-level check that two simultaneous bookings can both pass. Data is clean (Q10: 0 overlaps), `btree_gist` is installed, so the protection can be added safely | **DB ✔ Q9/Q10** | Booking | BKG-00 (new, first in M1) | **Confirmed live** |
+| 45 | **P0** **`rentals_no_overlap` does not exist in production** (Q9: only the primary key on `rentals`). Double bookings are prevented only by an app-level check that two simultaneous bookings can both pass. Data is clean (Q10: 0 overlaps), `btree_gist` is installed, so the protection can be added safely | **DB ✔ Q9/Q10** | Booking | BKG-00 (new, first in M1) | **Confirmed live** · **Fixed 2026-12-05** (migration applied, PR #2 live) |
 | 46 | Deleting an owner's login account deletes their whole business and all its data (`businesses.owner_id → auth.users ON DELETE CASCADE`, Q14) | **DB ✔ Q14** | Data | DAT-01 (account closure flow, ADR-0006) | Open |
 | 47 | `trustCurrentDevice(uid)` is exported from a server-action file (`(auth)/actions.ts:55`) → may be callable from the browser with any user id, setting a trusted-device cookie for another account (attacker would still need that account's password + 2-step code) | C (exposure: APP) | Security | SEC-02 (phase A) | Investigate |
 | 48 | Marketing, loyalty, Google-review and revenue-goal saves write `businesses` with the normal client; only owners may update it and errors are unchecked → a manager's save silently does nothing (0 managers live today) | C | Security / UX | SEC-02 | Open |
@@ -59,12 +59,20 @@ Full detail: [audit review](../audit/2026-12-03-audit-review.md).
 | 51 | Onboarding lets an existing member create a second business (`onboarding/actions.ts:56-61`) — conflicts with "one business per account" (ADR-0003) | C | Security | SEC-02 | Open |
 | 52 | Extras prices are taken from the form (not recalculated on the server) | C | Money | PRC-01 | Open |
 | 53 | No ESLint config or packages exist, so `next lint` would stop at a setup prompt | C | Quality | FND-02 | Open |
+| 54 | **P1 money** `rentalDays` (`src/lib/format.ts`) counts calendar days, not 24-hour periods, despite its comment: 24 h + 1 min = 1 day; 22:00 → 09:00 two days later (35 h) = 2 days but 09:00 → 21:00 next day (36 h) = 1 day; result also depends on server time zone (#13). Late returns are under-charged | T (`format.test.ts`) | Pricing | PRC-00 / ADR-0004 | Open — product to confirm the day rule (grace period?) |
+| 55 | `paymentState` never shows a €0 rental as PAID (0/0 = UNPAID; total 0 + €5 paid = PARTIAL) | T (`format.test.ts`) | Payments | PAY-02 | Open |
+| 56 | Overpayment shows as PAID with 0 remaining — money owed back to the customer is invisible | T (`format.test.ts`) | Payments | PAY-02 | Open — product to confirm |
+| 57 | `waNumber` (`src/lib/loyalty.ts`): `00383…` becomes `383038349…` (invalid WhatsApp number); Albanian local numbers (`069…`) get Kosovo's +383 — blocks the Albania launch | T (`loyalty.test.ts`) | Marketing | BKG-00 phone normalisation (PDR-0007) | Open |
+| 58 | Win-back counts days since the last **pickup**, not return: a 3-month rental returned 5 days ago shows "95 days absent" | T (`loyalty.test.ts`) | Marketing | — | Open — product to confirm |
+| 59 | `carsReservedSoon` (`src/lib/availability.ts`) has no "soon" window: a booking a year ahead marks the car RESERVED today | T (`availability.test.ts`) | Fleet | VEH-00 / ADR-0005 | Open — product to confirm |
+| 60 | `sanitizeExtras`: a flat extra with quantity 0 is stored as qty 0 but charged as qty 1 (minor) | T (`extras.test.ts`) | Pricing | #52 fix | Open |
 
 Rows 28–44 = findings F1–F17 of the [M1 decision pack §7](../decisions/founder-decisions-m1.md)
 (2026-12-04), mapped to the backlog IDs added on 2026-12-04 (SEC-06…09, PAY-02, VEH-00, BKG-03,
 INV-01, EXP-01).
 
 Rows 47–53 come from the Technical Lead's step-2 plan (2026-12-05); row #31 already covers its F-2.
+Rows 54–60 were found by the first automatic tests (FND-02 phase 1, 2026-12-05; source "T" = test file). Each test pins today's behaviour and is marked KNOWN ISSUE.
 
 Live database checked by the founder on 2026-12-04 (queries Q0–Q21, results summarised in the
 [decision pack §5.6](../decisions/founder-decisions-m1.md)). **DB ✔ Qn** = verified live by that query.

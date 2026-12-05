@@ -13,10 +13,11 @@ Columns: ID · Item · Priority · Size · Owner(s) · Depends on · Milestone.
 | ID | Item | Pri | Size | Owner | Depends | 
 |---|---|---|---|---|---|
 | FND-00 | ~~Founder read-only DB verification~~ — **done 2026-12-04** (Q0–Q21; results in [decision pack §5.6](decisions/founder-decisions-m1.md)) | — | — | Founder | — |
-| BKG-00 | **Add the missing double-booking protection** (`rentals_no_overlap` absent live — known issue #45). Data is clean (Q10 = 0), `btree_gist` installed. Map the conflict error to a clear Albanian message everywhere. First in M1 | P0 | XS | Backend | — |
-| DAT-02 | **Add the missing `clients.deleted` column** (known issue #37) so client delete/restore, the client list and the clients report work; check the update result so failures are no longer silent | P1 | XS | Backend | — |
+| BKG-00 | ✅ **Done 2026-12-05** (PR #2; migration applied by founder) · **Add the missing double-booking protection** (`rentals_no_overlap` absent live — known issue #45). Data is clean (Q10 = 0), `btree_gist` installed. Map the conflict error to a clear Albanian message everywhere. First in M1 | P0 | XS | Backend | — |
+| DAT-02 | ✅ **Done 2026-12-05** (PR #2; migration applied by founder) · **Add the missing `clients.deleted` column** (known issue #37) so client delete/restore, the client list and the clients report work; check the update result so failures are no longer silent | P1 | XS | Backend | — |
 | FND-01 | **Schema baseline** from production dump + archive legacy SQL + replay on scratch project (ADR-0001/0002) | P0 | M | Backend, Tech Lead | FND-00 |
 | FND-02 | **Test & CI scaffold**: `npm ci`, Vitest for `src/lib`, Supabase local + pgTAP harness, GitHub Actions (typecheck/lint report-only), untrack `tsconfig.tsbuildinfo` (ADR-0008) | P1→M1 | M | QA, Tech Lead | FND-01 (for DB tests) |
+| FND-05 | **Move to a supported Next.js (15.5 or 16) + React 19.** Next 14 is end-of-life since 14.2.35 (installed 2026-12-05); open denial-of-service advisories on Server Actions/Server Components can't be fixed on 14 (TL assessment, M1-step2-plan §3.7). Team decision (orchestrator + TL, 2026-12-05): do it **before SEC-02**, because both touch every Server Action (Next 15 makes `cookies()`/`headers()` async) — doing it after would mean reworking SEC-02. TL writes the plan; CI from FND-02 is the safety net | P1 | M | Frontend + TL | FND-02 ph. 1 |
 | SEC-01 | **Role-aware RLS** replacing blanket `members_access`; `has_perm()` helper; no DELETE on financial tables; `role_permissions` owner-write only (ADR-0003, PDR-0008) | P0 | L | Backend, Tech Lead | FND-01, FND-02, PDR-0008 |
 | SEC-02 | **`authorize(permission)` guard in every Server Action**; fail closed; deterministic membership; fix `updateBusiness` false success; website actions gated | P0 | M | Backend (+Frontend for error states) | PDR-0008 |
 | SEC-03 | **Export** owner-only, complete (all tables, paged), CSV-safe, audited | P0 | S | Backend | SEC-02 |
@@ -24,7 +25,7 @@ Columns: ID · Item · Priority · Size · Owner(s) · Depends on · Milestone.
 | SEC-05 | Storage key validation for service-role deletes/signing (N1) | P1 | S | Backend | — |
 | SEC-06 | **Gate pages open to every member** (F3): dashboard money cards → `finance`; `/activity` → owner + manager; `/invoice/[id]` → `finance`; agents see only their own "collected today" once OPS-01 exists | P0 | S | Backend + Frontend | SEC-02 |
 | SEC-07 | **Personal 2-step login and trusted devices move from Settings to Profile** (F9), so turning Settings off never cuts anyone off from their own login security | P1 | S | Frontend | — |
-| SEC-08 | **Close the public rate-limit function** (F11, **confirmed live** Q7): revoke anonymous/logged-in execute on `rate_limit_hit`, server-only via service key; rate limit fails closed on error | P0 | XS–S | Backend | — |
+| SEC-08 | ✅ **Done 2026-12-05** (PR #2; migration applied by founder) · **Close the public rate-limit function** (F11, **confirmed live** Q7): revoke anonymous/logged-in execute on `rate_limit_hit`, server-only via service key; rate limit fails closed on error | P0 | XS–S | Backend | — |
 | SEC-09 | **Team screen** for PDR-0008: "Agjent qiraje" naming, six special switches, owner-only items not grantable, honest "finance off" copy, role changes in activity log (F8) — **mockup first** | P1 | M | Designer → Frontend, Backend | SEC-02 |
 | PAY-02 | **Payments record who recorded them** (`created_by`), payment/refund writes an activity-log row, refund capped at net paid (server check) — base for the cash controls in PDR-0008 (F13) | P0 | S–M | Backend | FND-01 |
 | DAT-01 | **No hard deletes**: void/cancel rentals (reason, who, when), archive cars, refunds as reversals; FKs `restrict`; online requests get a **Declined** state, never deleted (ADR-0006, PDR-0007) | P0 | M | Backend + Frontend (UI wording), Designer (confirm dialogs) | FND-01 |
@@ -45,8 +46,8 @@ green; QA report + founder sign-off.
 
 **M1 order** (updated 2026-12-05 after the live checks and the Technical Lead's
 [step-2 plan](engineering/plans/M1-step2-plan.md)):
-1. **Urgent small fixes** — SEC-08, BKG-00, DAT-02 (founder applies three files; QA verifies).
-2. **Step 2** — FND-02 phase 1 merges first (tests + CI, no database); then SEC-02 in six small PRs
+1. ✅ **Urgent small fixes** — SEC-08, BKG-00, DAT-02 — **done 2026-12-05** (migrations applied by the founder, app live via PR #2, login verified).
+2. **Step 2** — FND-02 phase 1 merges first (tests + CI, no database; ships Next.js 14.2.35 security update); then **FND-05** (supported Next.js); then SEC-02 in six small PRs
    (A–F; master-key actions first; phase E2 adds the server-side standard price that `pricing.override`
    needs and PRC-00 then reuses; phase F moves the middleware's business lookup onto the same rule);
    SEC-03; DAT-01 in two halves (2a app-only; 2b one small additive database change for cancel/void

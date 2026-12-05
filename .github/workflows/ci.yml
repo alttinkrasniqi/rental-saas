@@ -1,0 +1,132 @@
+# FND-02 phase 1 quality gate — ADR-0008, docs/engineering/plans/M1-step2-plan.md §3.4.
+# Blocking: repository guard, unit tests, and (when present) the authorize / no-financial-delete guards.
+# Report-only for now: typecheck, lint, build (they become blocking per ADR-0008 / QA-02).
+# No secrets of any kind are used here; the build gets placeholder public values only.
+# After install, every step runs even if an earlier one failed, so one red check does not hide the others.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks (guard, tests, typecheck, lint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: UTC
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+
+      # 2. Guard (blocking): merge markers, committed .env files.
+      - name: Guard — merge markers and .env files
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/check-merge-markers.mjs
+
+      # 3. Unit tests (blocking).
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+
+      # 7. Optional guards owned by other streams (S3 / S5). Blocking when the script exists;
+      #    strictness is decided inside each script.
+      - name: Guard — authorize() in every Server Action (if present)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          if [ -f scripts/check-authorize.mjs ]; then
+            node scripts/check-authorize.mjs
+          else
+            echo "scripts/check-authorize.mjs not present yet - skipped"
+          fi
+
+      - name: Guard — no deletes of financial history (if present)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          if [ -f scripts/check-no-financial-delete.mjs ]; then
+            node scripts/check-no-financial-delete.mjs
+          else
+            echo "scripts/check-no-financial-delete.mjs not present yet - skipped"
+          fi
+
+      # 4. Typecheck (report-only). The error count is the QA-02 burn-down number.
+      - name: Typecheck (report-only)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set +e
+          npm run --silent typecheck -- --pretty false > typecheck.log 2>&1
+          code=$?
+          count=$(grep -c "error TS" typecheck.log || true)
+          {
+            echo "### Typecheck (report-only)"
+            echo ""
+            echo "TypeScript errors: **${count}** (exit code ${code})"
+            echo ""
+            echo "<details><summary>First 100 lines</summary>"
+            echo ""
+            echo '```'
+            head -n 100 typecheck.log
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat typecheck.log
+          exit $code
+
+      # 5. Lint (report-only).
+      - name: Lint (report-only)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set +e
+          npm run --silent lint > lint.log 2>&1
+          code=$?
+          errors=$(grep -cE "^[0-9]+:[0-9]+ +Error:" lint.log || true)
+          warnings=$(grep -cE "^[0-9]+:[0-9]+ +Warning:" lint.log || true)
+          {
+            echo "### Lint (report-only)"
+            echo ""
+            echo "ESLint errors: **${errors}**, warnings: **${warnings}** (exit code ${code})"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat lint.log
+          exit $code
+
+      # 6. Build (report-only first; becomes blocking once green twice — ADR-0008).
+      #    Placeholder public values only; nothing here can reach a real database.
+      - name: Build (report-only)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXT_PUBLIC_APP_NAME: MenaxhoRentin
+        run: |
+          set +e
+          npx next build > build.log 2>&1
+          code=$?
+          {
+            echo "### Build (report-only)"
+            echo ""
+            echo "next build exit code: **${code}**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat build.log
+          exit $code
