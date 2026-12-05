@@ -49,7 +49,9 @@ jobs:
 
       # 7. Optional guards owned by other streams (S3 / S5). Blocking when the script exists;
       #    strictness is decided inside each script.
-      - name: Guard — authorize() in every Server Action (if present)
+      #    SEC-02: check-authorize.mjs is REPORT-ONLY until the end of SEC-02 phase E
+      #    (exits 0, writes a coverage table to the job summary); phase E adds --strict.
+      - name: Guard — authorize() in every Server Action (report-only until SEC-02 phase E)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           if [ -f scripts/check-authorize.mjs ]; then

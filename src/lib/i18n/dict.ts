@@ -1249,4 +1249,11 @@ export const SQ: Record<string, string> = {
   "Behind by {v}": "Mbrapa planit me {v}",
   "{v} to go": "edhe {v}",
   "e.g. 8000": "p.sh. 8000",
+  // SEC-02 — refused actions (PRD M1-01 AC5/AC8/AC15; NOT_FOUND / CHECK_FAILED wording: Designer to confirm)
+  "You're not allowed to do this. If you need it, ask the owner.": "Nuk ke leje për këtë veprim. Nëse të duhet, kërkoja pronarit.",
+  "Only the owner can do this.": "Këtë mund ta bëjë vetëm pronari.",
+  "This account is linked to more than one business. Contact us.": "Kjo llogari është e lidhur me më shumë se një biznes. Na kontaktoni.",
+  "Please sign in again.": "Të lutem kyçu përsëri.",
+  "This record was not found.": "Ky regjistrim nuk u gjet.",
+  "We couldn't check your access. Try again.": "S'arritëm ta kontrollojmë qasjen tënde. Provo përsëri.",
 };

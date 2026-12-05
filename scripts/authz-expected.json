@@ -1,0 +1,451 @@
+{
+  "$comment": "SEC-02 expected guard per Server Action / route — the test oracle for scripts/check-authorize.mjs (M1-step2-plan §4.5, PDR-0008). 'guard' = capability literal passed to authorize()/authorizeOrRedirect() (array = any-of). 'exempt' = no guard, with reason. 'remove' = must stop being a Server Action. Change this file only together with the plan/PDR.",
+  "files": {
+    "src/app/(app)/calendar/block-actions.ts": {
+      "createMaintenanceBlock": {
+        "guard": "cars",
+        "note": "PDR-0008 D8; assertOwns vehicles/maintenance_blocks"
+      },
+      "deleteMaintenanceBlock": {
+        "guard": "cars",
+        "note": "assertOwns maintenance_blocks"
+      }
+    },
+    "src/app/(app)/cars/[id]/page.tsx": {
+      "deleteVehicleAction": {
+        "guard": "owner",
+        "note": "removed by DAT-01 (archive only); owner until then"
+      }
+    },
+    "src/app/(app)/cars/actions.ts": {
+      "createVehicle": {
+        "guard": "cars"
+      },
+      "updateVehicle": {
+        "guard": "cars"
+      },
+      "setVehicleStatus": {
+        "guard": "cars"
+      },
+      "archiveVehicle": {
+        "guard": "cars"
+      }
+    },
+    "src/app/(app)/cars/document-actions.ts": {
+      "addVehicleDocument": {
+        "guard": "cars",
+        "note": "master key; assertOwns vehicles"
+      },
+      "removeVehicleDocument": {
+        "guard": "cars",
+        "note": "master key; assertOwns vehicles"
+      }
+    },
+    "src/app/(app)/clients/[id]/page.tsx": {
+      "softDeleteClientAction": {
+        "guard": "manager",
+        "note": "client archive: owner/manager, fixed"
+      },
+      "restoreClientAction": {
+        "guard": "manager"
+      }
+    },
+    "src/app/(app)/clients/actions.ts": {
+      "createClientRecord": {
+        "guard": [
+          "rentals",
+          "clients"
+        ]
+      },
+      "updateClientRecord": {
+        "guard": "clients"
+      }
+    },
+    "src/app/(app)/clients/document-actions.ts": {
+      "addClientDocument": {
+        "guard": [
+          "rentals",
+          "clients"
+        ],
+        "note": "master key; assertOwns clients"
+      },
+      "removeClientDocument": {
+        "guard": "manager",
+        "note": "master key; assertOwns clients"
+      }
+    },
+    "src/app/(app)/dashboard/goal-actions.ts": {
+      "setRevenueGoal": {
+        "guard": "finance.write",
+        "note": "writes businesses (F-3)"
+      }
+    },
+    "src/app/(app)/expenses/actions.ts": {
+      "addExpense": {
+        "guard": "finance.write"
+      },
+      "deleteExpense": {
+        "guard": "owner",
+        "note": "replaced by voidExpense (finance.write) in DAT-01 2b"
+      }
+    },
+    "src/app/(app)/export/route.ts": {
+      "GET": {
+        "guard": "owner",
+        "note": "SEC-03"
+      }
+    },
+    "src/app/(app)/fines/actions.ts": {
+      "addFine": {
+        "guard": "finance.write"
+      },
+      "setFineStatus": {
+        "guard": "finance.write"
+      },
+      "deleteFine": {
+        "guard": "owner",
+        "note": "replaced by voidFine (finance.write) in DAT-01 2b"
+      }
+    },
+    "src/app/(app)/invoices/actions.ts": {
+      "issueFromRegister": {
+        "guard": "finance.write"
+      }
+    },
+    "src/app/(app)/loyalty/actions.ts": {
+      "saveLoyaltySettings": {
+        "guard": "marketing",
+        "note": "writes businesses (F-3)"
+      }
+    },
+    "src/app/(app)/marketing/marketing-actions.ts": {
+      "setMarketingFeature": {
+        "guard": "marketing",
+        "note": "writes businesses (F-3)"
+      }
+    },
+    "src/app/(app)/marketing/promo-actions.ts": {
+      "createPromoCode": {
+        "guard": "marketing"
+      },
+      "deletePromoCode": {
+        "guard": "marketing"
+      },
+      "togglePromoCode": {
+        "guard": "marketing"
+      },
+      "checkPromoCode": {
+        "guard": [
+          "rentals",
+          "marketing"
+        ],
+        "note": "read; neutral result on deny"
+      }
+    },
+    "src/app/(app)/pricing/actions.ts": {
+      "createPriceRule": {
+        "guard": "marketing"
+      },
+      "deletePriceRule": {
+        "guard": "marketing"
+      }
+    },
+    "src/app/(app)/profile/actions.ts": {
+      "updateMyProfile": {
+        "guard": "member",
+        "note": "master key; writes pinned to ctx.userId + ctx.businessId"
+      },
+      "uploadAvatar": {
+        "guard": "member",
+        "note": "master key; writes pinned to ctx.userId + ctx.businessId"
+      },
+      "removeAvatar": {
+        "guard": "member",
+        "note": "master key; writes pinned to ctx.userId + ctx.businessId"
+      },
+      "changeMyPassword": {
+        "guard": "member",
+        "note": "master key; writes pinned to ctx.userId + ctx.businessId"
+      }
+    },
+    "src/app/(app)/rentals/[id]/edit/page.tsx": {
+      "updateRentalAction": {
+        "guard": "rentals",
+        "note": "+ pricing.override interim (§4.3); assertOwns rental/vehicle/client (F-2)"
+      }
+    },
+    "src/app/(app)/rentals/[id]/handover/actions.ts": {
+      "completeHandover": {
+        "guard": "rentals"
+      },
+      "updateClientDocs": {
+        "guard": "rentals"
+      },
+      "saveSignature": {
+        "guard": "rentals"
+      }
+    },
+    "src/app/(app)/rentals/[id]/page.tsx": {
+      "deleteRentalAction": {
+        "guard": "owner",
+        "note": "removed by DAT-01 (cancel with reason); owner until then"
+      }
+    },
+    "src/app/(app)/rentals/actions.ts": {
+      "createRental": {
+        "guard": "rentals",
+        "note": "+ ctx.can('payments.record') if upfront payment > 0; + §4.3"
+      },
+      "recordPayment": {
+        "guard": "payments.record"
+      },
+      "recordRefund": {
+        "guard": "payments.refund"
+      },
+      "moveDeposit": {
+        "guard": "payments.refund"
+      },
+      "markReturned": {
+        "guard": "rentals"
+      },
+      "extendRental": {
+        "guard": "rentals",
+        "note": "+ §4.3"
+      },
+      "cancelRental": {
+        "guard": "rentals",
+        "note": "reason required; + ctx.can('rentals.void') when money is on the rental"
+      }
+    },
+    "src/app/(app)/rentals/condition-actions.ts": {
+      "saveConditionDetails": {
+        "guard": "rentals",
+        "note": "master key; assertOwns rentals"
+      },
+      "addConditionPhoto": {
+        "guard": "rentals",
+        "note": "master key; assertOwns rentals"
+      },
+      "removeConditionPhoto": {
+        "guard": "rentals",
+        "note": "master key; assertOwns rentals"
+      }
+    },
+    "src/app/(app)/requests/actions.ts": {
+      "approveRequest": {
+        "guard": "requests.decide"
+      },
+      "declineRequest": {
+        "guard": "requests.decide"
+      }
+    },
+    "src/app/(app)/reviews/actions.ts": {
+      "deleteReview": {
+        "guard": "marketing"
+      }
+    },
+    "src/app/(app)/search-actions.ts": {
+      "globalSearch": {
+        "guard": [
+          "rentals",
+          "clients",
+          "cars"
+        ],
+        "note": "returns [] on deny"
+      }
+    },
+    "src/app/(app)/settings/actions.ts": {
+      "getTrustedDevices": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "revokeDevice": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "getMfaStatus": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "enrollTwoFactor": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "verifyEnroll": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "disableTwoFactor": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "revokeAllDevices": {
+        "guard": "self",
+        "note": "own account; moves to Profile in SEC-07"
+      },
+      "updateBusiness": {
+        "guard": "owner"
+      }
+    },
+    "src/app/(app)/settings/extras-actions.ts": {
+      "addExtra": {
+        "guard": "marketing",
+        "note": "moved from settings, PDR-0008"
+      },
+      "updateExtra": {
+        "guard": "marketing",
+        "note": "moved from settings, PDR-0008"
+      },
+      "deleteExtra": {
+        "guard": "marketing",
+        "note": "moved from settings, PDR-0008"
+      },
+      "addCommonExtras": {
+        "guard": "marketing",
+        "note": "moved from settings, PDR-0008"
+      }
+    },
+    "src/app/(app)/settings/review-actions.ts": {
+      "saveGoogleReview": {
+        "guard": "marketing",
+        "note": "writes businesses (F-3)"
+      }
+    },
+    "src/app/(app)/settings/staff-actions.ts": {
+      "createStaff": {
+        "guard": "owner",
+        "note": "master key"
+      },
+      "updateStaffRole": {
+        "guard": "owner",
+        "note": "master key"
+      },
+      "removeStaff": {
+        "guard": "owner",
+        "note": "master key"
+      },
+      "updateStaffPermissions": {
+        "guard": "owner",
+        "note": "master key"
+      },
+      "updateRoleDefaults": {
+        "guard": "owner",
+        "note": "master key"
+      }
+    },
+    "src/app/(app)/waitlist/actions.ts": {
+      "setLeadStatus": {
+        "guard": "clients"
+      },
+      "addManualLead": {
+        "guard": "clients"
+      },
+      "deleteLead": {
+        "guard": "clients"
+      }
+    },
+    "src/app/(app)/website/car-actions.ts": {
+      "saveCarDetails": {
+        "guard": "website",
+        "note": "master key; assertOwns vehicles"
+      }
+    },
+    "src/app/(app)/website/photos-actions.ts": {
+      "addCarPhoto": {
+        "guard": "website",
+        "note": "master key; assertOwns vehicles"
+      },
+      "removeCarPhoto": {
+        "guard": "website",
+        "note": "master key; assertOwns vehicles"
+      },
+      "makeCoverPhoto": {
+        "guard": "website",
+        "note": "master key; assertOwns vehicles"
+      },
+      "setCoverPosition": {
+        "guard": "website",
+        "note": "master key; assertOwns vehicles"
+      }
+    },
+    "src/app/(app)/website/site-actions.ts": {
+      "saveSite": {
+        "guard": "website",
+        "note": "master key; column whitelist phone/email/address (F-4)"
+      }
+    },
+    "src/app/(auth)/actions.ts": {
+      "login": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "signupStart": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "verifySignup": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "resendSignupCode": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "requestPasswordReset": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "resetWithCode": {
+        "exempt": "pre-login; rate-limited"
+      },
+      "updatePassword": {
+        "guard": "self"
+      },
+      "trustCurrentDevice": {
+        "remove": "F-1: must not be a Server Action; move to src/lib/device-trust.ts (phase B)"
+      }
+    },
+    "src/app/actions.ts": {
+      "logout": {
+        "exempt": "own session only"
+      },
+      "setLocale": {
+        "exempt": "cookie only, no data access"
+      },
+      "markWelcomeSeen": {
+        "guard": "self"
+      }
+    },
+    "src/app/invoice/[id]/actions.ts": {
+      "issueInvoice": {
+        "guard": "finance.write",
+        "note": "assertOwns rentals"
+      }
+    },
+    "src/app/onboarding/actions.ts": {
+      "createBusiness": {
+        "guard": "self",
+        "note": "master key; + refuse unless resolver returns none (F-6)"
+      }
+    },
+    "src/app/s/[slug]/actions.ts": {
+      "createOnlineReservation": {
+        "exempt": "public, anonymous; business from slug; reviewed under BKG-01/PRC-00"
+      },
+      "createLead": {
+        "exempt": "public, anonymous; business from slug; reviewed under BKG-01/PRC-00"
+      },
+      "submitReview": {
+        "exempt": "public, anonymous; business from slug; reviewed under BKG-01/PRC-00"
+      }
+    },
+    "src/app/verify-2fa/actions.ts": {
+      "verifyTwoFactor": {
+        "guard": "self"
+      }
+    },
+    "src/app/verify-device/actions.ts": {
+      "sendDeviceCode": {
+        "guard": "self"
+      },
+      "verifyDeviceCode": {
+        "guard": "self"
+      }
+    }
+  }
+}
