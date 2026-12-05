@@ -2,8 +2,13 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 import { DOCS_BUCKET, signClientDocs, type StoredDoc, type SignedDoc } from "@/lib/client-docs";
+
+// SEC-02 phase B: master-key actions. authorize() + assertOwns("clients") (RLS
+// client) run BEFORE the admin client is created. Adding a document: rentals or
+// clients section (agents add ID photos at handover); removing: owner/manager only.
 
 export type DocResult = { ok: boolean; documents?: SignedDoc[]; error?: string };
 
@@ -20,7 +25,9 @@ async function saveDocs(admin: any, clientId: string, businessId: string, docume
   await admin.from("clients").update({ documents }).eq("id", clientId).eq("business_id", businessId);
 }
 
-function fail(e: any): DocResult {
+async function fail(e: any): Promise<DocResult> {
+  const authzMsg = await actionErrorMessage(e);
+  if (authzMsg) return { ok: false, error: authzMsg };
   if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
   if (e?.message === "FORBIDDEN") return { ok: false, error: "That client was not found." };
   return { ok: false, error: e?.message || "Something went wrong." };
@@ -29,7 +36,9 @@ function fail(e: any): DocResult {
 export async function addClientDocument(clientId: string, dataUrl: string, label: string): Promise<DocResult> {
   try {
     if (!clientId || !dataUrl) return { ok: false, error: "Missing data." };
-    const business = await requireBusiness();
+    const ctx = await authorize(["rentals", "clients"], { action: "addClientDocument" });
+    await ctx.assertOwns("clients", clientId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     const existing = await ownedDocs(admin, clientId, business.id);
@@ -66,15 +75,21 @@ export async function addClientDocument(clientId: string, dataUrl: string, label
 export async function removeClientDocument(clientId: string, path: string): Promise<DocResult> {
   try {
     if (!clientId) return { ok: false, error: "Missing client." };
-    const business = await requireBusiness();
+    const ctx = await authorize("manager", { action: "removeClientDocument" });
+    await ctx.assertOwns("clients", clientId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     const existing = await ownedDocs(admin, clientId, business.id);
     const documents = existing.filter((d) => d.path !== path);
     await saveDocs(admin, clientId, business.id, documents);
 
-    // best-effort delete from storage
-    if (path) await admin.storage.from(DOCS_BUCKET).remove([path]);
+    // best-effort delete from storage — only a file that was listed on THIS
+    // client and lives under this business/client folder, never an arbitrary path.
+    const listed = !!path && existing.some((d) => d?.path === path);
+    if (listed && !path.includes("..") && path.startsWith(`${business.id}/${clientId}/`)) {
+      await admin.storage.from(DOCS_BUCKET).remove([path]);
+    }
 
     revalidatePath(`/clients/${clientId}`);
     return { ok: true, documents: await signClientDocs(documents) };

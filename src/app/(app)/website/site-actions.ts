@@ -2,20 +2,22 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 import type { SiteSettings } from "@/lib/site";
 
-// SECURITY: only the signed-in owner may save their website content. We resolve
-// the business from the session (never from a client-supplied id), then use the
-// admin client ONLY to write the two rows for THAT business id. site_settings is
-// written with the admin client because it has no RLS policy of its own yet.
+// SECURITY (SEC-02 phase B, F-4): master key → authorize("website") BEFORE the
+// admin client. The business comes from the guard (never from the browser); the
+// admin client writes ONLY site_settings for that business and ONLY the public
+// contact columns phone/email/address on businesses (documented master-key
+// exception, ADR-0003 §4). site_settings has no RLS policy of its own yet.
 export async function saveSite(
   settings: SiteSettings,
   contact: { phone: string; email: string; address: string }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const business = await requireBusiness();
-    const id = business.id;
+    const ctx = await authorize("website", { action: "saveSite" });
+    const id = ctx.businessId;
     const admin = createAdminClient();
 
     const { error: e1 } = await admin.from("site_settings").upsert({
@@ -39,6 +41,8 @@ export async function saveSite(
     revalidatePath("/website");
     return { ok: true };
   } catch (e: any) {
+    const authzMsg = await actionErrorMessage(e);
+    if (authzMsg) return { ok: false, error: authzMsg };
     if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
     return { ok: false, error: e?.message || "Save failed." };
   }

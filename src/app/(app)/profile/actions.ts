@@ -3,17 +3,33 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCurrentUser, requireBusiness } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect } from "@/lib/action-errors";
 
 export type ProfileResult = { ok?: boolean; error?: string };
 export type AvatarResult = { ok?: boolean; error?: string; url?: string };
 
+// SEC-02 phase B: master-key actions → authorize("member") BEFORE the admin
+// client; every write is pinned to user_id = ctx.userId AND business_id =
+// ctx.businessId (from the guard, never from the form).
+async function guardMember(action: string): Promise<{ ctx?: { userId: string; businessId: string }; error?: string }> {
+  try {
+    const ctx = await authorize("member", { action });
+    return { ctx: { userId: ctx.userId, businessId: ctx.businessId } };
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+}
+
 // A member edits their OWN details (name, phone, position). Scoped to the
 // current user's membership row, so no one can touch another member's data.
 export async function updateMyProfile(_prev: ProfileResult, formData: FormData): Promise<ProfileResult> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Not signed in." };
-  const business = await requireBusiness();
+  const g = await guardMember("updateMyProfile");
+  if (!g.ctx) return { error: g.error };
+  const user = { id: g.ctx.userId };
+  const business = { id: g.ctx.businessId };
 
   const name = String(formData.get("name") || "").trim();
   const phone = String(formData.get("phone") || "").trim();
@@ -37,9 +53,10 @@ export async function updateMyProfile(_prev: ProfileResult, formData: FormData):
 
 // Upload a profile photo into avatars/<uid>/… and store its public URL.
 export async function uploadAvatar(_prev: AvatarResult, formData: FormData): Promise<AvatarResult> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "Not signed in." };
-  const business = await requireBusiness();
+  const g = await guardMember("uploadAvatar");
+  if (!g.ctx) return { error: g.error };
+  const user = { id: g.ctx.userId };
+  const business = { id: g.ctx.businessId };
 
   const file = formData.get("file") as File | null;
   if (!file || typeof file === "string" || file.size === 0) return { error: "Couldn't upload the photo." };
@@ -75,9 +92,10 @@ export async function uploadAvatar(_prev: AvatarResult, formData: FormData): Pro
 
 // Remove the profile photo.
 export async function removeAvatar(): Promise<void> {
-  const user = await getCurrentUser();
-  if (!user) return;
-  const business = await requireBusiness();
+  // Button action: refusal → back to /profile with a toast (outside any try).
+  const ctx = await authorizeOrRedirect("member", "/profile", { action: "removeAvatar" });
+  const user = { id: ctx.userId };
+  const business = { id: ctx.businessId };
   const admin = createAdminClient();
   await admin
     .from("business_memberships")
@@ -94,6 +112,9 @@ export async function changeMyPassword(_prev: ProfileResult, formData: FormData)
   const confirm = String(formData.get("confirm") || "");
   if (password.length < 8) return { error: "Use at least 8 characters, with a number and an uppercase letter." };
   if (password !== confirm) return { error: "Passwords don't match." };
+
+  const g = await guardMember("changeMyPassword");
+  if (!g.ctx) return { error: g.error };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });

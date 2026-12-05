@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { trustCurrentDevice } from "../(auth)/actions";
+import { trustCurrentDevice } from "@/lib/device-trust";
 import { rateLimit, retryMessage } from "@/lib/ratelimit";
 import { logAudit } from "@/lib/audit";
 
