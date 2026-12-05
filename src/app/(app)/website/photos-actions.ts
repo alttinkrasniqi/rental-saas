@@ -2,9 +2,13 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/business";
+import { authorize, AuthzError } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 
 const BUCKET = "site";
+
+// SEC-02 phase B: master-key actions → authorize("website") + assertOwns("vehicles")
+// (RLS client) BEFORE the admin client is created.
 
 // Confirms the car exists AND belongs to the caller's business, returning its
 // current photo list. Throws "FORBIDDEN" if the car isn't theirs — so a crafted
@@ -30,7 +34,9 @@ async function savePhotos(admin: any, vehicleId: string, businessId: string, pho
 
 export type PhotoResult = { ok: boolean; photos?: string[]; error?: string };
 
-function fail(e: any): PhotoResult {
+async function fail(e: any): Promise<PhotoResult> {
+  const authzMsg = await actionErrorMessage(e);
+  if (authzMsg) return { ok: false, error: authzMsg };
   if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
   if (e?.message === "FORBIDDEN") return { ok: false, error: "That car was not found." };
   return { ok: false, error: e?.message || "Something went wrong." };
@@ -39,7 +45,9 @@ function fail(e: any): PhotoResult {
 export async function addCarPhoto(vehicleId: string, dataUrl: string): Promise<PhotoResult> {
   try {
     if (!vehicleId || !dataUrl) return { ok: false, error: "Missing data." };
-    const business = await requireBusiness();
+    const ctx = await authorize("website", { action: "addCarPhoto" });
+    await ctx.assertOwns("vehicles", vehicleId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     // Verify ownership before doing any work / upload.
@@ -80,7 +88,9 @@ export async function addCarPhoto(vehicleId: string, dataUrl: string): Promise<P
 export async function removeCarPhoto(vehicleId: string, url: string): Promise<PhotoResult> {
   try {
     if (!vehicleId) return { ok: false, error: "Missing car." };
-    const business = await requireBusiness();
+    const ctx = await authorize("website", { action: "removeCarPhoto" });
+    await ctx.assertOwns("vehicles", vehicleId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     const existing = await ownedPhotos(admin, vehicleId, business.id);
@@ -97,12 +107,16 @@ export async function removeCarPhoto(vehicleId: string, url: string): Promise<Ph
       await savePhotos(admin, vehicleId, business.id, photos);
     }
 
-    // best-effort delete from storage
+    // best-effort delete from storage — only a photo that was listed on THIS car
+    // and lives under its folder, never an arbitrary file in the shared public
+    // bucket (other businesses' logos and car photos live there too).
     const marker = `/object/public/${BUCKET}/`;
-    const idx = url.indexOf(marker);
-    if (idx !== -1) {
+    const idx = typeof url === "string" ? url.indexOf(marker) : -1;
+    if (idx !== -1 && existing.includes(url)) {
       const key = url.slice(idx + marker.length);
-      await admin.storage.from(BUCKET).remove([key]);
+      if (key.startsWith(`cars/${vehicleId}/`) && !key.includes("..")) {
+        await admin.storage.from(BUCKET).remove([key]);
+      }
     }
 
     revalidatePath("/website");
@@ -118,10 +132,14 @@ export async function removeCarPhoto(vehicleId: string, url: string): Promise<Ph
 export async function makeCoverPhoto(vehicleId: string, url: string): Promise<PhotoResult> {
   try {
     if (!vehicleId) return { ok: false, error: "Missing car." };
-    const business = await requireBusiness();
+    const ctx = await authorize("website", { action: "makeCoverPhoto" });
+    await ctx.assertOwns("vehicles", vehicleId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     let photos = await ownedPhotos(admin, vehicleId, business.id);
+    // Only a photo already on this car can become its cover (never a URL from the browser).
+    if (!photos.includes(url)) throw new AuthzError("NOT_FOUND");
     photos = [url, ...photos.filter((u) => u !== url)];
     // New cover → reset the focal point to centered.
     await admin
@@ -145,7 +163,9 @@ export async function makeCoverPhoto(vehicleId: string, url: string): Promise<Ph
 export async function setCoverPosition(vehicleId: string, position: string): Promise<PhotoResult> {
   try {
     if (!vehicleId) return { ok: false, error: "Missing car." };
-    const business = await requireBusiness();
+    const ctx = await authorize("website", { action: "setCoverPosition" });
+    await ctx.assertOwns("vehicles", vehicleId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     const { data } = await admin.from("vehicles").select("business_id").eq("id", vehicleId).maybeSingle();

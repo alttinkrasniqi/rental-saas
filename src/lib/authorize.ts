@@ -82,12 +82,18 @@ async function deny(code: AuthzCode, caps: readonly unknown[], action: string, s
   const businessId = snap.tenant?.kind === "one" ? snap.tenant.businessId : null;
   console.warn("[authz]", { action, cap: caps.join("|"), code, role, businessId });
   if ((code === "FORBIDDEN" || code === "OWNER_ONLY") && snap.userId && businessId) {
-    await logAudit({
-      action: "permission_denied",
-      userId: snap.userId,
-      businessId,
-      metadata: { action, capability: caps.join("|"), code },
-    });
+    // QA D-3: a failing activity-log write must not change the refusal code
+    // (FORBIDDEN would otherwise surface as CHECK_FAILED). Still refused either way.
+    try {
+      await logAudit({
+        action: "permission_denied",
+        userId: snap.userId,
+        businessId,
+        metadata: { action, capability: caps.join("|"), code },
+      });
+    } catch {
+      console.warn("[authz]", { action, code, audit: "write_failed" });
+    }
   }
   throw new AuthzError(code);
 }

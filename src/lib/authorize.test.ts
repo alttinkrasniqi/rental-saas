@@ -311,8 +311,8 @@ describe("QA adversarial — authorize()", () => {
       err = e;
     }
     expect(isAuthzError(err)).toBe(true);
-    // Still refused; note: the code degrades to CHECK_FAILED (see QA report D-3).
-    expect(["FORBIDDEN", "CHECK_FAILED"]).toContain((err as AuthzError).code);
+    // Still refused, and since phase B (QA D-3 fixed) the code stays FORBIDDEN.
+    expect((err as AuthzError).code).toBe("FORBIDDEN");
   });
 
   it("no user id, email or record id in any console.warn (deny + assertOwns paths)", async () => {

@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authorize, isAuthzError } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 
 export type OnboardingState = { error?: string };
 
@@ -46,6 +48,23 @@ export async function createBusiness(
   const email = String(formData.get("email") || "").trim() || null;
 
   if (!name) return { error: "Shkruaj emrin e biznesit." };
+
+  // SEC-02 phase B: master key below (slug lookup, owner membership) → the
+  // signed-in user is checked first. Refusals: signed out → /login; an account
+  // linked to more than one business → message. (Refusing users who already
+  // belong to a business — F-6 — is phase C.)
+  let signedOut = false;
+  try {
+    await authorize("self", { action: "createBusiness" });
+  } catch (e) {
+    if (isAuthzError(e) && e.code === "UNAUTHENTICATED") signedOut = true;
+    else {
+      const error = await actionErrorMessage(e);
+      if (error) return { error };
+      throw e;
+    }
+  }
+  if (signedOut) redirect("/login");
 
   const supabase = await createClient();
   const {

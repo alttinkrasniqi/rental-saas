@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getBusiness, getCurrentRole, getCurrentUser, getRoleDefaults } from "@/lib/business";
+import { getRoleDefaults } from "@/lib/business";
+import { authorize, isAuthzError, type AuthzContext } from "@/lib/authorize";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getT } from "@/lib/i18n/server";
@@ -10,12 +11,21 @@ export const dynamic = "force-dynamic";
 
 export default async function TeamPage() {
   const t = await getT();
-  const business = await getBusiness();
-  if (!business) redirect("/onboarding");
-  const role = await getCurrentRole();
-  if (role !== "owner") redirect("/dashboard");
 
-  const user = await getCurrentUser();
+  // SEC-02 phase B: this page reads members' sign-in data with the master key,
+  // so the owner check runs first (redirects happen outside the try).
+  let ctx: AuthzContext | null = null;
+  let target = "/dashboard";
+  try {
+    ctx = await authorize("owner", { action: "teamPage" });
+  } catch (e) {
+    if (!isAuthzError(e)) throw e;
+    target = e.code === "UNAUTHENTICATED" ? "/login" : e.code === "NO_BUSINESS" ? "/onboarding" : "/dashboard";
+  }
+  if (!ctx) redirect(target);
+  const business = ctx.business;
+  const user = { id: ctx.userId };
+
   const supabase = await createClient();
   const { data } = await supabase
     .from("business_memberships")

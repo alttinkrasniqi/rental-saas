@@ -2,7 +2,8 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 
 export type CarDetails = {
   year: number | null;
@@ -15,16 +16,17 @@ export type CarDetails = {
   description: string | null;
 };
 
-// SECURITY: only the signed-in owner may edit a car, and only a car that
-// belongs to THEIR business (scoped by the session's business id, not a
-// client-supplied one).
+// SECURITY (SEC-02 phase B): master key → authorize("website") + assertOwns("vehicles")
+// (RLS client) BEFORE the admin client; the write is also pinned to ctx.businessId.
 export async function saveCarDetails(
   vehicleId: string,
   d: CarDetails
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     if (!vehicleId) return { ok: false, error: "Missing car." };
-    const business = await requireBusiness();
+    const ctx = await authorize("website", { action: "saveCarDetails" });
+    await ctx.assertOwns("vehicles", vehicleId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
 
     const { data: updated, error } = await admin
@@ -50,6 +52,8 @@ export async function saveCarDetails(
     revalidatePath("/website");
     return { ok: true };
   } catch (e: any) {
+    const authzMsg = await actionErrorMessage(e);
+    if (authzMsg) return { ok: false, error: authzMsg };
     if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
     return { ok: false, error: e?.message || "Save failed." };
   }

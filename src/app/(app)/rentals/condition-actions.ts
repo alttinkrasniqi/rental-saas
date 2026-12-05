@@ -2,28 +2,24 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { requireBusiness } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
 
 const BUCKET = "site";
 export type Phase = "pickup" | "return";
 export type ConditionResult = { ok: boolean; photos?: string[]; error?: string };
 
-function fail(e: any): ConditionResult {
+async function fail(e: any): Promise<ConditionResult> {
+  const authzMsg = await actionErrorMessage(e);
+  if (authzMsg) return { ok: false, error: authzMsg };
   if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
   if (e?.message === "FORBIDDEN") return { ok: false, error: "That rental was not found." };
   return { ok: false, error: e?.message || "Something went wrong." };
 }
 
-// Confirms the rental belongs to the caller's business before any write — so a
-// crafted call can't touch another business's rental (SEC-01).
-async function assertOwnRental(admin: any, rentalId: string, businessId: string) {
-  const { data } = await admin
-    .from("rentals")
-    .select("id, business_id")
-    .eq("id", rentalId)
-    .maybeSingle();
-  if (!data || data.business_id !== businessId) throw new Error("FORBIDDEN");
-}
+// SEC-02 phase B: master-key actions. authorize("rentals") + assertOwns("rentals")
+// (RLS client: the rental is in the caller's business AND visible to them) run
+// BEFORE the admin client is created. Replaces the old local assertOwnRental.
 
 async function getRow(admin: any, rentalId: string, phase: Phase) {
   const { data } = await admin
@@ -48,9 +44,10 @@ export async function saveConditionDetails(
 ): Promise<ConditionResult> {
   try {
     if (!rentalId || (phase !== "pickup" && phase !== "return")) return { ok: false, error: "Missing data." };
-    const business = await requireBusiness();
+    const ctx = await authorize("rentals", { action: "saveConditionDetails" });
+    await ctx.assertOwns("rentals", rentalId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
-    await assertOwnRental(admin, rentalId, business.id);
 
     const existing = await getRow(admin, rentalId, phase);
     const patch = {
@@ -87,9 +84,10 @@ export async function addConditionPhoto(
 ): Promise<ConditionResult> {
   try {
     if (!rentalId || !dataUrl || (phase !== "pickup" && phase !== "return")) return { ok: false, error: "Missing data." };
-    const business = await requireBusiness();
+    const ctx = await authorize("rentals", { action: "addConditionPhoto" });
+    await ctx.assertOwns("rentals", rentalId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
-    await assertOwnRental(admin, rentalId, business.id);
 
     const existing = await photosOf(admin, rentalId, phase);
 
@@ -136,10 +134,11 @@ export async function removeConditionPhoto(
   url: string
 ): Promise<ConditionResult> {
   try {
-    if (!rentalId || !url) return { ok: false, error: "Missing data." };
-    const business = await requireBusiness();
+    if (!rentalId || !url || (phase !== "pickup" && phase !== "return")) return { ok: false, error: "Missing data." };
+    const ctx = await authorize("rentals", { action: "removeConditionPhoto" });
+    await ctx.assertOwns("rentals", rentalId);
+    const business = { id: ctx.businessId };
     const admin = createAdminClient();
-    await assertOwnRental(admin, rentalId, business.id);
 
     const existing = await photosOf(admin, rentalId, phase);
     const photos = existing.filter((u) => u !== url);
@@ -149,12 +148,16 @@ export async function removeConditionPhoto(
       await admin.from("rental_conditions").update({ photos, updated_at: new Date().toISOString() }).eq("id", row.id);
     }
 
-    // best-effort delete from storage
+    // best-effort delete from storage — only a photo that was listed on THIS
+    // rental's report and lives under its folder, never an arbitrary file in the
+    // shared public bucket (other businesses' logos and car photos live there too).
     const marker = `/object/public/${BUCKET}/`;
     const idx = url.indexOf(marker);
-    if (idx !== -1) {
+    if (idx !== -1 && existing.includes(url)) {
       const key = url.slice(idx + marker.length);
-      await admin.storage.from(BUCKET).remove([key]);
+      if (key.startsWith(`conditions/${rentalId}/`) && !key.includes("..")) {
+        await admin.storage.from(BUCKET).remove([key]);
+      }
     }
 
     revalidatePath(`/rentals/${rentalId}`);

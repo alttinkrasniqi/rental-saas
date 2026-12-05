@@ -3,10 +3,15 @@
 import { randomInt } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireBusiness, requireRole } from "@/lib/business";
+import { authorize } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect } from "@/lib/action-errors";
 import { PERMISSIONS } from "@/lib/permissions";
 
 export type StaffResult = { ok?: boolean; error?: string; tempPassword?: string; email?: string };
+
+// SEC-02 phase B: master-key actions → authorize("owner") BEFORE the admin client;
+// every write is pinned to ctx.businessId. (Last-owner rule, owner-only keys and
+// before/after logging come in phase C.)
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -30,12 +35,16 @@ function genPassword(): string {
 
 // Owner adds a staff member: creates their login (temp password) + a membership.
 export async function createStaff(_prev: StaffResult, formData: FormData): Promise<StaffResult> {
+  let business: { id: string };
   try {
-    await requireRole(["owner"]);
-  } catch {
-    return { error: "Only the owner can add staff." };
+    const ctx = await authorize("owner", { action: "createStaff" });
+    business = { id: ctx.businessId };
+  } catch (e) {
+    if ((e as any)?.code === "OWNER_ONLY") return { error: "Only the owner can add staff." };
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
   }
-  const business = await requireBusiness();
   const name = String(formData.get("name") || "").trim();
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const phone = String(formData.get("phone") || "").trim();
@@ -78,8 +87,8 @@ export async function createStaff(_prev: StaffResult, formData: FormData): Promi
 
 // Change a member's role (never an owner).
 export async function updateStaffRole(formData: FormData) {
-  await requireRole(["owner"]);
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateStaffRole" });
+  const business = { id: ctx.businessId };
   const membershipId = String(formData.get("membership_id") || "");
   const role = String(formData.get("role") || "");
   if (!membershipId || (role !== "manager" && role !== "staff")) return;
@@ -95,8 +104,8 @@ export async function updateStaffRole(formData: FormData) {
 
 // Remove a member (never an owner). Keeps the auth account; just revokes access.
 export async function removeStaff(formData: FormData) {
-  await requireRole(["owner"]);
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("owner", "/team", { action: "removeStaff" });
+  const business = { id: ctx.businessId };
   const membershipId = String(formData.get("membership_id") || "");
   if (!membershipId) return;
   const admin = createAdminClient();
@@ -111,8 +120,8 @@ export async function removeStaff(formData: FormData) {
 
 // Owner sets exactly what a member can access (checkbox map).
 export async function updateStaffPermissions(formData: FormData) {
-  await requireRole(["owner"]);
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateStaffPermissions" });
+  const business = { id: ctx.businessId };
   const membershipId = String(formData.get("membership_id") || "");
   if (!membershipId) return;
   const perms: Record<string, boolean> = {};
@@ -131,8 +140,8 @@ export async function updateStaffPermissions(formData: FormData) {
 // everyone in that role unless a member has a per-person override). Owner is
 // always full access; Team & billing stays owner-only, so neither is editable.
 export async function updateRoleDefaults(formData: FormData) {
-  await requireRole(["owner"]);
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("owner", "/team", { action: "updateRoleDefaults" });
+  const business = { id: ctx.businessId };
   const build = (prefix: string) => {
     const p: Record<string, boolean> = {};
     for (const k of PERMISSIONS) p[k] = formData.get(`${prefix}_${k}`) === "on";
