@@ -70,11 +70,16 @@ export function RentalsList({
   currency,
   initialFilter,
   initialCar,
+  canRecordPayment = false,
+  canInvoice = false,
 }: {
   rentals: any[];
   currency: string;
   initialFilter?: FilterValue;
   initialCar?: string;
+  // AC13 / D1 (server-computed, display only).
+  canRecordPayment?: boolean;
+  canInvoice?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -417,15 +422,19 @@ export function RentalsList({
                       {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />} {t("Mark returned")}
                     </button>
                   )}
-                  <Link href={`/rentals/${r.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
-                    {t("Record payment")}
-                  </Link>
+                  {canRecordPayment && (
+                    <Link href={`/rentals/${r.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
+                      {t("Record payment")}
+                    </Link>
+                  )}
                   <Link href={`/contract/${r.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
                     <FileText className="h-4 w-4" /> {t("Kontrata")}
                   </Link>
-                  <Link href={`/invoice/${r.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
-                    <Receipt className="h-4 w-4" /> {t("Fatura")}
-                  </Link>
+                  {canInvoice && (
+                    <Link href={`/invoice/${r.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
+                      <Receipt className="h-4 w-4" /> {t("Fatura")}
+                    </Link>
+                  )}
                 </div>
               </div>
             </aside>

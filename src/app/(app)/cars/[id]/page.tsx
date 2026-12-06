@@ -18,6 +18,7 @@ import { getT } from "@/lib/i18n/server";
 import { VehicleDocuments } from "@/components/vehicle-documents";
 import { signVehicleDocs } from "@/lib/vehicle-docs";
 import { cn } from "@/lib/utils";
+import { getPageCaps } from "@/lib/page-caps";
 
 // Permanently delete a car. Because rentals reference the car, we remove the
 // car's rentals (and their payments) first, then the car itself.
@@ -53,6 +54,8 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
   const params = await props.params;
   const t = await getT();
   const business = await getBusiness();
+  // AC13 / D1: display only — each action re-checks with authorize().
+  const { can } = await getPageCaps();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
 
@@ -125,8 +128,8 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label={t("Revenue collected")} value={formatMoney(revenue, currency)} />
+      <div className={cn("grid gap-3", can.finance ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {can.finance && <StatCard label={t("Revenue collected")} value={formatMoney(revenue, currency)} />}
         <StatCard label={t("Total rental days")} value={String(totalDays)} />
         <StatCard label={t("Daily price")} value={`${formatMoney(vehicle.daily_price_cents, currency)}${t("/day")}`} />
       </div>
@@ -170,9 +173,9 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
             <CardTitle>{t("Current & upcoming")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {current && <RentalRow r={current} currency={currency} t={t} />}
+            {current && <RentalRow r={current} currency={currency} t={t} link={can.rentals} />}
             {upcoming.map((r) => (
-              <RentalRow key={r.id} r={r} currency={currency} t={t} />
+              <RentalRow key={r.id} r={r} currency={currency} t={t} link={can.rentals} />
             ))}
             {!current && upcoming.length === 0 && (
               <p className="text-sm text-muted-foreground">{t("No current or upcoming rentals.")}</p>
@@ -216,7 +219,7 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
           {history.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No past rentals yet.")}</p>
           ) : (
-            history.map((r) => <RentalRow key={r.id} r={r} currency={currency} t={t} />)
+            history.map((r) => <RentalRow key={r.id} r={r} currency={currency} t={t} link={can.rentals} />)
           )}
         </CardContent>
       </Card>
@@ -230,6 +233,7 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
         >
           {t("Archive this car")}
         </ConfirmButton>
+        {can.owner && (
         <ConfirmButton
           action={deleteVehicleAction}
           id={vehicle.id}
@@ -238,6 +242,7 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
         >
           {t("Delete permanently")}
         </ConfirmButton>
+        )}
       </div>
     </div>
   );
@@ -254,12 +259,9 @@ function StatCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RentalRow({ r, currency, t }: { r: any; currency: string; t: (k: string, v?: Record<string, string | number>) => string }) {
-  return (
-    <Link
-      href={`/rentals/${r.id}`}
-      className="flex items-center justify-between gap-3 rounded-md border border-border p-3 hover:bg-muted"
-    >
+function RentalRow({ r, currency, t, link = true }: { r: any; currency: string; t: (k: string, v?: Record<string, string | number>) => string; link?: boolean }) {
+  const body = (
+    <>
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{r.client?.full_name ?? t("Client")}</p>
         <p className="text-xs text-muted-foreground">
@@ -270,6 +272,18 @@ function RentalRow({ r, currency, t }: { r: any; currency: string; t: (k: string
         <PaymentStatusBadge paid_cents={r.paid_cents} total_cents={r.total_cents} />
         <RentalStatusBadge status={r.status} />
       </div>
+    </>
+  );
+  // No link into Rentals for someone without that section (D1).
+  if (!link) {
+    return <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">{body}</div>;
+  }
+  return (
+    <Link
+      href={`/rentals/${r.id}`}
+      className="flex items-center justify-between gap-3 rounded-md border border-border p-3 hover:bg-muted"
+    >
+      {body}
     </Link>
   );
 }

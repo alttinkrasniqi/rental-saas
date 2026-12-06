@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Store, ReceiptText, Wallet } from "lucide-react";
+import { Store, ReceiptText, Wallet, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -10,20 +10,28 @@ import { updateBusiness, type SettingsState } from "./actions";
 import type { Business } from "@/lib/types";
 import { useT } from "@/lib/i18n/provider";
 import { keepValues } from "@/components/keep-form-values";
+import { LockLine } from "@/components/lock-line";
 
-export function SettingsForm({ business }: { business: Business }) {
+// `readOnly` (AC13 / D1b, PDR-0008: business identity is owner-only): the
+// details stay visible but locked; updateBusiness refuses non-owners anyway.
+export function SettingsForm({ business, readOnly = false }: { business: Business; readOnly?: boolean }) {
   const t = useT();
   const [state, formAction] = useActionState(updateBusiness, {} as SettingsState);
 
   return (
     <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
+      {readOnly && <LockLine>{t("Only the owner can change the business details.")}</LockLine>}
+      <fieldset disabled={readOnly} className="min-w-0 space-y-5">
       <div className="rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex items-start gap-3 p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Store className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-base font-semibold tracking-tight">{t("Business profile")}</h3>
+            <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
+              {t("Business profile")}
+              {readOnly && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+            </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">{t("Name, contact and currency used across the app.")}</p>
           </div>
         </div>
@@ -131,6 +139,9 @@ export function SettingsForm({ business }: { business: Business }) {
         </div>
       </div>
 
+      </fieldset>
+
+      {!readOnly && (
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton>{t("Save changes")}</SubmitButton>
         {state.error && (
@@ -140,6 +151,7 @@ export function SettingsForm({ business }: { business: Business }) {
           <p className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-sm font-medium text-emerald-700">{t("Saved.")}</p>
         )}
       </div>
+      )}
     </form>
   );
 }

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 import { HandoverWizard } from "./handover-wizard";
 import type { Cond } from "@/components/rental-condition";
 
@@ -78,6 +79,7 @@ export default async function HandoverPage(
         ret={toCond("return")}
         currency={currency}
         totalCents={r.total_cents ?? 0}
+        canInvoice={(await getPageCaps()).can.finance}
         paidCents={r.paid_cents ?? 0}
         remaining={remaining}
         depositsEnabled={depositsEnabled}

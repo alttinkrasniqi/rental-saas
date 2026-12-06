@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_TREE, isGroup, type NavItem, type NavGroup } from "@/lib/nav";
-import { requiredPermissionForPath } from "@/lib/permissions";
+import { capabilityForPath } from "@/lib/authz";
 import { useT } from "@/lib/i18n/provider";
 
 // Shared nav body for the desktop sidebar and the mobile drawer. Renders the
@@ -29,12 +29,13 @@ export function NavLinks({
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const pad = dense ? "py-2" : "py-2.5";
 
-  const allowSet = allowed ? new Set(allowed) : null;
+  // Same path → capability rule as the proxy (authz.ts capabilityForPath;
+  // Calendar = Rentals). `allowed` = sections the server allows (layout).
+  const allowSet = new Set(allowed ?? []);
   const can = (href: string) => {
-    const need = requiredPermissionForPath(href);
+    const need = capabilityForPath(href);
     if (!need) return true;
     if (need === "owner") return !!isOwner;
-    if (!allowSet) return true; // undefined -> show all (owner / pre-migration)
     return allowSet.has(need);
   };
 

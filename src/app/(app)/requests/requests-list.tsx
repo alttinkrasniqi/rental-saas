@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { approveRequest, declineRequest } from "./actions";
 import { useT } from "@/lib/i18n/provider";
@@ -26,7 +27,7 @@ function dmy(s: string) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
-export function RequestsList({ items: initial }: { items: Item[] }) {
+export function RequestsList({ items: initial, canDecide = false }: { items: Item[]; canDecide?: boolean }) {
   const t = useT();
   const [items, setItems] = useState<Item[]>(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -79,21 +80,29 @@ export function RequestsList({ items: initial }: { items: Item[] }) {
                   {t("WhatsApp")}
                 </a>
               )}
-              <button
-                onClick={() => act(i.id, "decline")}
-                disabled={busy === i.id}
-                className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:bg-red-950/40 disabled:opacity-50"
-              >
-                {t("Decline")}
-              </button>
-              <button
-                onClick={() => act(i.id, "approve")}
-                disabled={busy === i.id}
-                className="rounded-lg px-4 py-2 text-sm font-bold text-foreground disabled:opacity-50"
-                style={{ background: Y }}
-              >
-                {busy === i.id ? "…" : t("Approve")}
-              </button>
+              {canDecide ? (
+              <>
+                <button
+                  onClick={() => act(i.id, "decline")}
+                  disabled={busy === i.id}
+                  className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:bg-red-950/40 disabled:opacity-50"
+                >
+                  {t("Decline")}
+                </button>
+                <button
+                  onClick={() => act(i.id, "approve")}
+                  disabled={busy === i.id}
+                  className="rounded-lg px-4 py-2 text-sm font-bold text-foreground disabled:opacity-50"
+                  style={{ background: Y }}
+                >
+                  {busy === i.id ? "…" : t("Approve")}
+                </button>
+              </>
+              ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("Approving or declining is done by the owner or a manager.")}
+              </p>
+              )}
             </div>
           </div>
         </div>

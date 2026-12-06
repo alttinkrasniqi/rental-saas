@@ -24,6 +24,7 @@ import {
   SWITCH_PARENT,
   ROLE_SECTION_DEFAULTS,
   ROLE_SWITCH_DEFAULTS,
+  requiredPermissionForPath,
   type Section,
   type Switch,
 } from "./permissions";
@@ -231,4 +232,40 @@ export function decideAny(t: Tenant, caps: readonly Capability[], roleDefaults: 
   const order: AuthzCode[] = ["UNAUTHENTICATED", "AMBIGUOUS_MEMBERSHIP", "NO_BUSINESS", "CHECK_FAILED", "FORBIDDEN", "OWNER_ONLY", "NOT_FOUND"];
   denials.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
   return denials[0];
+}
+
+// ---------------------------------------------------------------------------
+// Page navigation (SEC-02 phase F, ADR-0003 §5): the session proxy asks the
+// SAME question as authorize(), so a page opens exactly when its actions would
+// be allowed.
+
+/**
+ * The capability a back-office path needs, or null when the path is not a
+ * gated section (dashboard, profile, …; the page/action checks itself).
+ * Same path table as the nav (`requiredPermissionForPath`); `calendar` maps to
+ * `rentals` because Calendar = Rentals on the server (PRD AC32).
+ */
+export function capabilityForPath(path: string): Capability | null {
+  if (typeof path !== "string") return null;
+  const p = requiredPermissionForPath(path);
+  if (p === null) return null;
+  if (p === "calendar") return "rentals";
+  return p; // "owner" or a Section
+}
+
+export type PathAccess =
+  | { allow: true }
+  // `to` is always a page the proxy never gates, so a refusal can't loop:
+  // /onboarding for "no business yet", /dashboard otherwise (the app layout
+  // there shows the "linked to more than one business" / "couldn't check"
+  // message when the tenant itself is the problem).
+  | { allow: false; code: AuthzCode; to: "/dashboard" | "/onboarding" };
+
+/** Pure: may this tenant open `path`? Fails closed. */
+export function decidePath(path: string, t: Tenant, roleDefaults: unknown): PathAccess {
+  const cap = capabilityForPath(path);
+  if (cap === null) return { allow: true };
+  const d = decide(t, cap, roleDefaults);
+  if (d.ok) return { allow: true };
+  return { allow: false, code: d.code, to: d.code === "NO_BUSINESS" ? "/onboarding" : "/dashboard" };
 }

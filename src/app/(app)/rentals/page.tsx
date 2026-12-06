@@ -10,6 +10,7 @@ import { RentalsList } from "./rentals-list";
 import { RentalRequests } from "./rental-requests";
 import { toDate, remainingCents, effectiveStatus } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 import type { RentalStatus } from "@/lib/types";
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
@@ -22,6 +23,7 @@ export default async function RentalsPage(
 ) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const supabase = await createClient();
   const now = new Date();
@@ -116,7 +118,7 @@ export default async function RentalsPage(
         action={{ href: "/rentals/new", label: t("New rental") }}
       />
 
-      <RentalRequests items={pendingRequests} />
+      <RentalRequests items={pendingRequests} canDecide={can["requests.decide"]} />
 
       {banner && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
@@ -139,7 +141,14 @@ export default async function RentalsPage(
           action={banner ? { href: "/rentals", label: t("Clear filter") } : { href: "/rentals/new", label: t("New rental") }}
         />
       ) : (
-        <RentalsList rentals={rentals} currency={business?.currency ?? "EUR"} initialFilter={initialFilter} initialCar={carId} />
+        <RentalsList
+          rentals={rentals}
+          currency={business?.currency ?? "EUR"}
+          initialFilter={initialFilter}
+          initialCar={carId}
+          canRecordPayment={can["payments.record"]}
+          canInvoice={can.finance}
+        />
       )}
     </div>
   );

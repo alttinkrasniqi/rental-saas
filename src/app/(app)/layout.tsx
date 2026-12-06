@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { getAppContext, getRoleDefaults } from "@/lib/business";
-import { effectivePermissions, PERMISSIONS } from "@/lib/permissions";
+import { getAppContext } from "@/lib/business";
+import { SECTIONS } from "@/lib/permissions";
+import { getPageCaps } from "@/lib/page-caps";
 import { createClient } from "@/lib/supabase/server";
 import { Sidebar } from "@/components/nav/sidebar";
 import { BottomNav } from "@/components/nav/bottom-nav";
@@ -51,11 +52,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .neq("status", "CANCELLED");
   const badges = { "/rentals": count ?? 0 };
 
-  const membership = app.role ? { role: app.role, permissions: app.permissions as any } : null;
-  const roleDefaults = await getRoleDefaults(business.id);
-  const eff = membership ? effectivePermissions(membership.role, membership.permissions, roleDefaults) : null;
-  const allowed = eff ? PERMISSIONS.filter((k) => eff[k]) : [...PERMISSIONS];
-  const isOwner = !membership || membership.role === "owner";
+  // PRD M1-01 AC13 / design D1: the nav shows exactly the sections the server
+  // allows (same decision as authorize() and the proxy; the nav maps
+  // /calendar to Rentals via capabilityForPath, AC32). Fails
+  // closed: if the check can't be made, only the always-open pages show.
+  const caps = await getPageCaps();
+  const allowed = SECTIONS.filter((k) => caps.can[k]);
+  const isOwner = caps.can.owner;
 
   return (
     <LocaleProvider locale={locale}>

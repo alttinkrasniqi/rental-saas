@@ -16,6 +16,8 @@ export default async function NewRentalPage(
   const supabase = await createClient();
   // SEC-02 E2: without `pricing.override` the price is shown read-only (M1-01 mockup 3b).
   const canOverride = await currentUserCan("pricing.override");
+  // QA SEC-02-F D-3: deposit / upfront payment needs payments.record.
+  const canRecordPayment = await currentUserCan("payments.record");
 
   const [{ data: cars }, { data: clients }, { data: bookings }, { data: rules }, { data: extras }] = await Promise.all([
     supabase
@@ -63,6 +65,7 @@ export default async function NewRentalPage(
         presetPickupDate={searchParams.date}
         presetReturnDate={searchParams.return}
         canOverride={canOverride}
+        canRecordPayment={canRecordPayment}
       />
     </div>
   );

@@ -7,12 +7,14 @@ import { CarsList } from "./cars-list";
 import type { Vehicle } from "@/lib/types";
 import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 
 const CAR_STATUSES = ["AVAILABLE", "RENTED", "RESERVED", "MAINTENANCE", "UNAVAILABLE"];
 
 export default async function CarsPage(props: { searchParams: Promise<{ status?: string }> }) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const supabase = await createClient();
   const initialStatus = CAR_STATUSES.includes(searchParams.status || "") ? (searchParams.status as any) : undefined;
@@ -50,7 +52,7 @@ export default async function CarsPage(props: { searchParams: Promise<{ status?:
           action={{ href: "/cars/new", label: t("Add car") }}
         />
       ) : (
-        <CarsList vehicles={vehicles} currency={business?.currency ?? "EUR"} initialStatus={initialStatus} />
+        <CarsList vehicles={vehicles} currency={business?.currency ?? "EUR"} initialStatus={initialStatus} canRentals={can.rentals} />
       )}
     </div>
   );
