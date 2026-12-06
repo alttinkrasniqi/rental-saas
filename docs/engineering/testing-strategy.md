@@ -1,9 +1,29 @@
 # Testing strategy
 
-**Current state (verified 2026-12-03):** no test runner, no test files, no CI (`.github/` absent),
-`next.config.mjs` ignores TypeScript and ESLint errors at build. The local `node_modules` is
-incomplete (no `.bin`), so nothing can be run locally until `npm ci` is done. Note: running `tsc`
-rewrites the tracked `tsconfig.tsbuildinfo` — untrack it or restore it after local checks.
+**Current state (2026-12-06):** Vitest unit tests for `src/lib` and repository guards run in
+`.github/workflows/ci.yml` (FND-02 phase 1). `.github/workflows/db.yml` rebuilds the schema from
+`supabase/migrations/` and compares it with production (FND-01, blocking), then runs the **database
+tests** below (FND-02 phase 2, PR 3.1 — **report-only** until 3 green runs; PR 3.2 makes them
+blocking). No end-to-end tests yet. (History: on 2026-12-03 there were no tests and no CI.)
+
+## Database tests (FND-02 phase 2) — how they work
+
+- **Seed** `supabase/tests-seed/` (never a migration, never production): `00_guard` refuses to run if
+  any business slug is not `test-…` or any auth user is not `@example.test`; `10_helpers` creates
+  schema `tests` (impersonation `tests.act_as()`, `tests.probe()` = run one statement as an actor and
+  roll it back, `tests.isolation_matrix()`); `20_users` = 7 minimal `auth.users` rows (cannot log in);
+  `30_data` = businesses `test-a`/`test-b` with a row in every business table.
+- **Tests** `supabase/tests/database/*.test.sql` (pgTAP, each file rolls back):
+  `001` RLS on every table (#65) · `010` tenant isolation A↔B, outsider, anon, with a positive
+  control per actor (972 assertions) · `020` what an agent/owner can do **today** — lines starting
+  `KNOWN ISSUE` pass while the gap exists and **must be flipped by the fixing PR** (SEC-01, DAT-01,
+  3.18), plus the pinned policy list per table · `030` regressions (no-overlap 23P01, back-to-back,
+  rate limiter locked, step-1/DAT-01 columns, `my_business_ids()`).
+- **Personal-data guard** `scripts/db/check-test-seed.mjs` (blocking; tested by
+  `src/lib/test-seed-guard.test.ts`).
+- **Run locally** (Docker + Supabase CLI): `supabase db start` then `npm run db:test`.
+- **Finding pinned in `010`:** foreign-key checks ignore RLS, so a member of A who knows an id of B's
+  car/client/rental can attach A's rows to it today (known issue #17; flips with 3.18 composite FKs).
 
 ## Pyramid (proposed by QA, accepted as direction; ADR-0008 pending)
 
@@ -30,8 +50,8 @@ Precondition for DB and E2E tests: **reproducible schema** (baseline migration, 
 | T08 | Payments | Two concurrent €50 payments | `paid_cents` = Σ payments = €100 |
 | T09 | Payments | Refund > paid; delete rental with payments | Rejected / history kept |
 | T10 | Time | 2026-03-29 09:00 (DST), server UTC, business Europe/Belgrade | Stored 07:00Z |
-| T11 | Isolation (pgTAP) | User A select/update/delete B's rentals, payments, clients | 0 rows / denied |
-| T12 | Staff RLS (pgTAP) | Staff without finance reads payments / deletes vehicle | Denied (**fails today**) |
+| T11 | Isolation (pgTAP) | User A select/update/delete B's rentals, payments, clients | 0 rows / denied — `supabase/tests/database/010_tenant_isolation.test.sql` |
+| T12 | Staff RLS (pgTAP) | Staff without finance reads payments / deletes vehicle | Denied (**fails today**; today's behaviour pinned as `KNOWN ISSUE P0-1` in `020_current_staff_powers.test.sql`) |
 | T13 | Staff actions | Staff calls finance/cars Server Action directly | FORBIDDEN |
 | T14 | Export | Staff GET `/export` and CSV payments | 403 / redirect |
 | T15 | Online booking | Same phone books twice; unapproved request | One client; car status unchanged |
@@ -62,4 +82,4 @@ generated from the reproducible schema; lint passing or baselined; CI blocking o
 Only executed checks count. QA reports (`docs/quality/qa-reports/`) list what was run, output,
 and what was **not verified** (no DB, no running app) — never "passed" by inspection.
 
-_Owner: QA Engineer · Last reviewed: 2026-12-03_
+_Owner: QA Engineer · Last reviewed: 2026-12-06_

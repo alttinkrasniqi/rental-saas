@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "check:no-financial-delete": "node scripts/check-no-financial-delete.mjs"
+    "check:no-financial-delete": "node scripts/check-no-financial-delete.mjs",
+    "check:test-seed": "node scripts/db/check-test-seed.mjs",
+    "db:test": "node scripts/db/check-test-seed.mjs && supabase db reset && psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -f supabase/tests-seed/00_guard.sql -f supabase/tests-seed/10_helpers.sql -f supabase/tests-seed/20_users.sql -f supabase/tests-seed/30_data.sql && supabase test db"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
