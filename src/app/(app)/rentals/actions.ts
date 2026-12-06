@@ -759,14 +759,17 @@ export async function extendRental(
 // one with any payment, paid total, deposit or deposit movement also needs
 // `rentals.void` (owner/manager by default) — then the refund/keep decision is
 // recorded separately. Only RESERVED/ACTIVE bookings can be cancelled.
-// The optional reason is kept in the activity log until DAT-01 2b adds columns
-// (the reason becomes required with DAT-01 2a, together with the form field).
+// DAT-01 2a (ADR-0006): cancelling is the only way to take a booking out —
+// the row, its payments and deposit movements are kept. A reason is required;
+// until DAT-01 2b adds columns it is kept in the `rental_cancelled` activity-log
+// metadata (free text the person typed; no other personal data is added).
 export async function cancelRental(formData: FormData) {
   const rentalId = String(formData.get("id") || "");
   const back = rentalBack(rentalId);
   const ctx = await authorizeOrRedirect("rentals", back, { action: "cancelRental" });
   await ownsOrRedirect(ctx, "rentals", rentalId, back);
   const reason = cleanText(formData.get("reason"), 500);
+  if (!reason) redirect(withToast(back, "cancel_reason"));
   const supabase = await createClient();
 
   const [rental, pays, moves] = await Promise.all([

@@ -36,6 +36,8 @@ const db = {
   casInterference: 0,
   audit: [] as any[],
   seq: 0,
+  // DAT-01 2a: every delete issued, as "table" — financial tables must never appear.
+  deletes: [] as string[],
 };
 
 function query(table: string) {
@@ -58,7 +60,10 @@ function query(table: string) {
     }
     let hit = rows().filter((r) => filters.every((f) => f(r)));
     if (op === "update") for (const r of hit) Object.assign(r, patch);
-    if (op === "delete") db.tables[table] = rows().filter((r) => !hit.includes(r));
+    if (op === "delete") {
+      db.deletes.push(table);
+      db.tables[table] = rows().filter((r) => !hit.includes(r));
+    }
     if (lim !== null) hit = hit.slice(0, lim);
     return { data: hit.map((r) => ({ ...r })), error: null };
   };
@@ -244,6 +249,7 @@ beforeEach(() => {
   db.casInterference = 0;
   db.audit = [];
   db.seq = 0;
+  db.deletes = [];
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -286,7 +292,7 @@ describe("QA E-1 deposit field: omitted vs empty vs 0", () => {
   it("agent zeroes deposit (refused) then cancels → cancel still needs rentals.void", async () => {
     who.role = "staff";
     await edit.updateRentalAction({}, editForm({ deposit: "" }));
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=cancel_paid");
     expect(rental().status).toBe("RESERVED");
   });
 });
@@ -451,27 +457,194 @@ describe("QA E-7 agent keeps day-to-day abilities", () => {
 });
 
 describe("QA E-8 requests decide", () => {
-  it("agent declines a pending online request of own business → removed", async () => {
+  const req = () => db.tables.rentals.find((r) => r.id === REQ)!;
+  it("DAT-01 2a: agent declines a pending online request → CANCELLED and kept, never deleted, logged", async () => {
     who.role = "staff";
     expect(await requests.declineRequest(REQ)).toEqual({ ok: true });
-    expect(db.tables.rentals.find((r) => r.id === REQ)).toBeUndefined();
+    expect(req()).toBeDefined();
+    expect(req().status).toBe("CANCELLED");
+    expect(req().approved).toBe(false);
+    expect(db.deletes).toEqual([]);
+    expect(audits("request_declined")).toHaveLength(1);
+    expect(audits("request_declined")[0]).toMatchObject({ entity: "rental", entityId: REQ, metadata: { reason: null } });
+  });
+  it("DAT-01 2a: the optional reason is trimmed and kept in the activity log", async () => {
+    who.role = "staff";
+    expect(await requests.declineRequest(REQ, "  car in the garage  ")).toEqual({ ok: true });
+    expect(audits("request_declined")[0].metadata).toEqual({ reason: "car in the garage" });
   });
   it("agent declines a foreign request → not found, untouched", async () => {
     who.role = "staff";
+    const before = snapshot();
     const r = await requests.declineRequest(R_FOREIGN);
     expect(r.ok).toBe(false);
-    expect(db.tables.rentals.find((x) => x.id === R_FOREIGN)).toBeDefined();
+    expect(snapshot()).toBe(before);
+    expect(audits("request_declined")).toHaveLength(0);
   });
   it("agent with requests.decide off → refused", async () => {
     who.role = "staff";
     who.overrides = { "requests.decide": false };
     expect((await requests.declineRequest(REQ)).ok).toBe(false);
-    expect(db.tables.rentals.find((r) => r.id === REQ)).toBeDefined();
+    expect(req().status).toBe("RESERVED");
   });
-  it("QA-E-4 (fixed) 'decline' must not hard-delete an APPROVED online booking that has money on it", async () => {
+  it("DAT-01 2a: decline of an APPROVED online booking → refused, unchanged", async () => {
+    who.role = "owner";
+    Object.assign(req(), { approved: true });
+    const before = snapshot();
+    const r = await requests.declineRequest(REQ);
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/already approved/);
+    expect(snapshot()).toBe(before);
+    expect(db.deletes).toEqual([]);
+  });
+  it("DAT-01 2a: decline of a PAID (still unapproved) online request → refused, unchanged", async () => {
+    who.role = "owner";
+    Object.assign(req(), { paid_cents: 5000 });
+    const before = snapshot();
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(snapshot()).toBe(before);
+  });
+  it("DAT-01 2a: decline of an already-cancelled request → refused (no second log)", async () => {
+    who.role = "owner";
+    Object.assign(req(), { status: "CANCELLED" });
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(audits("request_declined")).toHaveLength(0);
+  });
+  it("decline of a manual rental (crafted id) → refused, unchanged", async () => {
+    who.role = "owner";
+    const before = snapshot();
+    expect((await requests.declineRequest(R)).ok).toBe(false);
+    expect(snapshot()).toBe(before);
+  });
+  it("QA-E-4: approved online booking with money → refused, nothing deleted", async () => {
     who.role = "staff";
-    Object.assign(db.tables.rentals.find((r) => r.id === REQ)!, { approved: true, paid_cents: 5000, deposit_cents: 10000, status: "ACTIVE" });
-    await requests.declineRequest(REQ);
-    expect(db.tables.rentals.find((r) => r.id === REQ)).toBeDefined();
+    Object.assign(req(), { approved: true, paid_cents: 5000, deposit_cents: 10000, status: "ACTIVE" });
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(req()).toBeDefined();
+    expect(req().status).toBe("ACTIVE");
+    expect(db.deletes).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// QA (Teuta) — DAT-01 2a adversarial additions (2026-12-06).
+describe("QA DAT-01 2a cancel with a reason", () => {
+  const back = `/rentals/${R}`;
+  it("agent: deposit held (seed 200.00), no payments → cancel_paid, nothing changed", async () => {
+    who.role = "staff";
+    const before = snapshot();
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow(`REDIRECT:${back}?toast=cancel_paid`);
+    expect(snapshot()).toBe(before);
+    expect(audits("rental_cancelled")).toHaveLength(0);
+  });
+  it("agent: only a deposit movement row (deposit 0, paid 0) → still cancel_paid", async () => {
+    who.role = "staff";
+    rental().deposit_cents = 0;
+    db.tables.deposit_transactions.push({ id: "dm1", business_id: BIZ, rental_id: R, kind: "return", amount_cents: 100 });
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=cancel_paid");
+    expect(rental().status).toBe("RESERVED");
+  });
+  it("agent: no money at all → cancelled, never deleted", async () => {
+    who.role = "staff";
+    rental().deposit_cents = 0;
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=saved");
+    expect(rental().status).toBe("CANCELLED");
+    expect(db.deletes).toEqual([]);
+  });
+  it.each([
+    ["tabs/newlines only", "\t\n  \r\n"],
+    ["missing field", null],
+  ])("reason %s → cancel_reason before any read or write", async (_n, reason) => {
+    const before = snapshot();
+    const f = fd({ id: R });
+    if (reason !== null) f.set("reason", reason);
+    await expect(rentals.cancelRental(f)).rejects.toThrow(`REDIRECT:${back}?toast=cancel_reason`);
+    expect(snapshot()).toBe(before);
+  });
+  it("reason given as a file (crafted multipart) → refused", async () => {
+    const f = fd({ id: R });
+    f.set("reason", new Blob(["x"]), "x.txt");
+    await expect(rentals.cancelRental(f)).rejects.toThrow("toast=cancel_reason");
+  });
+  it("activity metadata has exactly previous_status, had_money, reason (trimmed, max 500) — no client data", async () => {
+    await expect(rentals.cancelRental(fd({ id: R, reason: `  ${"a".repeat(600)}  ` }))).rejects.toThrow("toast=saved");
+    const a = audits("rental_cancelled");
+    expect(a).toHaveLength(1);
+    expect(Object.keys(a[0].metadata).sort()).toEqual(["had_money", "previous_status", "reason"]);
+    expect(a[0].metadata.reason).toHaveLength(500);
+    expect(a[0]).toMatchObject({ entity: "rental", entityId: R });
+  });
+  it("after cancelling, the booking no longer blocks the same car and dates", async () => {
+    const R2 = "66666666-6666-4666-8666-666666666667";
+    addRental({ id: R2, vehicle_id: CAR, status: "RESERVED", pickup_at: local("2026-12-20", "09:00"), return_at: local("2026-12-23", "09:00") });
+    const blocked = await edit.updateRentalAction({}, editForm({ pickup_date: "2026-12-18", return_date: "2026-12-21", total: "" }));
+    expect(blocked.error).toMatch(/already booked/);
+    rental().deposit_cents = 0; // so the agent-free path is not in the way
+    // cancel R2 (owner) with a reason
+    await expect(rentals.cancelRental(fd({ id: R2, reason: "client changed plans" }))).rejects.toThrow("toast=saved");
+    expect(db.tables.rentals.find((r) => r.id === R2)!.status).toBe("CANCELLED");
+    await expect(edit.updateRentalAction({}, editForm({ pickup_date: "2026-12-18", return_date: "2026-12-21", total: "" }))).rejects.toThrow(SAVED);
+  });
+});
+
+describe("QA DAT-01 2a decline", () => {
+  const REQ_FOREIGN = "99999999-9999-4999-8999-999999999996";
+  const req = () => db.tables.rentals.find((r) => r.id === REQ)!;
+  it("a fully PENDING request of another business → refused, untouched (tenant, not state, is what stops it)", async () => {
+    db.tables.rentals.push({ id: REQ_FOREIGN, business_id: OTHER, vehicle_id: CAR_FOREIGN, client_id: null, status: "RESERVED", source: "online", approved: false, paid_cents: 0, deposit_cents: 0, total_cents: 0 });
+    for (const role of ["owner", "manager", "staff"]) {
+      who.role = role;
+      const before = snapshot();
+      expect((await requests.declineRequest(REQ_FOREIGN)).ok).toBe(false);
+      expect(snapshot()).toBe(before);
+    }
+    expect(audits("request_declined")).toHaveLength(0);
+  });
+  it("unapproved but ACTIVE (crafted state) → refused", async () => {
+    Object.assign(req(), { status: "ACTIVE" });
+    const before = snapshot();
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(snapshot()).toBe(before);
+  });
+  it("unapproved COMPLETED → refused", async () => {
+    Object.assign(req(), { status: "COMPLETED" });
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(req().status).toBe("COMPLETED");
+  });
+  it("crafted non-string reason → treated as no reason; long reason cut at 500", async () => {
+    expect(await requests.declineRequest(REQ, { evil: 1 } as any)).toEqual({ ok: true });
+    expect(audits("request_declined")[0].metadata).toEqual({ reason: null });
+    Object.assign(req(), { status: "RESERVED" });
+    expect(await requests.declineRequest(REQ, "b".repeat(900))).toEqual({ ok: true });
+    expect(audits("request_declined")[1].metadata.reason).toHaveLength(500);
+  });
+  it("decline writes only status/updated_at on the request row (no other column touched, no delete)", async () => {
+    const before = { ...req() };
+    expect((await requests.declineRequest(REQ)).ok).toBe(true);
+    const after = req();
+    const changed = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify((before as any)[k])).sort();
+    expect(changed).toEqual(["status", "updated_at"]);
+    expect(db.deletes).toEqual([]);
+  });
+  it("a declined request no longer blocks its car", async () => {
+    Object.assign(req(), { pickup_at: local("2026-12-10", "09:00"), return_at: local("2026-12-13", "09:00") });
+    db.tables.vehicles.find((v) => v.id === CAR2)!.daily_price_cents = 4000;
+    db.tables.maintenance_blocks = []; // harness date filters for blocks are loose; not under test here
+    rental().deposit_cents = 0;
+    const blocked = await edit.updateRentalAction({}, editForm({ vehicle_id: CAR2, pickup_date: "2026-12-10", return_date: "2026-12-12", total: "" }));
+    expect(blocked.error).toMatch(/already booked/);
+    expect((await requests.declineRequest(REQ)).ok).toBe(true);
+    await expect(edit.updateRentalAction({}, editForm({ vehicle_id: CAR2, pickup_date: "2026-12-10", return_date: "2026-12-12", total: "" }))).rejects.toThrow(SAVED);
+  });
+});
+
+describe("QA DAT-01 2a — #82 fixed", () => {
+  it("#82: a request with a deposit recorded cannot be declined (unchanged, nothing deleted)", async () => {
+    who.role = "staff";
+    const row = db.tables.rentals.find((r) => r.id === REQ)!;
+    row.deposit_cents = 10000;
+    expect((await requests.declineRequest(REQ)).ok).toBe(false);
+    expect(row.status).not.toBe("CANCELLED");
+    expect(db.deletes).toEqual([]);
   });
 });

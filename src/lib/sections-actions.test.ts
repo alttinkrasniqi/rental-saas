@@ -298,7 +298,7 @@ describe("updateRentalAction — rentals + money switches (QA-D-3)", () => {
   it("QA-D-3 chain: after the refused edit the agent still can't cancel the booking (deposit → rentals.void)", async () => {
     who.role = "staff";
     await edit.updateRentalAction({}, editForm({ deposit: "0" }));
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=cancel_paid`);
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=cancel_paid`);
     expect(rental().status).toBe("RESERVED");
   });
 

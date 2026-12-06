@@ -35,6 +35,8 @@ const ERRORS: Record<string, string> = {
   deposit_over: "That is more than the deposit still held. Nothing was changed.",
   cancel_paid: "This booking already has payments or a deposit, so you can't cancel it. Ask the owner.",
   not_cancellable: "This booking can no longer be cancelled.",
+  // DAT-01 2a: cancelling needs a reason (kept with the booking's history).
+  cancel_reason: "Write a short reason for cancelling. Nothing was changed.",
   payment_failed: "The rental was created, but the payment was not saved. Record it again.",
   // SEC-03: a page of the export failed → nothing downloaded (no partial backup).
   export_failed: "The export didn't finish, so nothing was downloaded. Please try again.",

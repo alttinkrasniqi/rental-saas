@@ -1,14 +1,10 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Car as CarIcon, User, FileText, Receipt as ReceiptIcon, Plane } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
-import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
-import { logAudit } from "@/lib/audit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
-import { ConfirmButton } from "@/components/confirm-button";
 import { RentalActions } from "./rental-actions";
 import { RentalCondition, type Cond } from "@/components/rental-condition";
 import {
@@ -27,32 +23,6 @@ import { rentalHasMoney } from "@/lib/money-rules";
 
 function methodLabel(m: string | null) {
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? "—";
-}
-
-// Permanently delete a rental. Its payment records are removed automatically
-// by the database (they are set to cascade when a rental is deleted).
-// SEC-02 D: owner only, until DAT-01 2a removes this action (ADR-0006 — money
-// history must not be hard-deleted; cancel with a reason instead).
-async function deleteRentalAction(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id") || "");
-  const back = /^[0-9a-f-]{36}$/i.test(id) ? `/rentals/${id}` : "/rentals";
-  const ctx = await authorizeOrRedirect("owner", back, { action: "deleteRentalAction" });
-  await ownsOrRedirect(ctx, "rentals", id, back);
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("rentals")
-    .delete()
-    .eq("id", id)
-    .eq("business_id", ctx.businessId)
-    .select("id");
-  // Known issue #34: only log and leave the page when the row really went.
-  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(back, "failed"));
-  await logAudit({ action: "rental_deleted", entity: "rental", entityId: id, ctx });
-  revalidatePath("/rentals");
-  revalidatePath("/dashboard");
-  revalidatePath("/calendar");
-  redirect("/rentals");
 }
 
 export default async function RentalDetailPage(props: { params: Promise<{ id: string }> }) {
@@ -283,6 +253,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
         canRecordPayment={can["payments.record"]}
         canRefund={can["payments.refund"]}
         canCancel={!hasMoney || can["rentals.void"]}
+        hasMoney={hasMoney}
       />
 
       {/* Car condition at pickup / return */}
@@ -364,19 +335,6 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
           )}
         </CardContent>
       </Card>
-
-      {can.owner && (
-      <div className="pt-2">
-        <ConfirmButton
-          action={deleteRentalAction}
-          id={r.id}
-          message={t("Permanently DELETE this rental? This removes it and its payment records for good and cannot be undone. (To keep a record of it but void it, use Cancel instead.)")}
-          className="text-sm font-medium text-rose-600 hover:underline"
-        >
-          {t("Delete this rental")}
-        </ConfirmButton>
-      </div>
-      )}
     </div>
   );
 }

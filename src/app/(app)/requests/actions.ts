@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { authorize, type AuthzContext } from "@/lib/authorize";
+import { logAudit } from "@/lib/audit";
 import { actionErrorMessage } from "@/lib/action-errors";
 import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
@@ -12,7 +13,7 @@ import { formatMoney } from "@/lib/format";
 // need the `requests.decide` switch (owner, manager and agent by default; the
 // owner can switch it off per person). The request id must belong to the
 // caller's business (assertOwns), and both are restricted to online requests so
-// a crafted call can never delete or flip a normal manual rental. (Known issue
+// a crafted call can never cancel or flip a normal manual rental. (Known issue
 // #43: the old comment said "owner only", which was never true.)
 
 const FAILED = "That didn't work and nothing was changed. Please try again.";
@@ -91,36 +92,46 @@ export async function approveRequest(id: string): Promise<{ ok: boolean; error?:
   }
 }
 
-// Decline: permanently delete the online request so it does NOT linger in Rentals.
-// Guarded to source = 'online' so it can never remove a confirmed manual rental.
+// Decline (DAT-01 2a, ADR-0006): the online request is CANCELLED, not deleted —
+// the record stays (the rentals list hides unapproved online rows). Only a
+// still-pending request qualifies: online, not approved, RESERVED, nothing paid,
+// no deposit recorded (#82). Anything else updates zero rows and is refused
+// (cancel it from its page).
 const DECLINE_NOT_PENDING =
   "This booking is already approved or has payments. Cancel it from the booking page instead.";
 
-export async function declineRequest(id: string): Promise<{ ok: boolean; error?: string }> {
+export async function declineRequest(id: string, reason?: string | null): Promise<{ ok: boolean; error?: string }> {
   const g = await guard("declineRequest", id);
   if ("error" in g) return { ok: false, error: g.error };
   const business = g.ctx.business;
+  const why = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 500) : null;
   try {
     const supabase = await createClient();
-    // DAT-01 (S5) turns this into "cancelled, kept"; unchanged here.
-    const { data: removed, error } = await supabase
+    const { data: changed, error } = await supabase
       .from("rentals")
-      .delete()
+      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
       .eq("id", id)
       .eq("business_id", business.id)
       .eq("source", "online")
-      // QA-E-4: never delete an approved booking or one with money on it
-      // (payments/deposits cascade). Those go through normal cancellation.
       .eq("approved", false)
+      .eq("status", "RESERVED")
       .eq("paid_cents", 0)
+      .eq("deposit_cents", 0) // #82: a recorded deposit means money is involved -> cancel from the rental page
       .select("id");
     if (error) {
       console.error("[requests] decline failed:", error.code);
       return { ok: false, error: (await getT())(FAILED) };
     }
-    if (!Array.isArray(removed) || removed.length !== 1) {
+    if (!Array.isArray(changed) || changed.length !== 1) {
       return { ok: false, error: (await getT())(DECLINE_NOT_PENDING) };
     }
+    await logAudit({
+      action: "request_declined",
+      entity: "rental",
+      entityId: id,
+      ctx: g.ctx,
+      metadata: { reason: why },
+    });
     refresh();
     return { ok: true };
   } catch (e) {

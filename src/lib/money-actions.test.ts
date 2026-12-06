@@ -1,5 +1,6 @@
 // SEC-02 phase D — money actions: payments, refunds, deposits, cancel with/without
-// money, expenses, fines, invoices, revenue goal, and the owner-only hard deletes.
+// money, expenses, fines, invoices, revenue goal, and the owner-only expense/fine
+// deletes (rental/car deletes were removed by DAT-01 2a).
 // The guard runs the REAL decision table (authz.ts decide/decideAny) for an
 // owner / manager / agent ("staff") of business A, so these tests also pin the
 // PDR-0008 defaults per role. In-memory tables stand in for Supabase.
@@ -382,7 +383,7 @@ describe("cancelRental — rentals; with money also rentals.void", () => {
   ])("agent cannot cancel a booking with %s → cancel_paid, nothing changed", async (_n, s) => {
     seed(s);
     who.role = "staff";
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow(`REDIRECT:${back}?toast=cancel_paid`);
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow(`REDIRECT:${back}?toast=cancel_paid`);
     expect(rental().status).toBe("RESERVED");
     expect(audits("permission_denied")[0].metadata).toMatchObject({ capability: "rentals.void" });
   });
@@ -391,13 +392,13 @@ describe("cancelRental — rentals; with money also rentals.void", () => {
     seed();
     db.tables.payments.push({ id: "p1", business_id: BIZ, rental_id: R, amount_cents: 100 }, { id: "p2", business_id: BIZ, rental_id: R, amount_cents: -100 });
     who.role = "staff";
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=cancel_paid");
   });
 
   it.each(["owner", "manager"])("%s cancels a paid booking (payments stay in history)", async (role) => {
     seed({ paid: 5000 });
     who.role = role;
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=saved");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=saved");
     expect(rental().status).toBe("CANCELLED");
     expect(pays()).toHaveLength(1);
     expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: true });
@@ -407,25 +408,55 @@ describe("cancelRental — rentals; with money also rentals.void", () => {
     seed({ paid: 5000 });
     who.role = "manager";
     who.roleDefaults = [{ role: "manager", permissions: { rentals: true, "rentals.void": false } }];
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=cancel_paid");
     expect(rental().status).toBe("RESERVED");
   });
 
   it.each(["COMPLETED", "CANCELLED"])("%s rental cannot be cancelled (crafted request)", async (status) => {
     seed({ status });
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=not_cancellable");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=not_cancellable");
     expect(rental().status).toBe(status);
   });
 
   it("foreign rental → not_found, untouched", async () => {
-    await expect(rentals.cancelRental(fd({ id: R_FOREIGN }))).rejects.toThrow("toast=not_found");
+    await expect(rentals.cancelRental(fd({ id: R_FOREIGN, reason: "client called" }))).rejects.toThrow("toast=not_found");
     expect(db.tables.rentals.find((r) => r.id === R_FOREIGN)!.status).toBe("RESERVED");
   });
 
   it("agent with no rentals section → forbidden", async () => {
     who.role = "staff";
     who.overrides = { rentals: false };
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=forbidden");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=forbidden");
+  });
+
+  // DAT-01 2a (ADR-0006): cancelling needs a reason; nothing is deleted.
+  it.each([
+    ["missing", {}],
+    ["empty", { reason: "" }],
+    ["only spaces", { reason: "   " }],
+  ])("reason %s → cancel_reason, nothing changed, nothing logged", async (_n, extra) => {
+    seed({ paid: 5000 });
+    const before = JSON.stringify(db.tables);
+    await expect(rentals.cancelRental(fd({ id: R, ...extra }))).rejects.toThrow(`REDIRECT:${back}?toast=cancel_reason`);
+    expect(JSON.stringify(db.tables)).toBe(before);
+    expect(audits("rental_cancelled")).toHaveLength(0);
+  });
+
+  it("agent without rentals.void cancels a paid booking WITH a reason → still cancel_paid", async () => {
+    seed({ paid: 5000 });
+    who.role = "staff";
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client asked" }))).rejects.toThrow("toast=cancel_paid");
+    expect(rental().status).toBe("RESERVED");
+    expect(audits("rental_cancelled")).toHaveLength(0);
+  });
+
+  it("owner cancels a paid booking: the row, payments and the reason are kept", async () => {
+    seed({ paid: 5000 });
+    await expect(rentals.cancelRental(fd({ id: R, reason: "  flight cancelled  " }))).rejects.toThrow("toast=saved");
+    expect(rental()).toBeDefined();
+    expect(rental().status).toBe("CANCELLED");
+    expect(pays()).toHaveLength(1);
+    expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: true, reason: "flight cancelled" });
   });
 });
 

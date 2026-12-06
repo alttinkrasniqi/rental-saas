@@ -9,14 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/submit-button";
-import { ConfirmButton } from "@/components/confirm-button";
+import { Textarea } from "@/components/ui/textarea";
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { recordPayment, recordRefund, moveDeposit, markReturned, extendRental, cancelRental, type RentalFormState } from "../actions";
 import { useT } from "@/lib/i18n/provider";
 import { keepValues } from "@/components/keep-form-values";
 import { LockLine } from "@/components/lock-line";
 
-type Panel = "payment" | "refund" | "deposit-return" | "deposit-deduct" | "return" | "extend" | null;
+type Panel = "payment" | "refund" | "deposit-return" | "deposit-deduct" | "return" | "extend" | "cancel" | null;
 
 const DEDUCT_REASONS = [
   { value: "Dëmtim", label: "Damage" },
@@ -38,6 +38,7 @@ export function RentalActions({
   canRecordPayment = false,
   canRefund = false,
   canCancel = false,
+  hasMoney = false,
 }: {
   rentalId: string;
   vehicleId: string;
@@ -54,6 +55,8 @@ export function RentalActions({
   canRefund?: boolean;
   /** false = the rental has money on it and this person can't void it → explain instead. */
   canCancel?: boolean;
+  /** Payments, a deposit or deposit movements exist — the refund is recorded separately. */
+  hasMoney?: boolean;
 }) {
   const t = useT();
   const [panel, setPanel] = useState<Panel>(null);
@@ -287,17 +290,47 @@ export function RentalActions({
         {status !== "CANCELLED" && status !== "COMPLETED" && !canCancel && (
           <LockLine>{t("Has payments — cancelling is done by the owner or a manager.")}</LockLine>
         )}
-        {status !== "CANCELLED" && status !== "COMPLETED" && canCancel && (
+        {status !== "CANCELLED" && status !== "COMPLETED" && canCancel && panel !== "cancel" && (
           <div className="pt-1">
-            <ConfirmButton
-              action={cancelRental}
-              id={rentalId}
-              message={t("Cancel this rental? The car will be freed up.")}
-              className="inline-flex items-center gap-2 text-sm font-medium text-rose-600 hover:underline"
+            <button
+              type="button"
+              onClick={() => toggle("cancel")}
+              className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-rose-600 hover:underline"
             >
               <XCircle className="h-4 w-4" /> {t("Cancel rental")}
-            </ConfirmButton>
+            </button>
           </div>
+        )}
+
+        {/* DAT-01 2a: cancelling keeps the booking and its history; a reason is required. */}
+        {status !== "CANCELLED" && status !== "COMPLETED" && canCancel && panel === "cancel" && (
+          <form
+            action={cancelRental}
+            onSubmit={(e) => {
+              if (!window.confirm(t("Cancel this rental? The booking stays in your records as cancelled and the car becomes free."))) e.preventDefault();
+            }}
+            className="grid gap-3 rounded-md border border-border p-4"
+          >
+            <input type="hidden" name="id" value={rentalId} />
+            <div className="space-y-1.5">
+              <Label htmlFor="cancel-reason">{t("Reason for cancelling")}</Label>
+              <Textarea id="cancel-reason" name="reason" required maxLength={500} placeholder={t("e.g. the client changed plans")} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("Nothing is deleted — the booking stays in your records as cancelled.")}
+            </p>
+            {hasMoney && (
+              <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                {t("This booking has payments or a deposit. Cancelling doesn't return any money by itself — if you give money back, record the refund separately.")}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <SubmitButton variant="destructive">{t("Cancel rental")}</SubmitButton>
+              <Button type="button" variant="ghost" onClick={() => setPanel(null)}>
+                {t("Keep the rental")}
+              </Button>
+            </div>
+          </form>
         )}
       </CardContent>
     </Card>
