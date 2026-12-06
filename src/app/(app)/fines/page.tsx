@@ -1,17 +1,18 @@
 import Link from "next/link";
-import { Gavel, Car as CarIcon, User as UserIcon, Trash2 } from "lucide-react";
+import { Car as CarIcon, User as UserIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmButton } from "@/components/confirm-button";
+import { VoidButton } from "@/components/void-button";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import { LockLine } from "@/components/lock-line";
 import { FineForm } from "./fine-form";
-import { setFineStatus, deleteFine } from "./actions";
+import { setFineStatus, voidFine } from "./actions";
+import { isVoided, sumActiveCents, withoutVoided } from "@/lib/void";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +41,17 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
       .order("created_at", { ascending: false }),
   ]);
   const cars = (vData ?? []).map((v: any) => ({ id: v.id, label: `${v.make} ${v.model}${v.plate ? ` · ${v.plate}` : ""}` }));
-  const all = (fData ?? []) as any[];
+  const everything = (fData ?? []) as any[];
+  // DAT-01 2b: voided fines never count; they are listed only under their own tab.
+  const all = withoutVoided(everything);
+  const voidedFines = everything.filter(isVoided);
 
-  const filter = ["new", "billed", "paid", "waived"].includes(searchParams.f ?? "") ? searchParams.f! : "all";
-  const fines = filter === "all" ? all : all.filter((f) => f.status === filter);
+  const filter = ["new", "billed", "paid", "waived", "voided"].includes(searchParams.f ?? "") ? searchParams.f! : "all";
+  const fines = filter === "voided" ? voidedFines : filter === "all" ? all : all.filter((f) => f.status === filter);
 
   const unbilled = all.filter((f) => f.status === "new");
-  const outstanding = all.filter((f) => f.status === "new" || f.status === "billed").reduce((s, f) => s + (f.amount_cents ?? 0), 0);
-  const recovered = all.filter((f) => f.status === "paid").reduce((s, f) => s + (f.amount_cents ?? 0), 0);
+  const outstanding = sumActiveCents(all.filter((f) => f.status === "new" || f.status === "billed"));
+  const recovered = sumActiveCents(all.filter((f) => f.status === "paid"));
 
   const chips: { key: string; label: string; value: string; tone: string }[] = [
     { key: "all", label: t("All fines"), value: String(all.length), tone: "text-foreground" },
@@ -83,7 +87,7 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
 
       {/* Filter tabs */}
       <div className="mb-3 flex flex-wrap gap-1.5">
-        {["all", "new", "billed", "paid", "waived"].map((f) => (
+        {["all", "new", "billed", "paid", "waived", ...(voidedFines.length > 0 ? ["voided"] : [])].map((f) => (
           <Link
             key={f}
             href={hrefFor(f)}
@@ -92,7 +96,7 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
               filter === f ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-muted"
             )}
           >
-            {f === "all" ? t("All") : t(STATUS_META[f].label)}
+            {f === "all" ? t("All") : f === "voided" ? t("Voided") : t(STATUS_META[f].label)}
           </Link>
         ))}
       </div>
@@ -106,13 +110,18 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
           <CardContent className="space-y-2 p-3">
             {fines.map((f) => {
               const meta = STATUS_META[f.status] ?? STATUS_META.new;
+              const voided = isVoided(f);
               return (
-                <div key={f.id} className="rounded-xl border border-border/70 p-3.5">
+                <div key={f.id} className={cn("rounded-xl border border-border/70 p-3.5", voided && "bg-muted/40 opacity-70")}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold">{formatMoney(f.amount_cents ?? 0, currency)}</span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", meta.cls)}>{t(meta.label)}</span>
+                        <span className={cn("text-sm font-bold", voided && "line-through")}>{formatMoney(f.amount_cents ?? 0, currency)}</span>
+                        {voided ? (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{t("Voided")}</span>
+                        ) : (
+                          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", meta.cls)}>{t(meta.label)}</span>
+                        )}
                         {f.reference && <span className="font-mono text-[11px] text-muted-foreground">#{f.reference}</span>}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
@@ -139,11 +148,14 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
                         )}
                       </div>
                       {f.notes && <p className="mt-1.5 text-xs text-muted-foreground">{f.notes}</p>}
+                      {voided && f.void_reason && (
+                        <p className="mt-1.5 text-xs text-muted-foreground">{t("Void reason")}: {f.void_reason}</p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       {/* Status change: owner picks + saves (no JS needed). */}
-                      {can["finance.write"] && (
+                      {!voided && can["finance.write"] && (
                       <form action={setFineStatus} className="flex items-center gap-1.5">
                         <input type="hidden" name="id" value={f.id} />
                         <select
@@ -160,18 +172,15 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
                         </button>
                       </form>
                       )}
-                      {can.owner && (
-                        <ConfirmButton
-                          action={deleteFine}
-                          id={f.id}
-                          message={t("Delete this fine?")}
-                          aria-label={t("Delete")}
-                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </ConfirmButton>
-                      )}
                     </div>
+                    {!voided && can["finance.write"] && (
+                      <VoidButton
+                        action={voidFine}
+                        id={f.id}
+                        submitLabel={t("Void fine")}
+                        confirmMessage={t("Void this fine? It stays in your records as voided and no longer counts in totals.")}
+                      />
+                    )}
                   </div>
                 </div>
               );

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
 import { logAudit } from "@/lib/audit";
 import { cleanText, parseIsoDate, parseOptionalAmountCents } from "@/lib/money-rules";
+import { parseReason } from "@/lib/void";
 
 const BACK = "/fines";
 
@@ -105,33 +106,39 @@ export async function setFineStatus(formData: FormData) {
     .update({ status })
     .eq("id", id)
     .eq("business_id", ctx.businessId)
+    .is("voided_at", null) // #84: a voided fine keeps its status
     .select("id");
   if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(BACK, "failed"));
   await logAudit({ action: "fine_status_changed", entity: "fine", entityId: id, ctx, metadata: { status } });
   revalidatePath("/fines");
 }
 
-// Hard delete — kept as-is for now but OWNER ONLY (SEC-02 D). ADR-0006 / DAT-01
-// 2b replaces it with "Void" (finance.write, reason required).
-export async function deleteFine(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", BACK, { action: "deleteFine" });
+// DAT-01 2b (ADR-0006): a fine is never deleted — it is voided (e.g. recorded by
+// mistake). The row stays (with who/when/why) and drops out of every total; the
+// export keeps it. "Waived" stays a normal status for a fine the authority let go.
+// finance.write (owner/manager by default), own business, reason required
+// (trimmed, ≤ 500). Already voided → nothing changes.
+export async function voidFine(formData: FormData) {
+  const ctx = await authorizeOrRedirect("finance.write", BACK, { action: "voidFine" });
   const id = String(formData.get("id") || "");
   await ownsOrRedirect(ctx, "traffic_fines", id, BACK);
+  const reason = parseReason(formData.get("reason"));
+  if (!reason.ok) redirect(withToast(BACK, "void_reason"));
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("traffic_fines")
-    .delete()
+    .update({ voided_at: new Date().toISOString(), voided_by: ctx.userId, void_reason: reason.reason })
     .eq("id", id)
     .eq("business_id", ctx.businessId)
-    .select("id, amount_cents, fine_date, status");
-  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(BACK, "failed"));
-  const gone = data[0] as any;
-  await logAudit({
-    action: "fine_deleted",
-    entity: "fine",
-    entityId: id,
-    ctx,
-    metadata: { amount_cents: gone?.amount_cents ?? null, fine_date: gone?.fine_date ?? null, status: gone?.status ?? null },
-  });
+    .is("voided_at", null)
+    .select("id");
+  if (error) {
+    console.error("[fines] void failed:", error.code ?? "unknown");
+    redirect(withToast(BACK, "failed"));
+  }
+  if (!Array.isArray(data) || data.length !== 1) redirect(withToast(BACK, "already_voided"));
+  await logAudit({ action: "fine_voided", entity: "fine", entityId: id, ctx, metadata: { reason: reason.reason } });
   revalidatePath("/fines");
+  revalidatePath("/dashboard");
+  redirect(withToast(BACK, "voided"));
 }

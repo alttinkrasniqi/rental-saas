@@ -12,7 +12,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 |---|---|---|
 | `supabase/migrations/202612040000_baseline.sql` | Complete `public` schema (23 tables, constraints, indexes, RLS + 44 policies, `my_business_ids`, `rate_limit_hit`, view `client_stats`), btree_gist, 4 storage buckets + 5 storage policies — production **as it was before M1 step 1** | **Baseline.** Describes what is live; never applied to production (see below) |
 | `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
-| `supabase/checks/fingerprint.sql` + `expected/2026-12-05/F1–F7.csv` | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
+| `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | Nine nullable columns: `rentals.cancel_reason/cancelled_by/cancelled_at`; `expenses` and `traffic_fines` `.voided_at/voided_by/void_reason`. Verify: `supabase/checks/202612061200_financial_cancel_void_metadata.verify.sql` | Applied to production 2026-12-06 (log below) |
+| `supabase/checks/fingerprint.sql` + `expected/2026-12-06/F1–F7.csv` (F1 re-captured 2026-12-06; F2–F7 copied unchanged from 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
 | `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
 | `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
 
@@ -25,13 +26,13 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `role_permissions` | Per-business defaults for manager/staff | jsonb permissions |
 | `vehicles` | Fleet | prices in cents (daily + tiers), `status` (stored; mutated as a side effect), `photos` jsonb (public URLs), `documents` jsonb (private paths), `archived` |
 | `clients` | Renters | identity/licence numbers, `documents`, notes, `deleted` (soft-delete flag, since 2026-12-05) |
-| `rentals` | Reservation → rental | `status` RESERVED/ACTIVE/COMPLETED/CANCELLED, `source` manual/online, `approved`, `open_ended`, `pickup_at`/`return_at` timestamptz, `daily_rate_cents`, `total_cents`, `paid_cents` (cached), `deposit_cents`, `extras` jsonb snapshot, handover/return fields, reminder stamps, invoice no. |
+| `rentals` | Reservation → rental | `status` RESERVED/ACTIVE/COMPLETED/CANCELLED, `source` manual/online, `approved`, `open_ended`, `pickup_at`/`return_at` timestamptz, `cancel_reason`/`cancelled_by`/`cancelled_at` (DAT-01 2b), `daily_rate_cents`, `total_cents`, `paid_cents` (cached), `deposit_cents`, `extras` jsonb snapshot, handover/return fields, reminder stamps, invoice no. |
 | `payments` | Money ledger | `kind` payment/refund/adjustment, `amount_cents`, `method`, FK rental **on delete cascade** |
 | `deposit_transactions` | Deposit returns/deductions | FK rental on delete cascade |
 | `price_rules`, `promo_codes`, `rental_extras` | Pricing & marketing | `price_rules`/`promo_codes` SQL first written in the baseline (from the live capture) |
 | `maintenance_blocks` | Car unavailable for service | SQL first written in the baseline; **not** part of the overlap constraint |
 | `rental_conditions` | Pickup/return condition reports | SQL first written in the baseline; unique (rental_id, phase) |
-| `expenses`, `traffic_fines`, `leads`, `reviews` | Finance & growth | |
+| `expenses`, `traffic_fines`, `leads`, `reviews` | Finance & growth | `expenses`/`traffic_fines`: never deleted — voided (`voided_at`, `voided_by`, `void_reason`, DAT-01 2b); every total/list sum excludes voided rows (`src/lib/void.ts`); the export keeps them |
 | `audit_log`, `email_log`, `rate_limits`, `trusted_devices`, `login_locations` | Platform | |
 | view `client_stats` | Per-client aggregates | `security_invoker = on` |
 
@@ -89,6 +90,17 @@ created by the file itself (checked locally by applying everything twice).
 **Expected fingerprint:** `supabase/checks/expected/2026-12-05/` (captured after step 1). Refresh it
 whenever production's structure changes.
 
+**Pending migrations and db.yml (how we handle the gap).** A new migration is rebuilt by CI before the
+founder has applied it, so the comparison shows its objects as "only in rebuilt". We do **not**
+allow-list our own objects and do **not** edit the expected files by hand (they must stay a real
+production capture). Instead: (1) the PR's db.yml run is expected to show *exactly* the new
+migration's rows and nothing else — that run is the rehearsal (it proves the file applies on an empty
+database on top of everything else); (2) the founder applies the file and re-captures only the queries that change (usually F1);
+(3) the capture goes into `expected/<date>/` and `EXPECTED_DIR` moves to it, after which db.yml is
+green again. Example: `202612061200` adds exactly 9 F1 rows (3 columns × 3 tables, appended after
+each table's last column); no F2–F7 change is expected (no constraint, index, policy, function,
+grant or bucket).
+
 ### Drift: production had it, the repo did not → **kept** (now in the baseline)
 | Item | Decision |
 |---|---|
@@ -129,6 +141,7 @@ the file's header. Apply guide for the first batch:
 | `supabase/migrations/202612041200_add_rentals_no_overlap.sql` (BKG-00) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612041201_lock_rate_limit_hit.sql` (SEC-08) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
+| `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | 2026-12-06 | founder (SQL editor) | founder reported apply and verification (9 rows) successful; F1 re-captured: rows=288, exactly the 9 new columns added ([runbook](runbooks/2026-12-06-DAT-01-2b-migration.md)) |
 
 ## Live-database verification checklist (for the founder, read-only)
 

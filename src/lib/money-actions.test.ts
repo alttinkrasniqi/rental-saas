@@ -1,6 +1,6 @@
 // SEC-02 phase D — money actions: payments, refunds, deposits, cancel with/without
-// money, expenses, fines, invoices, revenue goal, and the owner-only expense/fine
-// deletes (rental/car deletes were removed by DAT-01 2a).
+// money, expenses, fines, invoices, revenue goal, and voiding expenses/fines
+// (DAT-01 2b; rental/car deletes were removed by DAT-01 2a).
 // The guard runs the REAL decision table (authz.ts decide/decideAny) for an
 // owner / manager / agent ("staff") of business A, so these tests also pin the
 // PDR-0008 defaults per role. In-memory tables stand in for Supabase.
@@ -458,6 +458,23 @@ describe("cancelRental — rentals; with money also rentals.void", () => {
     expect(pays()).toHaveLength(1);
     expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: true, reason: "flight cancelled" });
   });
+
+  // DAT-01 2b: the reason, who and when are stored on the rental too.
+  it("writes cancel_reason / cancelled_by / cancelled_at on the rental (and still logs)", async () => {
+    await expect(rentals.cancelRental(fd({ id: R, reason: "  client changed plans  " }))).rejects.toThrow("toast=saved");
+    expect(rental()).toMatchObject({ status: "CANCELLED", cancel_reason: "client changed plans", cancelled_by: UID });
+    expect(Number.isNaN(Date.parse(rental().cancelled_at))).toBe(false);
+    expect(audits("rental_cancelled")[0].metadata).toMatchObject({ reason: "client changed plans" });
+  });
+
+  it("a refused cancel writes none of the cancel columns", async () => {
+    seed({ paid: 5000 });
+    who.role = "staff";
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client asked" }))).rejects.toThrow("toast=cancel_paid");
+    expect(rental().cancel_reason).toBeUndefined();
+    expect(rental().cancelled_by).toBeUndefined();
+    expect(rental().cancelled_at).toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -557,27 +574,83 @@ describe("finance.write — expenses, fines (owner/manager; agent refused)", () 
 });
 
 // ---------------------------------------------------------------------------
-describe("hard deletes of money history — owner only until DAT-01", () => {
-  it.each(["manager", "staff"])("%s → owner_only for expense / fine delete, rows kept", async (role) => {
+describe("DAT-01 2b — void expenses and fines (finance.write, reason required, own business)", () => {
+  const exp = () => db.tables.expenses.find((e) => e.id === EXP)!;
+  const fine = () => db.tables.traffic_fines.find((f) => f.id === FINE)!;
+
+  it.each(["owner", "manager"])("%s voids: row kept with who/when/why, logged with the reason only", async (role) => {
     who.role = role;
-    await expect(expenses.deleteExpense(fd({ id: EXP }))).rejects.toThrow("REDIRECT:/expenses?toast=owner_only");
-    await expect(fines.deleteFine(fd({ id: FINE }))).rejects.toThrow("REDIRECT:/fines?toast=owner_only");
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "  entered twice  " }))).rejects.toThrow("REDIRECT:/expenses?toast=voided");
+    await expect(fines.voidFine(fd({ id: FINE, reason: "wrong car" }))).rejects.toThrow("REDIRECT:/fines?toast=voided");
     expect(db.tables.expenses).toHaveLength(1);
     expect(db.tables.traffic_fines).toHaveLength(1);
+    expect(exp()).toMatchObject({ void_reason: "entered twice", voided_by: UID, amount_cents: 1500 });
+    expect(fine()).toMatchObject({ void_reason: "wrong car", voided_by: UID, amount_cents: 4000, status: "new" });
+    expect(Number.isNaN(Date.parse(exp().voided_at))).toBe(false);
+    expect(Number.isNaN(Date.parse(fine().voided_at))).toBe(false);
+    expect(audits("expense_voided")[0]).toMatchObject({ entity: "expense", entityId: EXP, metadata: { reason: "entered twice" } });
+    expect(audits("fine_voided")[0]).toMatchObject({ entity: "fine", entityId: FINE, metadata: { reason: "wrong car" } });
+    expect(Object.keys(audits("expense_voided")[0].metadata)).toEqual(["reason"]);
+    expect(Object.keys(audits("fine_voided")[0].metadata)).toEqual(["reason"]);
   });
 
-  it("owner deletes (behaviour kept) and it is logged with the amount", async () => {
-    await expenses.deleteExpense(fd({ id: EXP }));
-    await fines.deleteFine(fd({ id: FINE }));
-    expect(db.tables.expenses).toHaveLength(0);
-    expect(db.tables.traffic_fines).toHaveLength(0);
-    expect(audits("expense_deleted")[0].metadata).toMatchObject({ amount_cents: 1500 });
-    expect(audits("fine_deleted")[0].metadata).toMatchObject({ amount_cents: 4000 });
+  it("agent (no finance.write) → forbidden, nothing changed", async () => {
+    who.role = "staff";
+    const before = JSON.stringify(db.tables);
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "x" }))).rejects.toThrow("REDIRECT:/expenses?toast=forbidden");
+    await expect(fines.voidFine(fd({ id: FINE, reason: "x" }))).rejects.toThrow("REDIRECT:/fines?toast=forbidden");
+    expect(JSON.stringify(db.tables)).toBe(before);
+    expect(audits("permission_denied").map((a) => a.metadata.capability)).toEqual(["finance.write", "finance.write"]);
   });
 
-  it("owner: unknown id → not_found, nothing logged", async () => {
-    await expect(expenses.deleteExpense(fd({ id: "00000000-0000-4000-8000-000000000999" }))).rejects.toThrow("toast=not_found");
-    expect(audits("expense_deleted")).toHaveLength(0);
+  it("agent with finance.write switched on can void", async () => {
+    who.role = "staff";
+    who.overrides = { finance: true, "finance.write": true };
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "dup" }))).rejects.toThrow("toast=voided");
+    expect(exp().void_reason).toBe("dup");
+  });
+
+  it.each([
+    ["missing", {}],
+    ["empty", { reason: "" }],
+    ["only spaces", { reason: "   " }],
+    ["over 500 characters", { reason: "a".repeat(501) }],
+  ])("reason %s → void_reason, nothing changed, nothing logged", async (_n, extra) => {
+    const before = JSON.stringify(db.tables);
+    await expect(expenses.voidExpense(fd({ id: EXP, ...extra }))).rejects.toThrow("REDIRECT:/expenses?toast=void_reason");
+    await expect(fines.voidFine(fd({ id: FINE, ...extra }))).rejects.toThrow("REDIRECT:/fines?toast=void_reason");
+    expect(JSON.stringify(db.tables)).toBe(before);
+    expect(audits("expense_voided")).toHaveLength(0);
+    expect(audits("fine_voided")).toHaveLength(0);
+  });
+
+  it("exactly 500 characters is accepted", async () => {
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "b".repeat(500) }))).rejects.toThrow("toast=voided");
+    expect(exp().void_reason).toHaveLength(500);
+  });
+
+  it("foreign or unknown id → not_found, untouched, nothing logged", async () => {
+    db.tables.expenses.push({ id: "e-foreign", business_id: OTHER, amount_cents: 1 });
+    db.tables.traffic_fines.push({ id: "f-foreign", business_id: OTHER, amount_cents: 1, status: "new" });
+    const before = JSON.stringify(db.tables);
+    await expect(expenses.voidExpense(fd({ id: "e-foreign", reason: "x" }))).rejects.toThrow("REDIRECT:/expenses?toast=not_found");
+    await expect(fines.voidFine(fd({ id: "f-foreign", reason: "x" }))).rejects.toThrow("REDIRECT:/fines?toast=not_found");
+    await expect(expenses.voidExpense(fd({ id: "00000000-0000-4000-8000-000000000999", reason: "x" }))).rejects.toThrow("toast=not_found");
+    expect(JSON.stringify(db.tables)).toBe(before);
+    expect(audits("expense_voided")).toHaveLength(0);
+  });
+
+  it("voiding twice keeps the first who/when/why", async () => {
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "first" }))).rejects.toThrow("toast=voided");
+    const first = { ...exp() };
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "second" }))).rejects.toThrow("REDIRECT:/expenses?toast=already_voided");
+    expect(exp()).toEqual(first);
+    expect(audits("expense_voided")).toHaveLength(1);
+  });
+
+  it("the old delete actions are gone", () => {
+    expect((expenses as any).deleteExpense).toBeUndefined();
+    expect((fines as any).deleteFine).toBeUndefined();
   });
 });
 

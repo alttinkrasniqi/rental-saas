@@ -355,10 +355,10 @@ describe("QA-D tenant isolation — ids from business B on every money action", 
     await expect(rentals.moveDeposit(fd({ rental_id: R_FOREIGN, amount: "5", kind: "return" }))).rejects.toThrow("toast=not_found");
     await expect(rentals.cancelRental(fd({ id: R_FOREIGN, reason: "client called" }))).rejects.toThrow("toast=not_found");
     await expect(expenses.addExpense(fd({ amount: "5", expense_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");
-    await expect(expenses.deleteExpense(fd({ id: EXP_FOREIGN }))).rejects.toThrow("toast=not_found");
+    await expect(expenses.voidExpense(fd({ id: EXP_FOREIGN, reason: "x" }))).rejects.toThrow("toast=not_found");
     await expect(fines.addFine(fd({ amount: "5", fine_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");
     await expect(fines.setFineStatus(fd({ id: FINE_FOREIGN, status: "paid" }))).rejects.toThrow("toast=not_found");
-    await expect(fines.deleteFine(fd({ id: FINE_FOREIGN }))).rejects.toThrow("toast=not_found");
+    await expect(fines.voidFine(fd({ id: FINE_FOREIGN, reason: "x" }))).rejects.toThrow("toast=not_found");
     expect(await invoice.issueInvoice(R_FOREIGN)).toMatchObject({ ok: false });
     expect(JSON.stringify(db.tables)).toBe(snapshot);
   });
@@ -404,10 +404,11 @@ describe("QA-D role matrix — owner regression, manager defaults, agent default
     await expect(run()).rejects.toThrow(ok);
   });
 
-  it("owner: hard deletes still work (behaviour kept until DAT-01)", async () => {
-    await expenses.deleteExpense(fd({ id: EXP }));
-    expect(db.tables.expenses.find((e) => e.id === EXP)).toBeUndefined();
-    expect(audits("expense_deleted")).toHaveLength(1);
+  it("owner: voiding keeps the row (DAT-01 2b replaced the hard delete)", async () => {
+    await expect(expenses.voidExpense(fd({ id: EXP, reason: "dup" }))).rejects.toThrow("toast=voided");
+    expect(db.tables.expenses.find((e) => e.id === EXP)).toMatchObject({ void_reason: "dup" });
+    expect(audits("expense_voided")).toHaveLength(1);
+    expect(audits("expense_deleted")).toHaveLength(0);
   });
 });
 

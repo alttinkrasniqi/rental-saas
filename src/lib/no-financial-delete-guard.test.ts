@@ -1,9 +1,9 @@
 // DAT-01 2a — the blocking guard scripts/check-no-financial-delete.mjs.
 // Runs the real script against throwaway folders with planted code (red) and
-// against this repository (green, with the dated 2b exceptions only).
+// against this repository (green, with no exceptions since DAT-01 2b).
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -32,12 +32,16 @@ afterAll(() => {
 });
 
 describe("check-no-financial-delete", () => {
-  it("the repository passes (only the dated expenses/fines exceptions)", () => {
+  it("the repository passes with NO exceptions (DAT-01 2b emptied the list)", () => {
     const r = run();
     expect(r.code).toBe(0);
     expect(r.out).toContain("OK");
-    expect(r.out).toContain("expenses");
-    expect(r.out).toContain("traffic_fines");
+    expect(r.out).not.toContain("exception");
+  });
+
+  it("the exception list in the script is empty", () => {
+    const src = readFileSync(SCRIPT, "utf8");
+    expect(src).toMatch(/const EXCEPTIONS = \[\];/);
   });
 
   it.each(["rentals", "payments", "deposit_transactions", "expenses", "traffic_fines", "vehicles"])(

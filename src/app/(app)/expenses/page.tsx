@@ -1,16 +1,17 @@
-import { Car as CarIcon, Trash2, Wallet, Banknote } from "lucide-react";
+import { Car as CarIcon, Wallet, Banknote } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmButton } from "@/components/confirm-button";
+import { VoidButton } from "@/components/void-button";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import { LockLine } from "@/components/lock-line";
 import { ExpenseForm } from "./expense-form";
-import { deleteExpense } from "./actions";
+import { voidExpense } from "./actions";
+import { isVoided, sumActiveCents, withoutVoided } from "@/lib/void";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS, categoryLabel } from "./constants";
 
 export const dynamic = "force-dynamic";
@@ -46,17 +47,21 @@ export default async function ExpensesPage(props: { searchParams: Promise<{ m?: 
   ]);
   const cars = (vData ?? []).map((v: any) => ({ id: v.id, label: `${v.make} ${v.model}${v.plate ? ` · ${v.plate}` : ""}` }));
   const all = (eData ?? []) as any[];
-  const rows = allTime ? all : all.filter((e) => String(e.expense_date ?? "").startsWith(month));
+  const inPeriod = allTime ? all : all.filter((e) => String(e.expense_date ?? "").startsWith(month));
+  // DAT-01 2b: voided expenses stay listed (greyed, at the end) but never count.
+  const rows = withoutVoided(inPeriod);
+  const voidedRows = inPeriod.filter(isVoided);
+  const listed = [...rows, ...voidedRows];
 
-  const total = rows.reduce((s, e) => s + (e.amount_cents ?? 0), 0);
-  const cash = rows.filter((e) => e.method === "cash").reduce((s, e) => s + (e.amount_cents ?? 0), 0);
+  const total = sumActiveCents(rows);
+  const cash = sumActiveCents(rows.filter((e) => e.method === "cash"));
   const nonCash = total - cash;
 
   // By-category breakdown (desc).
   const byCat = EXPENSE_CATEGORIES.map((c) => ({
     value: c.value,
     label: c.label,
-    sum: rows.filter((e) => e.category === c.value).reduce((s, e) => s + (e.amount_cents ?? 0), 0),
+    sum: sumActiveCents(rows.filter((e) => e.category === c.value)),
   })).filter((c) => c.sum > 0).sort((a, b) => b.sum - a.sum);
   const maxCat = Math.max(1, ...byCat.map((c) => c.sum));
 
@@ -151,19 +156,24 @@ export default async function ExpensesPage(props: { searchParams: Promise<{ m?: 
       )}
 
       {/* List */}
-      {rows.length === 0 ? (
+      {listed.length === 0 ? (
         <Card className="rounded-2xl">
           <CardContent className="p-10 text-center text-sm text-muted-foreground">{t("No expenses in this period.")}</CardContent>
         </Card>
       ) : (
         <Card className="rounded-2xl">
           <CardContent className="space-y-2 p-3">
-            {rows.map((e) => (
-              <div key={e.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3.5">
+            {listed.map((e) => {
+              const voided = isVoided(e);
+              return (
+              <div key={e.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 p-3.5", voided && "bg-muted/40 opacity-70")}>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold">{formatMoney(e.amount_cents ?? 0, currency)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cn("text-sm font-bold", voided && "line-through")}>{formatMoney(e.amount_cents ?? 0, currency)}</span>
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{t(categoryLabel(e.category))}</span>
+                    {voided && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{t("Voided")}</span>
+                    )}
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span>{formatDate(e.expense_date)}</span>
@@ -177,20 +187,21 @@ export default async function ExpensesPage(props: { searchParams: Promise<{ m?: 
                     {e.vendor && <span>{e.vendor}</span>}
                   </div>
                   {e.notes && <p className="mt-1 text-xs text-muted-foreground">{e.notes}</p>}
+                  {voided && e.void_reason && (
+                    <p className="mt-1 text-xs text-muted-foreground">{t("Void reason")}: {e.void_reason}</p>
+                  )}
                 </div>
-                {can.owner && (
-                  <ConfirmButton
-                    action={deleteExpense}
+                {!voided && can["finance.write"] && (
+                  <VoidButton
+                    action={voidExpense}
                     id={e.id}
-                    message={t("Delete this expense?")}
-                    aria-label={t("Delete")}
-                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </ConfirmButton>
+                    submitLabel={t("Void expense")}
+                    confirmMessage={t("Void this expense? It stays in your records as voided and no longer counts in totals.")}
+                  />
                 )}
               </div>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
       )}

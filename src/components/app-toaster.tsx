@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   deposit: "Deposit updated",
   returned: "Marked as returned",
   handover: "Car handed over",
+  voided: "Voided — it no longer counts in totals",
 };
 
 // Error messages for ?toast=<key> (the action failed; nothing was changed).
@@ -37,6 +38,9 @@ const ERRORS: Record<string, string> = {
   not_cancellable: "This booking can no longer be cancelled.",
   // DAT-01 2a: cancelling needs a reason (kept with the booking's history).
   cancel_reason: "Write a short reason for cancelling. Nothing was changed.",
+  // DAT-01 2b: voiding an expense/fine needs a reason.
+  void_reason: "Write a short reason for voiding (up to 500 characters). Nothing was changed.",
+  already_voided: "This was already voided. Nothing was changed.",
   payment_failed: "The rental was created, but the payment was not saved. Record it again.",
   // SEC-03: a page of the export failed → nothing downloaded (no partial backup).
   export_failed: "The export didn't finish, so nothing was downloaded. Please try again.",

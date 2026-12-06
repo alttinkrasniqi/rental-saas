@@ -105,11 +105,12 @@ export async function declineRequest(id: string, reason?: string | null): Promis
   if ("error" in g) return { ok: false, error: g.error };
   const business = g.ctx.business;
   const why = typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 500) : null;
+  const now = new Date().toISOString();
   try {
     const supabase = await createClient();
     const { data: changed, error } = await supabase
       .from("rentals")
-      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+      .update({ status: "CANCELLED", updated_at: now, cancel_reason: why, cancelled_by: g.ctx.userId, cancelled_at: now })
       .eq("id", id)
       .eq("business_id", business.id)
       .eq("source", "online")

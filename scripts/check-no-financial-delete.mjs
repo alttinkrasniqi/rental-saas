@@ -21,11 +21,9 @@ import { join, relative, resolve, sep } from "node:path";
 
 const FINANCIAL = ["rentals", "payments", "deposit_transactions", "expenses", "traffic_fines", "vehicles"];
 
-// Until DAT-01 2b (void instead of delete). Remove each entry with that PR.
-const EXCEPTIONS = [
-  { file: "src/app/(app)/expenses/actions.ts", table: "expenses", added: "2026-12-06", until: "DAT-01 2b (voidExpense)" },
-  { file: "src/app/(app)/fines/actions.ts", table: "traffic_fines", added: "2026-12-06", until: "DAT-01 2b (voidFine)" },
-];
+// DAT-01 2b (2026-12-06): emptied — expenses and fines are voided, never deleted.
+// Adding an entry again needs a dated reason and Technical Lead review.
+const EXCEPTIONS = [];
 
 const EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const SKIP_DIRS = new Set(["node_modules", ".next", ".git"]);
