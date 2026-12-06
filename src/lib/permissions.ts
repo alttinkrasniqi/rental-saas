@@ -146,5 +146,13 @@ export function requiredPermissionForPath(path: string): Permission | "owner" | 
   if (path.startsWith("/rentals") || path.startsWith("/requests")) return "rentals";
   if (path.startsWith("/calendar")) return "calendar";
   if (path.startsWith("/clients")) return "clients";
+  // Contract and authorization (outside the (app) group) follow Rentals; the
+  // invoice follows Finance (same rule as its buttons, AC13 D2); the
+  // waitlist follows Clients, like its actions. Exact-segment matches so
+  // "/invoices" (finance, above) and look-alike paths are not caught here.
+  if (path === "/invoice" || path.startsWith("/invoice/")) return "finance";
+  if (path === "/contract" || path.startsWith("/contract/")) return "rentals";
+  if (path === "/authorization" || path.startsWith("/authorization/")) return "rentals";
+  if (path === "/waitlist" || path.startsWith("/waitlist/")) return "clients";
   return null;
 }
