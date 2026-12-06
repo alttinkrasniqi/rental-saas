@@ -36,6 +36,8 @@ const ERRORS: Record<string, string> = {
   cancel_paid: "This booking already has payments or a deposit, so you can't cancel it. Ask the owner.",
   not_cancellable: "This booking can no longer be cancelled.",
   payment_failed: "The rental was created, but the payment was not saved. Record it again.",
+  // SEC-03: a page of the export failed → nothing downloaded (no partial backup).
+  export_failed: "The export didn't finish, so nothing was downloaded. Please try again.",
 };
 
 function Flash() {

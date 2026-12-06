@@ -15,6 +15,7 @@ import { ExtrasSettings } from "./extras-settings";
 import { ReviewSettings } from "./review-settings";
 import type { ExtraDef } from "@/lib/extras";
 import { getPageCaps } from "@/lib/page-caps";
+import { EXPORT_TABLES } from "@/lib/export-tables";
 
 const TONES: Record<string, string> = {
   primary: "bg-primary/10 text-primary",
@@ -175,6 +176,23 @@ export default async function SettingsPage() {
               {t("Payments (CSV)")}
             </a>
           </div>
+          {/* SEC-03 (AC19): every exported table is also available as CSV. */}
+          <details className="mt-3">
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-xs font-semibold text-muted-foreground">
+              {t("More tables (CSV)")}
+            </summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {EXPORT_TABLES.filter((x) => !["rentals", "clients", "vehicles", "payments"].includes(x.name)).map((x) => (
+                <a
+                  key={x.name}
+                  href={`/export?format=csv&table=${x.name}`}
+                  className="rounded-lg border border-border px-3.5 py-2 text-xs font-semibold transition hover:bg-muted"
+                >
+                  {t(x.label)}
+                </a>
+              ))}
+            </div>
+          </details>
         </SettingsCard>
         )}
       </div>
