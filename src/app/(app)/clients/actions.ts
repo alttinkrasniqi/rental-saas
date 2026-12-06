@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient as createSupabase } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
+import { getT } from "@/lib/i18n/server";
 
 export type ClientFormState = { error?: string };
 
@@ -20,17 +22,32 @@ function parseClient(formData: FormData) {
   };
 }
 
+const FAILED = "That didn't work and nothing was changed. Please try again.";
+
+// SEC-02 E (plan §4.5 row 6, PDR-0008): adding a client is allowed from the
+// Rentals or Clients section (agents add clients while booking); editing needs
+// `clients`, and the client id must belong to the caller's business.
 export async function createClientRecord(
   _prev: ClientFormState,
   formData: FormData
 ): Promise<ClientFormState> {
-  const business = await requireBusiness();
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize(["rentals", "clients"], { action: "createClientRecord" });
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
   const data = parseClient(formData);
   if (!data.full_name) return { error: "Client name is required." };
 
   const supabase = await createSupabase();
-  const { error } = await supabase.from("clients").insert({ business_id: business.id, ...data });
-  if (error) return { error: error.message };
+  const { error } = await supabase.from("clients").insert({ business_id: ctx.businessId, ...data });
+  if (error) {
+    console.error("[clients] create failed:", error.code);
+    return { error: (await getT())(FAILED) };
+  }
 
   revalidatePath("/clients");
   redirect("/clients?toast=created");
@@ -40,20 +57,31 @@ export async function updateClientRecord(
   _prev: ClientFormState,
   formData: FormData
 ): Promise<ClientFormState> {
-  const business = await requireBusiness();
   const id = String(formData.get("id") || "");
-  if (!id) return { error: "Missing client id." };
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("clients", { action: "updateClientRecord" });
+    await ctx.assertOwns("clients", id);
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
 
   const data = parseClient(formData);
   if (!data.full_name) return { error: "Client name is required." };
 
   const supabase = await createSupabase();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("clients")
     .update({ ...data, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("business_id", business.id);
-  if (error) return { error: error.message };
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  if (error || !Array.isArray(updated) || updated.length !== 1) {
+    if (error) console.error("[clients] update failed:", error.code);
+    return { error: (await getT())(FAILED) };
+  }
 
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);

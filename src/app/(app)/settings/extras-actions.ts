@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorizeOrRedirect, ownsOrRedirect } from "@/lib/action-errors";
 import { numberToCents } from "@/lib/format";
+import { MAX_AMOUNT_CENTS } from "@/lib/money-rules";
 
 function toCents(v: FormDataEntryValue | null): number {
   const s = String(v ?? "").trim().replace(",", ".");
@@ -12,13 +13,16 @@ function toCents(v: FormDataEntryValue | null): number {
   return Number.isNaN(n) ? 0 : numberToCents(n);
 }
 
+// SEC-02 E (plan §4.5 row 26, PDR-0008): the extras catalog is an operational
+// setting managed from the `marketing` section; ids must be this business's.
 export async function addExtra(formData: FormData) {
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("marketing", "/settings", { action: "addExtra" });
+  const business = ctx.business;
   const supabase = await createClient();
-  const name = String(formData.get("name") || "").trim();
+  const name = String(formData.get("name") || "").trim().slice(0, 120);
   const kind = String(formData.get("kind") || "flat") === "per_day" ? "per_day" : "flat";
   const unit = toCents(formData.get("price"));
-  if (name && unit > 0) {
+  if (name && unit > 0 && unit <= MAX_AMOUNT_CENTS) {
     await supabase.from("rental_extras").insert({ business_id: business.id, name, kind, unit_cents: unit });
   }
   revalidatePath("/settings");
@@ -26,13 +30,15 @@ export async function addExtra(formData: FormData) {
 }
 
 export async function updateExtra(formData: FormData) {
-  const business = await requireBusiness();
-  const supabase = await createClient();
   const id = String(formData.get("id") || "");
-  const name = String(formData.get("name") || "").trim();
+  const ctx = await authorizeOrRedirect("marketing", "/settings", { action: "updateExtra" });
+  await ownsOrRedirect(ctx, "rental_extras", id, "/settings");
+  const business = ctx.business;
+  const supabase = await createClient();
+  const name = String(formData.get("name") || "").trim().slice(0, 120);
   const kind = String(formData.get("kind") || "flat") === "per_day" ? "per_day" : "flat";
   const unit = toCents(formData.get("price"));
-  if (id && name && unit > 0) {
+  if (id && name && unit > 0 && unit <= MAX_AMOUNT_CENTS) {
     await supabase.from("rental_extras").update({ name, kind, unit_cents: unit }).eq("id", id).eq("business_id", business.id);
   }
   revalidatePath("/settings");
@@ -40,9 +46,11 @@ export async function updateExtra(formData: FormData) {
 }
 
 export async function deleteExtra(formData: FormData) {
-  const business = await requireBusiness();
-  const supabase = await createClient();
   const id = String(formData.get("id") || "");
+  const ctx = await authorizeOrRedirect("marketing", "/settings", { action: "deleteExtra" });
+  await ownsOrRedirect(ctx, "rental_extras", id, "/settings");
+  const business = ctx.business;
+  const supabase = await createClient();
   if (id) {
     await supabase.from("rental_extras").delete().eq("id", id).eq("business_id", business.id);
   }
@@ -65,7 +73,8 @@ const COMMON_EXTRAS: { name: string; kind: "flat" | "per_day"; unit_cents: numbe
 ];
 
 export async function addCommonExtras() {
-  const business = await requireBusiness();
+  const ctx = await authorizeOrRedirect("marketing", "/settings", { action: "addCommonExtras" });
+  const business = ctx.business;
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("rental_extras")

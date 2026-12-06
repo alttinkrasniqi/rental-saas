@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, isAuthzError } from "@/lib/authorize";
+import { toastKeyFor, withToast } from "@/lib/action-errors";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +32,17 @@ function stamp(): string {
 
 // GET /export               -> full JSON backup of the business's data
 // GET /export?format=csv&table=rentals|clients|vehicles|payments
+// SEC-02 E (PDR-0008 D3d): the full export is owner-only, never grantable.
+// The rest of SEC-03 (complete contents, CSV-safe cells, IBAN) is separate.
 export async function GET(request: NextRequest) {
   let business;
   try {
-    business = await requireBusiness();
-  } catch {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const ctx = await authorize("owner", { action: "export" });
+    business = ctx.business;
+  } catch (e) {
+    const code = isAuthzError(e) ? e.code : "CHECK_FAILED";
+    if (code === "UNAUTHENTICATED") return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL(withToast("/settings", toastKeyFor(code)), request.url));
   }
 
   const supabase = await createClient();

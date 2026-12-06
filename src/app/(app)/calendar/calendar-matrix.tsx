@@ -131,7 +131,12 @@ export function CalendarMatrix({
     fd.set("id", blockId);
     setBmenu(null);
     startTransition(async () => {
-      await deleteMaintenanceBlock(fd);
+      const r = await deleteMaintenanceBlock(fd);
+      // SEC-02 E: a refusal (e.g. no Cars permission) is shown, never a false success.
+      if (r?.error) {
+        toast.error(r.error);
+        return;
+      }
       toast.success(t("Block removed"));
       router.refresh();
     });

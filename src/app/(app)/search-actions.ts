@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, type AuthzContext } from "@/lib/authorize";
 
 export type SearchHit = {
   type: "client" | "car";
@@ -10,27 +10,39 @@ export type SearchHit = {
   subtitle: string;
 };
 
-// Global search across the owner's clients and cars. RLS scopes rows to the
-// business; we only need an authenticated owner. Query is sanitized so it can't
-// break the PostgREST or-filter syntax.
+// Global search across the business's clients and cars. Query is sanitized so
+// it can't break the PostgREST or-filter syntax.
+// SEC-02 E (plan §4.5 row 24): any of `rentals`, `clients`, `cars`; returns []
+// on refusal. Clients are searched only with Rentals or Clients, cars only with
+// Rentals or Cars (an agent picks both while booking); rows scoped to the business.
 export async function globalSearch(qRaw: string): Promise<SearchHit[]> {
-  const q = (qRaw || "").replace(/[,()*%]/g, " ").trim();
+  const q = (typeof qRaw === "string" ? qRaw : "").replace(/[,()*%]/g, " ").trim().slice(0, 100);
   if (q.length < 2) return [];
-  await requireBusiness();
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize(["rentals", "clients", "cars"], { action: "globalSearch" });
+  } catch {
+    return [];
+  }
+  const canClients = ctx.can("rentals") || ctx.can("clients");
+  const canCars = ctx.can("rentals") || ctx.can("cars");
   const supabase = await createClient();
   const like = `%${q}%`;
+  const none = Promise.resolve({ data: [] as any[] });
 
   const [{ data: clients }, { data: cars }] = await Promise.all([
-    supabase
+    !canClients ? none : supabase
       .from("clients")
       .select("id, full_name, phone")
+      .eq("business_id", ctx.businessId)
       .eq("deleted", false)
       .or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like}`)
       .order("full_name", { ascending: true })
       .limit(6),
-    supabase
+    !canCars ? none : supabase
       .from("vehicles")
       .select("id, make, model, plate")
+      .eq("business_id", ctx.businessId)
       .eq("archived", false)
       .or(`make.ilike.${like},model.ilike.${like},plate.ilike.${like}`)
       .order("make", { ascending: true })

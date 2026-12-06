@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
+import { getT } from "@/lib/i18n/server";
 import { numberToCents } from "@/lib/format";
 import type { VehicleStatus } from "@/lib/types";
 
@@ -62,22 +64,45 @@ function parseVehicle(formData: FormData) {
   };
 }
 
+// SEC-02 E (plan §4.5 row 3, PDR-0008): every car action needs the `cars`
+// section; every car id from the browser must belong to the caller's business.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FAILED = "That didn't work and nothing was changed. Please try again.";
+const STATUSES: readonly VehicleStatus[] = ["AVAILABLE", "RENTED", "RESERVED", "MAINTENANCE", "UNAVAILABLE"] as VehicleStatus[];
+
+async function saveFailed(where: string, error: { code?: string; message?: string } | null): Promise<VehicleFormState> {
+  const t = await getT();
+  if (error && (error.code === "23505" || /duplicate|unique/i.test(error.message ?? ""))) {
+    return { error: t("A car with this plate already exists.") };
+  }
+  console.error(`[cars] ${where} failed:`, error?.code ?? "no row");
+  return { error: t(FAILED) };
+}
+
 export async function createVehicle(
   _prev: VehicleFormState,
   formData: FormData
 ): Promise<VehicleFormState> {
-  const business = await requireBusiness();
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("cars", { action: "createVehicle" });
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
   const data = parseVehicle(formData);
 
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
+  if (!STATUSES.includes(data.status)) data.status = "AVAILABLE";
 
   const supabase = await createClient();
   const { error } = await supabase.from("vehicles").insert({
-    business_id: business.id,
+    business_id: ctx.businessId,
     ...data,
   });
-  if (error) return { error: error.message };
+  if (error) return saveFailed("create", error);
 
   revalidatePath("/cars");
   redirect("/cars?toast=created");
@@ -87,46 +112,68 @@ export async function updateVehicle(
   _prev: VehicleFormState,
   formData: FormData
 ): Promise<VehicleFormState> {
-  await requireBusiness();
   const id = String(formData.get("id") || "");
-  if (!id) return { error: "Missing vehicle id." };
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("cars", { action: "updateVehicle" });
+    await ctx.assertOwns("vehicles", id);
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
 
   const data = parseVehicle(formData);
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
+  if (!STATUSES.includes(data.status)) return saveFailed("update", null);
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from("vehicles")
     .update({ ...data, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) return { error: error.message };
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  if (error || !Array.isArray(updated) || updated.length !== 1) return saveFailed("update", error);
 
   revalidatePath("/cars");
   revalidatePath(`/cars/${id}`);
   redirect(`/cars/${id}?toast=saved`);
 }
 
+// Called from the car page's status buttons (not a form): refusals redirect
+// back to the car with a toast.
 export async function setVehicleStatus(id: string, status: VehicleStatus) {
-  await requireBusiness();
+  const back = typeof id === "string" && UUID_RE.test(id) ? `/cars/${id}` : "/cars";
+  const ctx = await authorizeOrRedirect("cars", back, { action: "setVehicleStatus" });
+  await ownsOrRedirect(ctx, "vehicles", id, back);
+  if (!STATUSES.includes(status)) redirect(withToast(back, "failed"));
   const supabase = await createClient();
-  await supabase
+  const { data, error } = await supabase
     .from("vehicles")
     .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(back, "failed"));
   revalidatePath("/cars");
   revalidatePath(`/cars/${id}`);
 }
 
 export async function archiveVehicle(formData: FormData) {
-  await requireBusiness();
   const id = String(formData.get("id") || "");
-  if (!id) return;
+  const back = UUID_RE.test(id) ? `/cars/${id}` : "/cars";
+  const ctx = await authorizeOrRedirect("cars", back, { action: "archiveVehicle" });
+  await ownsOrRedirect(ctx, "vehicles", id, back);
   const supabase = await createClient();
-  await supabase
+  const { data, error } = await supabase
     .from("vehicles")
     .update({ archived: true, status: "UNAVAILABLE", updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(back, "failed"));
   revalidatePath("/cars");
   redirect("/cars?toast=archived");
 }

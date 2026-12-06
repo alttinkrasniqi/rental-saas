@@ -1252,6 +1252,7 @@ export const SQ: Record<string, string> = {
   // SEC-02 — refused actions (PRD M1-01 AC5/AC8/AC15; NOT_FOUND / CHECK_FAILED wording: Designer to confirm)
   "You're not allowed to do this. If you need it, ask the owner.": "Nuk ke leje për këtë veprim. Nëse të duhet, kërkoja pronarit.",
   "Only the owner can do this.": "Këtë mund ta bëjë vetëm pronari.",
+  "This booking is already approved or has payments. Cancel it from the booking page instead.": "Ky rezervim është aprovuar tashmë ose ka pagesa. Anuloje nga faqja e rezervimit.",
   "Only the owner can add staff.": "Vetëm pronari mund të shtojë anëtarë të ekipit.",
   "This account is linked to more than one business. Contact us.": "Kjo llogari është e lidhur me më shumë se një biznes. Na kontaktoni.",
   "Please sign in again.": "Të lutem kyçu përsëri.",
@@ -1269,4 +1270,16 @@ export const SQ: Record<string, string> = {
   "This booking already has payments or a deposit, so you can't cancel it. Ask the owner.": "Ky rezervim ka pagesa ose depozitë, prandaj nuk mund ta anulosh. Kërkoja pronarit.",
   "This booking can no longer be cancelled.": "Ky rezervim nuk mund të anulohet më.",
   "The rental was created, but the payment was not saved. Record it again.": "Qiraja u krijua, por pagesa nuk u ruajt. Regjistroje pagesën përsëri.",
+  // SEC-02 E — rental edit money rules (QA-D-3) and section actions
+  "You're not allowed to change the price. Keep the price as it was, or ask the owner.": "Nuk ke leje ta ndryshosh çmimin. Lëre çmimin siç ishte, ose kërkoja pronarit.",
+  "You're not allowed to take a deposit. Ask the owner.": "Nuk ke leje të marrësh depozitë. Kërkoja pronarit.",
+  "You're not allowed to lower the deposit. To give it back, the owner or a manager records it in the Deposit section.": "Nuk ke leje ta ulësh depozitën. Për ta kthyer, pronari ose menaxheri e regjistron te pjesa e Depozitës.",
+  "The deposit can't be lower than what was already returned or kept. Nothing was changed.": "Depozita nuk mund të jetë më e vogël se sa është kthyer ose mbajtur tashmë. Asgjë nuk u ndryshua.",
+  "A car with this plate already exists.": "Një makinë me këtë targë ekziston tashmë.",
+  "Invalid signature.": "Nënshkrimi nuk është i vlefshëm.",
+  "Please choose a new return date.": "Zgjidh datën e re të kthimit.",
+  "Rental not found.": "Qiraja nuk u gjet.",
+  "This car is blocked for maintenance on those days. Pick different dates or another car.": "Kjo makinë është e bllokuar për servis në ato ditë. Zgjidh data të tjera ose një makinë tjetër.",
+  "Please choose the days to block.": "Zgjidh ditët që do të bllokosh.",
+  "This car has a booking in those days. Free it first, or pick other days.": "Kjo makinë ka rezervim në ato ditë. Liroje së pari, ose zgjidh ditë të tjera.",
 };

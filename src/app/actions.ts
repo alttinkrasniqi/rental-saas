@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { authorize } from "@/lib/authorize";
 import { LOCALE_COOKIE, DEFAULT_LOCALE } from "@/lib/i18n/dict";
 import { SUPPORTED } from "@/lib/i18n";
 
@@ -38,11 +39,14 @@ export async function setLocale(locale: string) {
 }
 
 // Mark the welcome tour as seen for this account (so it never shows again).
+// SEC-02 E: authorize("self"); only the user's own business row (owner_id = me).
 export async function markWelcomeSeen() {
+  let userId: string;
+  try {
+    userId = (await authorize("self", { action: "markWelcomeSeen" })).userId;
+  } catch {
+    return;
+  }
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-  await supabase.from("businesses").update({ welcome_seen: true }).eq("owner_id", user.id);
+  await supabase.from("businesses").update({ welcome_seen: true }).eq("owner_id", userId);
 }
