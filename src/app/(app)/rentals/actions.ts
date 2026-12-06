@@ -16,12 +16,15 @@ import {
   refundLimitCents,
   rentalHasMoney,
 } from "@/lib/money-rules";
-import { numberToCents, rentalDays, formatMoney } from "@/lib/format";
+import { rentalDays, formatMoney } from "@/lib/format";
 import { evalPromo } from "@/lib/promo";
 import { isOverlapViolation } from "@/lib/db-errors";
 import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
-import { sanitizeExtras, extrasSum, type ExtraItem } from "@/lib/extras";
+import { extrasSum, extrasFromCatalog, type ExtraItem } from "@/lib/extras";
+import { decidePrice, editCalculatedPrice, standardRentalPrice, totalForRate } from "@/lib/rental-price";
+import { loadExtrasCatalog, loadRentalPricing } from "@/lib/rental-price.server";
+import { logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
 
 export type RentalFormState = { error?: string };
@@ -30,13 +33,6 @@ export type RentalFormState = { error?: string };
 // because the forms render `state.error` as-is.
 const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick different dates or another car.";
 const EXTEND_OVERLAP_MSG = "The car is booked again before that date. Choose an earlier return.";
-
-function moneyToCents(v: FormDataEntryValue | null): number {
-  const s = String(v ?? "").trim().replace(",", ".");
-  if (!s) return 0;
-  const n = Number(s);
-  return Number.isNaN(n) ? 0 : numberToCents(n);
-}
 
 function intOrNull(v: FormDataEntryValue | null): number | null {
   const s = String(v ?? "").trim();
@@ -74,19 +70,15 @@ async function findOverlaps(
   return (data ?? []) as any[];
 }
 
-// Maintenance blocks that overlap a requested booking window (inclusive dates).
-async function maintenanceOverlaps(vehicleId: string, pickupISO: string, returnISO: string) {
-  const supabase = await createClient();
-  const startDate = pickupISO.slice(0, 10);
-  const endDate = returnISO.slice(0, 10);
-  const { data } = await supabase
-    .from("maintenance_blocks")
-    .select("id")
-    .eq("vehicle_id", vehicleId)
-    .lte("start_date", endDate)
-    .gte("end_date", startDate);
-  return (data ?? []) as any[];
-}
+
+// SEC-02 E2 messages (i18n keys in src/lib/i18n/dict.ts).
+const PRICE_LOAD_MSG = "Could not calculate the price. Please try again.";
+const PRICE_REASON_MSG = "Write a reason for the price change.";
+const PRICE_FORBIDDEN_MSG = "You're not allowed to change the price. Keep the price as it was, or ask the owner.";
+const EXTRAS_CHANGED_MSG = "The extras have changed. Reload the page and try again.";
+const MAINTENANCE_MSG = "This car is blocked for maintenance on those days. Pick different dates or another car.";
+const EXTEND_SHORTER_MSG = "The new return date must be after the current one. To shorten the rental, edit it.";
+
 
 export async function createRental(
   _prev: RentalFormState,
@@ -128,22 +120,6 @@ export async function createRental(
     }
   }
 
-  // Support creating a brand-new client inline from the rental form.
-  let resolvedClientId = clientId;
-  if (clientId === "__new__") {
-    const name = String(formData.get("new_client_name") || "").trim();
-    const phone = String(formData.get("new_client_phone") || "").trim() || null;
-    const email = String(formData.get("new_client_email") || "").trim() || null;
-    if (!name) return { error: "Enter the new client's name." };
-    const { data: newClient, error: clientErr } = await supabase
-      .from("clients")
-      .insert({ business_id: business.id, full_name: name, phone, email })
-      .select("id")
-      .single();
-    if (clientErr || !newClient) return { error: "Could not create the new client." };
-    resolvedClientId = newClient.id;
-  }
-
   // Open-ended ("flexible") rental: no fixed return date.
   const openEnded = !!formData.get("open_ended");
 
@@ -175,20 +151,43 @@ export async function createRental(
     }
   }
 
-  const maintBlocks = await maintenanceOverlaps(vehicleId, pickup.toISOString(), ret.toISOString());
-  if (maintBlocks.length > 0) {
-    return { error: "This car is blocked for maintenance on those days. Pick different dates or another car." };
+  const maint = await maintenanceBlocksFor(supabase, business.id, vehicleId, pickup.toISOString(), ret.toISOString());
+  if (maint.blocked) {
+    return { error: (await getT())(MAINTENANCE_MSG) };
   }
 
-  const days = rentalDays(pickup, ret);
-  const dailyRateCents = moneyToCents(formData.get("daily_rate"));
-  const totalOverride = String(formData.get("total") || "").trim();
+  // SEC-02 E2 (plan §4.3 D-8, PRD AC12): the server works out the standard
+  // price itself (car prices + price rule on the pickup day + week/month
+  // prices — rental-price.ts). A different typed price is saved only for a
+  // user with `pricing.override` AND a reason; without the switch it is ignored.
+  const t = await getT();
+  const pricing = await loadRentalPricing(supabase, business.id, vehicleId);
+  if (!pricing.ok) return { error: t(PRICE_LOAD_MSG) };
+  const days = openEnded ? 0 : rentalDays(pickup, ret);
+  const std = standardRentalPrice({
+    rates: pricing.rates,
+    rules: pricing.rules,
+    vehicleId,
+    pickupDate: parseIsoDate(formData.get("pickup_date")) ?? "",
+    days,
+  });
+  const rateField = String(formData.get("daily_rate") ?? "").trim();
+  const totalField = String(formData.get("total") ?? "").trim();
+  const rateIn = parseOptionalAmountCents(rateField);
+  const totalIn = parseOptionalAmountCents(totalField);
+  if (!rateIn.ok || !totalIn.ok) return { error: t("Enter a valid amount.") };
+  const typedRate = rateField ? rateIn.cents : std.dailyCents;
   // Open-ended rentals have no fixed total yet — it adds up day by day.
-  const totalCents = openEnded
-    ? 0
-    : totalOverride
-    ? moneyToCents(formData.get("total"))
-    : days * dailyRateCents;
+  const typedTotal = openEnded ? 0 : totalField ? totalIn.cents : totalForRate(days, typedRate, std.effective);
+  const priced = decidePrice({
+    calculated: { dailyCents: std.dailyCents, totalCents: openEnded ? 0 : std.totalCents },
+    submitted: { dailyCents: typedRate, totalCents: typedTotal },
+    canOverride: ctx.can("pricing.override"),
+    reason: formData.get("price_reason"),
+  });
+  if (!priced.ok) return { error: t(priced.error === "reason_required" ? PRICE_REASON_MSG : PRICE_FORBIDDEN_MSG) };
+  const dailyRateCents = priced.price.dailyCents;
+  const totalCents = openEnded ? 0 : priced.price.totalCents;
 
   // Discount code — validated here (authoritative); the form only previews it.
   let promoCode: string | null = null;
@@ -211,15 +210,45 @@ export async function createRental(
 
   // Extras / fees (2.H.6): snapshot the chosen extras and add their sum on top.
   // Stored on the rental (jsonb) so later catalog edits never change past rentals.
-  let extras: ExtraItem[] = [];
+  // SEC-02 E2 (known issue #52): priced from the business's own catalog; the
+  // form only says which extras (id) and how many.
+  let extrasRaw: unknown = [];
   try {
-    extras = sanitizeExtras(JSON.parse(String(formData.get("extras_json") || "[]")));
+    extrasRaw = JSON.parse(String(formData.get("extras_json") || "[]"));
   } catch {
-    extras = [];
+    return { error: t(EXTRAS_CHANGED_MSG) };
+  }
+  let extras: ExtraItem[] = [];
+  if (Array.isArray(extrasRaw) && extrasRaw.length > 0) {
+    const cat = await loadExtrasCatalog(supabase, business.id);
+    if (!cat.ok) return { error: t(PRICE_LOAD_MSG) };
+    const picked = extrasFromCatalog(extrasRaw, cat.catalog);
+    if (!picked.ok) return { error: t(EXTRAS_CHANGED_MSG) };
+    extras = picked.items;
+  } else if (!Array.isArray(extrasRaw)) {
+    return { error: t(EXTRAS_CHANGED_MSG) };
   }
   const extrasCents = extrasSum(extras);
   // Open-ended: keep total at 0 now (it adds up on return); extras are re-added then.
   const grandTotalCents = openEnded ? 0 : finalTotalCents + extrasCents;
+
+  // Support creating a brand-new client inline from the rental form. Created
+  // only after every check passed (SEC-02 E2), so a refused rental leaves no
+  // orphan client behind.
+  let resolvedClientId = clientId;
+  if (clientId === "__new__") {
+    const name = String(formData.get("new_client_name") || "").trim();
+    const phone = String(formData.get("new_client_phone") || "").trim() || null;
+    const email = String(formData.get("new_client_email") || "").trim() || null;
+    if (!name) return { error: "Enter the new client's name." };
+    const { data: newClient, error: clientErr } = await supabase
+      .from("clients")
+      .insert({ business_id: business.id, full_name: name, phone, email })
+      .select("id")
+      .single();
+    if (clientErr || !newClient) return { error: "Could not create the new client." };
+    resolvedClientId = newClient.id;
+  }
 
   const method = String(formData.get("payment_method") || "").trim() || null;
   const notes = String(formData.get("notes") || "").trim() || null;
@@ -260,6 +289,8 @@ export async function createRental(
     console.error("[rentals] create failed:", error?.code ?? "no row");
     return { error: (await getT())("Could not create the rental.") };
   }
+
+  await logPriceDecision(ctx, inserted.id, "create", priced, { dailyCents: std.dailyCents, totalCents: openEnded ? 0 : std.totalCents }, { dailyCents: typedRate, totalCents: typedTotal });
 
   // Count the redemption (best-effort).
   if (promoCode && promoRow) {
@@ -617,10 +648,14 @@ export async function markReturned(formData: FormData) {
   redirect(`/rentals/${rentalId}?toast=returned`);
 }
 
-// SEC-02 E: `rentals`; the rental must be this business's. The new total is
-// computed here from the stored daily rate and extras (no typed price, so no
-// `pricing.override` — phase E2 / §4.3 revisits this). Overlaps are checked for
-// the rental's own car (from the database), not a car id from the form.
+// SEC-02 E: `rentals`; the rental must be this business's. Overlaps and
+// maintenance are checked for the rental's own car (from the database), not a
+// car id from the form.
+// SEC-02 E2 (QA-E-2, decided by Backend): extend only EXTENDS — a return date
+// on or before the current one is refused (shortening goes through Edit). The
+// new total is never typed: the agreed total is kept and the added days are
+// charged at the rental's own day price (rental-price.ts editCalculatedPrice);
+// an open-ended rental gets days × its day price + extras (same as return).
 export async function extendRental(
   _prev: RentalFormState,
   formData: FormData
@@ -647,15 +682,19 @@ export async function extendRental(
 
   const { data: rental } = await supabase
     .from("rentals")
-    .select("pickup_at, daily_rate_cents, extras, vehicle_id")
+    .select("pickup_at, return_at, open_ended, daily_rate_cents, total_cents, discount_cents, extras, vehicle_id")
     .eq("id", rentalId)
     .eq("business_id", ctx.businessId)
     .maybeSingle();
   if (!rental) return { error: t("Rental not found.") };
   const vehicleId = String((rental as any).vehicle_id || "");
+  const wasOpenEnded = !!(rental as any).open_ended;
 
   const pickup = new Date(rental.pickup_at);
   if (ret <= pickup) return { error: t("The return date must be after the pickup date.") };
+  if (!wasOpenEnded && (rental as any).return_at && ret <= new Date((rental as any).return_at)) {
+    return { error: t(EXTEND_SHORTER_MSG) };
+  }
 
   if (vehicleId) {
     const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
@@ -663,14 +702,28 @@ export async function extendRental(
       return { error: t(EXTEND_OVERLAP_MSG) };
     }
 
-    const maintBlocks = await maintenanceOverlaps(vehicleId, rental.pickup_at, ret.toISOString());
-    if (maintBlocks.length > 0) {
-      return { error: t("This car is blocked for maintenance on those days. Pick different dates or another car.") };
+    const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, rental.pickup_at, ret.toISOString());
+    if (maint.blocked) {
+      return { error: t(MAINTENANCE_MSG) };
     }
   }
 
   const days = rentalDays(pickup, ret);
-  const totalCents = days * (rental.daily_rate_cents ?? 0) + extrasSum(rental.extras as any);
+  const calc = editCalculatedPrice(
+    {
+      vehicleId,
+      openEnded: wasOpenEnded,
+      days: wasOpenEnded ? 0 : rentalDays(rental.pickup_at, (rental as any).return_at),
+      dailyCents: (rental as any).daily_rate_cents,
+      totalCents: (rental as any).total_cents,
+      discountCents: (rental as any).discount_cents,
+      extrasCents: extrasSum((rental as any).extras as any),
+    },
+    { vehicleId, openEnded: false, days },
+    // Same car: the standard price is not used.
+    { dailyCents: 0, totalCents: 0, effective: { daily: 0, weekly: null, monthly: null } },
+  );
+  const totalCents = calc.totalCents;
 
   const { data: extended, error: extErr } = await supabase
     .from("rentals")
@@ -685,6 +738,16 @@ export async function extendRental(
     }
     console.error("[rentals] extend failed:", extErr?.code ?? "no row");
     return { error: t("Could not save the rental. Please try again.") };
+  }
+
+  if (totalCents !== (rental as any).total_cents) {
+    await logAudit({
+      action: "rental_money_edited",
+      entity: "rental",
+      entityId: rentalId,
+      ctx,
+      metadata: { at: "extend", total_cents: [(rental as any).total_cents ?? null, totalCents] },
+    });
   }
 
   revalidatePath(`/rentals/${rentalId}`);

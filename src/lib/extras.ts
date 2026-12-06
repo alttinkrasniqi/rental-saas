@@ -53,3 +53,37 @@ export function sanitizeExtras(raw: unknown): ExtraItem[] {
   }
   return out;
 }
+
+// SEC-02 E2 (known issue #52, #60): the server prices chosen extras from the
+// business's OWN catalog. The form sends only `{ id, qty }` per extra (any name,
+// kind or price it sends is ignored). An id that is not in the active catalog
+// → not ok (the caller asks the user to reload), never silently dropped.
+// The stored qty is the charged qty (a flat extra is at least 1 — #60).
+export const MAX_EXTRA_QTY = 1000;
+
+export function extrasFromCatalog(
+  raw: unknown,
+  catalog: readonly ExtraDef[],
+): { ok: true; items: ExtraItem[] } | { ok: false } {
+  if (raw === null || raw === undefined) return { ok: true, items: [] };
+  if (!Array.isArray(raw)) return { ok: false };
+  const byId = new Map<string, ExtraDef>();
+  for (const c of catalog ?? []) if (c && typeof c.id === "string") byId.set(c.id, c);
+  const seen = new Set<string>();
+  const out: ExtraItem[] = [];
+  for (const r of raw as any[]) {
+    const id = typeof r?.id === "string" ? r.id : "";
+    const def = id ? byId.get(id) : undefined;
+    if (!def || seen.has(id)) return { ok: false };
+    seen.add(id);
+    const kind: ExtraKind = def.kind === "per_day" ? "per_day" : "flat";
+    const n = Math.round(Number(r?.qty) || 0);
+    const asked = Math.max(0, Math.min(MAX_EXTRA_QTY, n));
+    const qty = kind === "flat" ? Math.max(1, asked) : asked;
+    const unit = Math.max(0, Math.round(Number(def.unit_cents) || 0));
+    const amount = extraAmount(kind, unit, qty);
+    if (amount <= 0) continue;
+    out.push({ name: String(def.name ?? "").trim() || "—", kind, unit_cents: unit, qty, amount_cents: amount });
+  }
+  return { ok: true, items: out };
+}

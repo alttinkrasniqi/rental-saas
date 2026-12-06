@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { formatMoney } from "@/lib/format";
 import { getBusiness } from "@/lib/business";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { getT } from "@/lib/i18n/server";
+import type { TFunc } from "@/lib/i18n";
 import { Card, CardContent } from "@/components/ui/card";
 
 type AuditRow = {
@@ -12,7 +15,16 @@ type AuditRow = {
   entity_id: string | null;
   ip: string | null;
   created_at: string;
+  metadata?: Record<string, unknown> | null;
 };
+
+// SEC-02 E2 (PDR-0008 D2b): a price change shows the calculated and the saved
+// price and the reason, with a link to the rental.
+const PRICE_ACTIONS = new Set(["price_overridden", "price_override_blocked"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function cents(v: unknown): number | null {
+  return typeof v === "number" && Number.isSafeInteger(v) ? v : null;
+}
 
 // Albanian labels for the recorded actions.
 const LABELS: Record<string, string> = {
@@ -38,6 +50,10 @@ const LABELS: Record<string, string> = {
   role_defaults_changed: "Lejet e roleve u ndryshuan",
   permission_change_refused: "Ndryshim lejesh i refuzuar",
   permission_denied: "Veprim i refuzuar (pa leje)",
+  // SEC-02 E2 — prices (PRD M1-01 AC12)
+  price_overridden: "Çmim i ndryshuar me dorë (me arsye)",
+  price_override_blocked: "Çmim i shkruar pa leje — u ruajt çmimi i llogaritur",
+  rental_money_edited: "Ndryshim i çmimit ose depozitës së një rezervimi",
 };
 
 function fmt(s: string): string {
@@ -56,7 +72,7 @@ export default async function ActivityPage() {
   try {
     const { data } = await supabase
       .from("audit_log")
-      .select("id, action, entity, entity_id, ip, created_at")
+      .select("id, action, entity, entity_id, ip, created_at, metadata")
       .eq("business_id", business.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -82,11 +98,38 @@ export default async function ActivityPage() {
                     {fmt(r.created_at)}
                     {r.ip ? ` · ${r.ip}` : ""}
                   </p>
+                  {PRICE_ACTIONS.has(r.action) && r.metadata && <PriceDetail r={r} currency={business.currency || "EUR"} t={t} />}
                 </div>
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
+    </div>
+  );
+}
+
+function PriceDetail({ r, currency, t }: { r: AuditRow; currency: string; t: TFunc }) {
+  const m = r.metadata ?? {};
+  const calc = cents(m.calculated_total_cents) ?? 0;
+  const calcDay = cents(m.calculated_daily_cents) ?? 0;
+  const typed = cents(m.typed_total_cents) ?? 0;
+  const typedDay = cents(m.typed_daily_cents) ?? 0;
+  const reason = typeof m.reason === "string" ? m.reason : "";
+  // Open-ended rentals have no total yet: show the day price instead.
+  const show = (total: number, day: number) => (total > 0 ? formatMoney(total, currency) : `${formatMoney(day, currency)}${t("/day")}`);
+  const savedLabel = r.action === "price_overridden" ? t("Saved price") : t("Typed price (ignored)");
+  return (
+    <div className="mt-1 space-y-0.5 text-xs">
+      <p>
+        {t("Calculated price")}: <span className="font-medium">{show(calc, calcDay)}</span> · {savedLabel}:{" "}
+        <span className="font-medium">{show(typed, typedDay)}</span>
+      </p>
+      {reason && <p className="break-words text-muted-foreground">“{reason}”</p>}
+      {r.entity === "rental" && r.entity_id && UUID_RE.test(r.entity_id) && (
+        <Link href={`/rentals/${r.entity_id}`} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+          {t("Open rental")}
+        </Link>
       )}
     </div>
   );

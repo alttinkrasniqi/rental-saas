@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getBusiness } from "@/lib/business";
+import { getAppContext } from "@/lib/business";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney, formatDate, formatTime, toDate, rentalDays, remainingCents, effectiveStatus } from "@/lib/format";
 import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
@@ -33,7 +33,8 @@ const WEEK_OPTS = { weekStartsOn: 1 as const };
 
 export default async function DashboardPage() {
   const t = await getT();
-  const business = await getBusiness();
+  const app = await getAppContext();
+  const business = app.business;
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
   const now = new Date();
@@ -50,6 +51,24 @@ export default async function DashboardPage() {
       ? supabase.from("site_settings").select("business_id").eq("business_id", business.id).maybeSingle()
       : Promise.resolve({ data: null } as any),
   ]);
+
+  // SEC-02 E2 (PDR-0008 D2b): the owner sees typed price changes (with their
+  // reason on Activity). Owner only; count of the last 7 days; never blocks the page.
+  let priceChanges = 0;
+  if (app.role === "owner" && business?.id) {
+    try {
+      const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+      const { count } = await supabase
+        .from("audit_log")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id)
+        .in("action", ["price_overridden", "price_override_blocked"])
+        .gte("created_at", since);
+      priceChanges = count ?? 0;
+    } catch {
+      priceChanges = 0;
+    }
+  }
 
   const vehicles = (vData ?? []) as Vehicle[];
   const rentals = (rData ?? []) as any[];
@@ -251,6 +270,16 @@ export default async function DashboardPage() {
               { count: recentOnline.length }
             )}
           </span>
+        </Link>
+      )}
+
+      {priceChanges > 0 && (
+        <Link href="/activity" className="flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm hover:bg-muted">
+          <Wallet className="h-5 w-5 shrink-0 text-primary" />
+          <span className="text-sm font-medium">
+            {t(priceChanges === 1 ? "{count} price change in the last 7 days — see the reasons." : "{count} price changes in the last 7 days — see the reasons.", { count: priceChanges })}
+          </span>
+          <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
         </Link>
       )}
 

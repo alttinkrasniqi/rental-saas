@@ -17,6 +17,7 @@ import { createRental, type RentalFormState } from "./actions";
 import { useT } from "@/lib/i18n/provider";
 import { bestPrice, applicablePriceRule, effectiveRates, type PriceRule } from "@/lib/pricing";
 import { defaultQty, extraAmount, type ExtraDef } from "@/lib/extras";
+import { carRates, standardRentalPrice, totalForRate, PRICE_REASON_MAX } from "@/lib/rental-price";
 import { checkPromoCode } from "@/app/(app)/marketing/promo-actions";
 import { keepValues } from "@/components/keep-form-values";
 
@@ -53,6 +54,7 @@ export function RentalForm({
   preselectVehicleId,
   presetPickupDate,
   presetReturnDate,
+  canOverride = false,
 }: {
   cars: CarOption[];
   rules: PriceRule[];
@@ -65,6 +67,8 @@ export function RentalForm({
   preselectVehicleId?: string;
   presetPickupDate?: string;
   presetReturnDate?: string;
+  /** SEC-02 E2: the user has `pricing.override` (else the price is read-only). */
+  canOverride?: boolean;
 }) {
   const t = useT();
   const [state, formAction] = useActionState(createRental, {} as RentalFormState);
@@ -81,6 +85,7 @@ export function RentalForm({
   const [total, setTotal] = useState("");
   const [totalTouched, setTotalTouched] = useState(false);
   const [rateTouched, setRateTouched] = useState(false);
+  const [priceReason, setPriceReason] = useState("");
   const [paid, setPaid] = useState("");
   const [promoInput, setPromoInput] = useState("");
   const [applied, setApplied] = useState<{ code: string; discount_type: "percent" | "fixed"; discount_value: number; min_total_cents: number | null } | null>(null);
@@ -174,6 +179,29 @@ export function RentalForm({
         priceInfo.days ? t(priceInfo.days === 1 ? "{n} day" : "{n} days", { n: priceInfo.days }) : null,
       ].filter(Boolean).join(" + ")
     : "";
+  // SEC-02 E2: the calculated (standard) price — the same function the server uses.
+  const std = useMemo(() => {
+    const car = cars.find((c) => c.id === carId);
+    if (!car || !pickupDate) return null;
+    return standardRentalPrice({ rates: carRates(car), rules, vehicleId: car.id, pickupDate, days });
+  }, [cars, carId, pickupDate, days, rules]);
+  const typedRateCents = Math.round(rateNum * 100);
+  const typedTotalCents =
+    totalTouched && total.trim() !== ""
+      ? Math.round((Number(total.replace(",", ".")) || 0) * 100)
+      : std
+      ? totalForRate(days, typedRateCents, std.effective)
+      : Math.round(computedTotal * 100);
+  const priceDiffers =
+    canOverride && !!std && (typedRateCents !== std.dailyCents || (!openEnded && typedTotalCents !== std.totalCents));
+  function resetToCalculated() {
+    if (!std) return;
+    setDailyRate((std.dailyCents / 100).toString());
+    setRateTouched(false);
+    setTotal("");
+    setTotalTouched(false);
+    setPriceReason("");
+  }
   const effectiveTotal = totalTouched ? Number(total.replace(",", ".")) || 0 : computedTotal;
   const totalCentsNow = Math.round(effectiveTotal * 100);
   const belowMin = !!applied && applied.min_total_cents != null && totalCentsNow < applied.min_total_cents;
@@ -189,7 +217,8 @@ export function RentalForm({
         .filter((e) => exSel[e.id]?.on)
         .map((e) => {
           const qty = Math.max(0, Number(exSel[e.id]?.qty ?? "") || 0);
-          return { name: e.name, kind: e.kind, unit_cents: e.unit_cents, qty, amount_cents: extraAmount(e.kind, e.unit_cents, qty) };
+          // The server prices extras from the catalog by id (known issue #52); the rest is the preview.
+          return { id: e.id, name: e.name, kind: e.kind, unit_cents: e.unit_cents, qty, amount_cents: extraAmount(e.kind, e.unit_cents, qty) };
         })
         .filter((x) => x.amount_cents > 0),
     [extras, exSel]
@@ -385,7 +414,11 @@ export function RentalForm({
                 step="0.01"
                 name="daily_rate"
                 value={dailyRate}
+                readOnly={!canOverride}
+                aria-readonly={!canOverride}
+                className={!canOverride ? "bg-muted" : undefined}
                 onChange={(e) => {
+                  if (!canOverride) return;
                   setDailyRate(e.target.value);
                   setRateTouched(true);
                 }}
@@ -407,17 +440,44 @@ export function RentalForm({
                   step="0.01"
                   name="total"
                   value={totalTouched ? total : computedTotal ? String(computedTotal) : ""}
+                  readOnly={!canOverride}
+                  aria-readonly={!canOverride}
+                  className={!canOverride ? "bg-muted" : undefined}
                   onChange={(e) => {
+                    if (!canOverride) return;
                     setTotalTouched(true);
                     setTotal(e.target.value);
                   }}
                   placeholder="auto"
                 />
-                {tieredUsed && !totalTouched ? (
+                {!canOverride ? (
+                  <p className="text-xs text-muted-foreground">{t("The price is calculated automatically from the car's prices. For a different price, ask the owner.")}</p>
+                ) : tieredUsed && !totalTouched ? (
                   <p className="text-xs font-medium text-emerald-700">{t("Best rate: {b}", { b: breakdown })}</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">{t("Leave as-is for {n} × daily rate, or type a custom total.", { n: days || 0 })}</p>
                 )}
+              </div>
+            )}
+            {!canOverride && openEnded && (
+              <p className="text-xs text-muted-foreground sm:col-span-2">{t("The price is calculated automatically from the car's prices. For a different price, ask the owner.")}</p>
+            )}
+            {priceDiffers && std && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="price_reason">{t("Reason for the price change")}</Label>
+                <Textarea
+                  id="price_reason"
+                  name="price_reason"
+                  value={priceReason}
+                  onChange={(e) => setPriceReason(e.target.value)}
+                  maxLength={PRICE_REASON_MAX}
+                  required
+                  rows={2}
+                />
+                <p className="text-xs text-muted-foreground">{t("Required. The owner sees it in the activity log.")}</p>
+                <button type="button" onClick={resetToCalculated} className="min-h-11 text-sm font-semibold text-primary hover:underline">
+                  {t("Use the calculated price ({p})", { p: formatMoney(openEnded ? std.dailyCents : std.totalCents, currency) + (openEnded ? t("/day") : "") })}
+                </button>
               </div>
             )}
             {depositsEnabled && (

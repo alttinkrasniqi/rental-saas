@@ -394,7 +394,7 @@
         "exempt": "pre-login; rate-limited"
       },
       "updatePassword": {
-        "exempt": "password-reset link flow: auth step on the caller's OWN session only (supabase.auth, no business data, rate-limited); authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
+        "exempt": "password-reset link flow: auth step on the caller's OWN session only (supabase.auth, no business data); rate-limited per IP and per user; trusts the device ONLY with the short-lived signed recovery proof set by /auth/confirm after the email link verified (SEC-02 E2, QA-E-5). authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
       },
       "trustCurrentDevice": {
         "remove": "F-1: must not be a Server Action; move to src/lib/device-trust.ts (phase B)"

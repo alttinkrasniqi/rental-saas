@@ -72,3 +72,19 @@ export async function sha256hex(s: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
+
+// SEC-02 E2 (QA-E-5): proof that THIS browser just opened a password-reset
+// link (set by /auth/confirm after the email link verified). Only with it may
+// `updatePassword` mark the device as trusted. Short-lived, bound to the user,
+// signed with a key derived from the device secret (a device token is never
+// accepted as a recovery token, and vice versa).
+export const RECOVERY_COOKIE = "mr_recovery";
+export const RECOVERY_TTL_SEC = 15 * 60;
+
+export async function createRecoveryToken(uid: string, secret: string): Promise<string> {
+  return createDeviceToken(uid, `${secret}:recovery`, RECOVERY_TTL_SEC / 86400);
+}
+
+export async function verifyRecoveryToken(token: string, uid: string, secret: string): Promise<boolean> {
+  return verifyDeviceToken(token, uid, `${secret}:recovery`);
+}

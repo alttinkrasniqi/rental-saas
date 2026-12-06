@@ -1,14 +1,19 @@
 "use server";
 
-// SEC-02 phase E (plan §4.5 row 17, F-2, known issue #31, QA-D-3). Moved out of
-// edit/page.tsx (it was an inline "use server" function with no business or
-// role check) so it can be tested.
+// SEC-02 phase E (plan §4.5 row 17, F-2, known issue #31, QA-D-3) and E2
+// (plan §4.3 D-8, PRD M1-01 AC12, QA-E-1/2/3).
 //
 // Order: authorize("rentals") → the rental, car and client must be this
-// business's → money fields checked by editMoneyNeeds (rental-edit-rules.ts):
-// a changed rate/typed total needs `pricing.override`, a raised deposit
-// `payments.record`, a lowered deposit `payments.refund`, and the deposit can
-// never go below what was already returned or kept.
+// business's → dates → overlap + maintenance (QA-E-3) → price → deposit → save.
+//
+// Price (rental-price.ts): the server works out the CALCULATED price for the
+// edit — same car and length keeps the agreed price; more/fewer days move it by
+// the rental's own day price; another car → that car's standard price. A
+// different price needs `pricing.override` AND a reason (owners too); without
+// the switch the typed price is ignored and the calculated one is saved.
+// Turning a fixed-price rental into an open-ended one needs the switch (QA-E-1).
+// Deposit (rental-edit-rules.ts): raised → `payments.record`, lowered →
+// `payments.refund`, never below what was already returned or kept.
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -18,8 +23,11 @@ import { logAudit } from "@/lib/audit";
 import { rentalDays } from "@/lib/format";
 import { isOverlapViolation } from "@/lib/db-errors";
 import { extrasSum } from "@/lib/extras";
-import { parseOptionalAmountCents, sumCents } from "@/lib/money-rules";
-import { editMoneyNeeds } from "@/lib/rental-edit-rules";
+import { parseIsoDate, parseOptionalAmountCents, sumCents } from "@/lib/money-rules";
+import { editDepositNeeds } from "@/lib/rental-edit-rules";
+import { decidePrice, editCalculatedPrice, standardRentalPrice } from "@/lib/rental-price";
+import { loadRentalPricing } from "@/lib/rental-price.server";
+import { logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { Switch } from "@/lib/permissions";
 import { getT } from "@/lib/i18n/server";
 import type { EditState } from "../edit-rental-form";
@@ -34,6 +42,9 @@ function combine(dateStr: string, timeStr: string, fallbackTime: string): Date |
 // i18n keys (src/lib/i18n/dict.ts); translated on the server because the form
 // renders `state.error` as-is.
 const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick different dates or another car.";
+const MAINTENANCE_MSG = "This car is blocked for maintenance on those days. Pick different dates or another car.";
+const PRICE_LOAD_MSG = "Could not calculate the price. Please try again.";
+const PRICE_REASON_MSG = "Write a reason for the price change.";
 const SWITCH_MSG: Record<Switch, string> = {
   "pricing.override": "You're not allowed to change the price. Keep the price as it was, or ask the owner.",
   "payments.record": "You're not allowed to take a deposit. Ask the owner.",
@@ -96,12 +107,16 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
     }
   }
 
-  // Current state: money fields (for the switch rules), the stored extras (kept
-  // in a recalculated total) and the car (to sync vehicle statuses).
+  // QA-E-3: the same maintenance check as create and extend.
+  const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, pickup.toISOString(), ret.toISOString());
+  if (maint.blocked) return { error: t(MAINTENANCE_MSG) };
+
+  // Current state: the agreed price (for the calculated price), the deposit
+  // rules, and the car (to sync vehicle statuses).
   const [curRes, movesRes] = await Promise.all([
     supabase
       .from("rentals")
-      .select("vehicle_id, status, extras, daily_rate_cents, total_cents, deposit_cents")
+      .select("vehicle_id, status, open_ended, pickup_at, return_at, extras, daily_rate_cents, total_cents, discount_cents, deposit_cents")
       .eq("id", id)
       .eq("business_id", ctx.businessId)
       .maybeSingle(),
@@ -109,11 +124,11 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
   ]);
   if (curRes.error || !curRes.data || movesRes.error) return { error: t("Could not save the rental. Please try again.") };
   const cur = curRes.data as any;
-  const extrasCents = extrasSum((cur.extras as any) ?? []);
 
   // Money: parsed on the server; invalid input is refused, never read as 0.
-  const rateIn = parseOptionalAmountCents(formData.get("daily_rate"));
+  const rateField = String(formData.get("daily_rate") ?? "").trim();
   const totalField = String(formData.get("total") ?? "").trim();
+  const rateIn = parseOptionalAmountCents(rateField);
   const totalIn = parseOptionalAmountCents(totalField);
   // The deposit field is not rendered when deposits are off and none was
   // taken: a missing field means "unchanged", an emptied field means 0.
@@ -121,18 +136,50 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
   const depositIn = depositRaw === null ? { ok: true as const, cents: typeof cur.deposit_cents === "number" ? cur.deposit_cents : 0 } : parseOptionalAmountCents(depositRaw);
   if (!rateIn.ok || !totalIn.ok || !depositIn.ok) return { error: t("Enter a valid amount.") };
 
-  const days = rentalDays(pickup, ret);
-  const dailyRateCents = rateIn.cents;
-  // Field left as-is = the full total the owner sees (already includes extras).
-  // Field cleared = recalculate from days × rate, then re-add the stored extras.
-  const totalComputed = openEnded || !totalField;
-  const totalCents = openEnded ? 0 : totalField ? totalIn.cents : days * dailyRateCents + extrasCents;
+  // The calculated price for this edit (rental-price.ts). Another car needs
+  // its standard price (car prices + price rule on the new pickup day).
+  const days = openEnded ? 0 : rentalDays(pickup, ret);
+  const stored = {
+    vehicleId: String(cur.vehicle_id ?? ""),
+    openEnded: !!cur.open_ended,
+    days: cur.open_ended ? 0 : rentalDays(cur.pickup_at, cur.return_at),
+    dailyCents: cur.daily_rate_cents,
+    totalCents: cur.total_cents,
+    discountCents: cur.discount_cents,
+    extrasCents: extrasSum((cur.extras as any) ?? []),
+  };
+  const target = { vehicleId, openEnded, days };
+  let std = { dailyCents: 0, totalCents: 0, effective: { daily: 0, weekly: null as number | null, monthly: null as number | null } };
+  if (stored.vehicleId !== vehicleId) {
+    const pricing = await loadRentalPricing(supabase, ctx.businessId, vehicleId);
+    if (!pricing.ok) return { error: t(PRICE_LOAD_MSG) };
+    std = standardRentalPrice({ rates: pricing.rates, rules: pricing.rules, vehicleId, pickupDate: parseIsoDate(formData.get("pickup_date")) ?? "", days });
+  }
+  const calc = editCalculatedPrice(stored, target, std);
+  const typedRate = rateField ? rateIn.cents : calc.dailyCents;
+  // Open-ended: no total until return. Empty total field: worked out from the typed day price.
+  const typedTotal = openEnded ? 0 : totalField ? totalIn.cents : editCalculatedPrice(stored, target, std, typedRate).totalCents;
+  const priced = decidePrice({
+    calculated: calc,
+    submitted: { dailyCents: typedRate, totalCents: typedTotal },
+    canOverride: ctx.can("pricing.override"),
+    reason: formData.get("price_reason"),
+  });
+  if (!priced.ok) {
+    if (priced.error === "reason_required") return { error: t(PRICE_REASON_MSG) };
+    // Second guard: logs the refusal for the owner like any other.
+    try {
+      await authorize("pricing.override", { action: "updateRentalAction" });
+    } catch {}
+    return { error: t(SWITCH_MSG["pricing.override"]) };
+  }
+  const dailyRateCents = priced.price.dailyCents;
+  const totalCents = openEnded ? 0 : priced.price.totalCents;
   const depositCents = depositIn.cents;
 
-  const verdict = editMoneyNeeds({
-    before: { dailyRateCents: cur.daily_rate_cents, totalCents: cur.total_cents, depositCents: cur.deposit_cents },
-    after: { dailyRateCents, totalCents, depositCents },
-    totalComputed,
+  const verdict = editDepositNeeds({
+    beforeDepositCents: cur.deposit_cents,
+    afterDepositCents: depositCents,
     depositMovedCents: sumCents((movesRes.data ?? []) as any[]),
   });
   if (!verdict.ok) return { error: t(DEPOSIT_BELOW_MOVED) };
@@ -176,19 +223,24 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
     return { error: t("Could not save the rental. Please try again.") };
   }
 
-  if (verdict.needs.length > 0) {
+  // Any money change is in the activity log (before → after), whoever made it.
+  const moneyChanged =
+    dailyRateCents !== cur.daily_rate_cents || totalCents !== cur.total_cents || depositCents !== cur.deposit_cents;
+  if (moneyChanged) {
     await logAudit({
       action: "rental_money_edited",
       entity: "rental",
       entityId: id,
       ctx,
       metadata: {
+        at: "edit",
         daily_rate_cents: [cur.daily_rate_cents ?? null, dailyRateCents],
         total_cents: [cur.total_cents ?? null, totalCents],
         deposit_cents: [cur.deposit_cents ?? null, depositCents],
       },
     });
   }
+  await logPriceDecision(ctx, id, "edit", priced, { dailyCents: calc.dailyCents, totalCents: openEnded ? 0 : calc.totalCents }, { dailyCents: typedRate, totalCents: typedTotal });
 
   // Keep vehicle statuses sensible when the booking is live and the car changed.
   if (cur.status === "ACTIVE" || cur.status === "RESERVED") {

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Business, Role } from "./types";
 import { parseRoleDefaults, type Permission, type RoleDefaultsMap } from "./permissions";
-import type { Tenant } from "./authz";
+import { decide, type Capability, type Tenant } from "./authz";
 import { loadTenant, type TenantQueryClient } from "./tenant";
 import { authorize, isAuthzError } from "./authorize";
 
@@ -105,4 +105,24 @@ export async function requirePermission(key: Permission): Promise<void> {
     target = isAuthzError(e) && e.code === "UNAUTHENTICATED" ? "/login" : "/dashboard";
   }
   if (target) redirect(target);
+}
+
+// SEC-02 E2: may the current user do `cap`? For SHOWING a control only (e.g.
+// the price field editable or read-only) — the Server Action still decides.
+// Same decision table as authorize(), but a "no" is not logged as a refusal.
+// Fails closed (false) on any error.
+export async function currentUserCan(cap: Capability): Promise<boolean> {
+  try {
+    const { supabase, userId, tenant } = await currentTenant();
+    if (!userId || tenant.kind !== "one") return false;
+    let roleDefaults: unknown = null;
+    if (tenant.role !== "owner") {
+      const rd = await supabase.from("role_permissions").select("role, permissions").eq("business_id", tenant.businessId);
+      if (rd.error) return false;
+      roleDefaults = rd.data ?? [];
+    }
+    return decide(tenant, cap, roleDefaults).ok;
+  } catch {
+    return false;
+  }
 }
