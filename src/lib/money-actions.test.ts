@@ -167,8 +167,9 @@ function seed(opts: { paid?: number; deposit?: number; status?: string } = {}) {
     payments: paid > 0 ? [{ id: "p0", business_id: BIZ, rental_id: R, amount_cents: paid, kind: "payment" }] : [],
     deposit_transactions: [],
     vehicles: [
-      { id: CAR, business_id: BIZ, status: "RESERVED" },
-      { id: CAR_FOREIGN, business_id: OTHER, status: "RESERVED" },
+      // daily price: SEC-02 E2 — createRental works out the standard price from the car.
+      { id: CAR, business_id: BIZ, status: "RESERVED", daily_price_cents: 3000 },
+      { id: CAR_FOREIGN, business_id: OTHER, status: "RESERVED", daily_price_cents: 1 },
     ],
     clients: [{ id: CLIENT, business_id: BIZ, full_name: "C" }],
     expenses: [{ id: EXP, business_id: BIZ, amount_cents: 1500, category: "fuel", expense_date: "2026-12-01" }],

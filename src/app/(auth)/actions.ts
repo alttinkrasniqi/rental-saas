@@ -5,7 +5,7 @@ import { headers, cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { validatePasswordRules } from "@/lib/password";
 import { isPwnedPassword } from "@/lib/pwned";
-import { DEVICE_COOKIE, verifyDeviceToken, sha256hex } from "@/lib/device";
+import { DEVICE_COOKIE, RECOVERY_COOKIE, verifyDeviceToken, verifyRecoveryToken, sha256hex } from "@/lib/device";
 import { getGeo, trustCurrentDevice } from "@/lib/device-trust";
 import { notifySuspiciousLogin } from "@/lib/notify";
 import { rateLimit, clientIp, retryMessage } from "@/lib/ratelimit";
@@ -244,7 +244,12 @@ export async function resetWithCode(
   return { ok: true };
 }
 
-// Set the new password. Requires the recovery session created by the link.
+// Set the new password (the /reset-password form, reached through the reset
+// link). SEC-02 E2 (QA-E-5): rate-limited per IP and per user; the device is
+// marked trusted ONLY when this browser carries the short-lived recovery proof
+// set by /auth/confirm after the email link verified — a session that never
+// passed the new-device check can change its password (it knows it already)
+// but cannot use this to skip the device check.
 export async function updatePassword(
   _prev: AuthState,
   formData: FormData
@@ -252,6 +257,8 @@ export async function updatePassword(
   const pw = String(formData.get("password") || "");
   const pw2 = String(formData.get("password2") || "");
   if (pw !== pw2) return { error: "Fjalëkalimet nuk përputhen." };
+  const ipLimit = await rateLimit(`pwupdate:ip:${await clientIp()}`, 10, 3600);
+  if (!ipLimit.allowed) return { error: retryMessage(ipLimit.retryAfter) };
   const pwErr = await checkPassword(pw);
   if (pwErr) return { error: pwErr };
 
@@ -260,11 +267,18 @@ export async function updatePassword(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Linku ka skaduar ose u hap në pajisje tjetër. Kërko një link të ri." };
+  const userLimit = await rateLimit(`pwupdate:user:${user.id}`, 5, 3600);
+  if (!userLimit.allowed) return { error: retryMessage(userLimit.retryAfter) };
 
   const { error } = await supabase.auth.updateUser({ password: pw });
   if (error) return { error: "Nuk u ndryshua dot fjalëkalimi. Provo përsëri." };
 
-  await trustCurrentDevice(user.id);
-  await logAudit({ action: "password_changed", userId: user.id });
+  const jar = await cookies();
+  const secret = process.env.DEVICE_TOKEN_SECRET;
+  const proof = jar.get(RECOVERY_COOKIE)?.value;
+  const viaResetLink = !!(secret && proof && (await verifyRecoveryToken(proof, user.id, secret)));
+  if (proof) jar.delete(RECOVERY_COOKIE);
+  if (viaResetLink) await trustCurrentDevice(user.id);
+  await logAudit({ action: "password_changed", userId: user.id, metadata: { via: viaResetLink ? "reset_link" : "session" } });
   redirect("/dashboard");
 }

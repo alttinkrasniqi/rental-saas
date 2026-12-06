@@ -299,25 +299,28 @@ describe("QA E-2 price changes by an agent", () => {
     [{ daily_rate: "30", total: "" }],
     [{ daily_rate: "40.01" }],
     [{ total: "119.99" }],
-  ])("agent %o → price refusal, nothing written", async (over) => {
+  ])("agent %o → typed price ignored (SEC-02 E2 plan D-8): saved with the price unchanged, tamper signal logged", async (over) => {
     who.role = "staff";
-    const before = snapshot();
-    const r = await edit.updateRentalAction({}, editForm(over));
-    expect(r.error).toMatch(/change the price/);
-    expect(snapshot()).toBe(before);
+    await expect(edit.updateRentalAction({}, editForm({ ...over, notes: "n" }))).rejects.toThrow(SAVED);
+    expect(rental().daily_rate_cents).toBe(4000);
+    expect(rental().total_cents).toBe(12000);
+    expect(rental().notes).toBe("n");
+    expect(audits("price_override_blocked")).toHaveLength(1);
+    expect(audits("rental_money_edited")).toHaveLength(0);
   });
   it("same amounts typed differently ('40.00', '120.0') → no price switch", async () => {
     who.role = "staff";
     await expect(edit.updateRentalAction({}, editForm({ daily_rate: "40.00", total: "120.0" }))).rejects.toThrow(SAVED);
     expect(who.calls.map((c) => c.caps)).toEqual(["rentals"]);
   });
-  it.fails("QA-E-1 (known defect) agent ticks open-ended on a fixed rental → total must not silently drop to 0", async () => {
+  it("QA-E-1 (fixed in E2) agent ticks open-ended on a fixed rental → refused with the price message, total stays 120.00", async () => {
     who.role = "staff";
     const r = await edit.updateRentalAction({}, editForm({ open_ended: "on" })).catch((e) => ({ thrown: String(e.message) }));
-    // Expected (QA): refused with the price message, total stays 120.00.
-    expect(rental().total_cents, `result=${JSON.stringify(r)}`).toBe(12000);
+    expect((r as any).error, `result=${JSON.stringify(r)}`).toMatch(/change the price/);
+    expect(rental().total_cents).toBe(12000);
+    expect(rental().open_ended).toBe(false);
   });
-  it.fails("QA-E-2 (known defect) agent clears the total of an owner-negotiated price → total must not change without pricing.override", async () => {
+  it("QA-E-2 (fixed in E2) agent clears the total of an owner-negotiated price → total must not change without pricing.override", async () => {
     rental().total_cents = 20000; // owner typed 200.00 for 3 days at 40.00 (e.g. delivery included)
     who.role = "staff";
     const r = await edit.updateRentalAction({}, editForm({ total: "" })).catch((e) => ({ thrown: String(e.message) }));
@@ -373,10 +376,11 @@ describe("QA E-4 availability on edit (one rule: pickup < newReturn AND return >
     db.tables.rentals.find((r) => r.id === R2)!.business_id = OTHER;
     await expect(edit.updateRentalAction({}, editForm({ pickup_date: "2026-12-18", return_date: "2026-12-21", total: "" }))).rejects.toThrow(SAVED);
   });
-  it.fails("QA-E-3 (known defect) move dates onto a maintenance block (create refuses this) → should be refused", async () => {
+  it("QA-E-3 (fixed in E2) move dates onto a maintenance block (create refuses this) → refused", async () => {
     // seed: BLOCK on CAR2 2026-12-20..21
     const r = await edit.updateRentalAction({}, editForm({ vehicle_id: CAR2, pickup_date: "2026-12-19", return_date: "2026-12-22", total: "" })).catch((e) => ({ thrown: String(e.message) }));
-    expect(rental().vehicle_id, `result=${JSON.stringify(r)}`).toBe(CAR);
+    expect((r as any).error, `result=${JSON.stringify(r)}`).toMatch(/blocked for maintenance/);
+    expect(rental().vehicle_id).toBe(CAR);
   });
 });
 
@@ -424,11 +428,12 @@ describe("QA E-6 open-ended rental edit", () => {
     await expect(edit.updateRentalAction({}, editForm({ open_ended: "on", total: "999" }))).rejects.toThrow(SAVED);
     expect(rental().total_cents).toBe(0);
   });
-  it("agent closes an open-ended rental with a typed total → price refusal", async () => {
+  it("agent closes an open-ended rental with a typed total → typed total ignored (E2): days × the rental's day price", async () => {
     who.role = "staff";
-    const r = await edit.updateRentalAction({}, editForm({ total: "500" }));
-    expect(r.error).toMatch(/change the price/);
-    expect(rental().open_ended).toBe(true);
+    await expect(edit.updateRentalAction({}, editForm({ total: "500" }))).rejects.toThrow(SAVED);
+    expect(rental().open_ended).toBe(false);
+    expect(rental().total_cents).toBe(3 * 4000);
+    expect(audits("price_override_blocked")).toHaveLength(1);
   });
 });
 

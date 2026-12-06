@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getBusiness } from "@/lib/business";
+import { currentUserCan, getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { RentalForm } from "../rental-form";
 import { getT } from "@/lib/i18n/server";
@@ -14,6 +14,8 @@ export default async function NewRentalPage(
   const t = await getT();
   const business = await getBusiness();
   const supabase = await createClient();
+  // SEC-02 E2: without `pricing.override` the price is shown read-only (M1-01 mockup 3b).
+  const canOverride = await currentUserCan("pricing.override");
 
   const [{ data: cars }, { data: clients }, { data: bookings }, { data: rules }, { data: extras }] = await Promise.all([
     supabase
@@ -60,6 +62,7 @@ export default async function NewRentalPage(
         preselectVehicleId={searchParams.vehicle}
         presetPickupDate={searchParams.date}
         presetReturnDate={searchParams.return}
+        canOverride={canOverride}
       />
     </div>
   );

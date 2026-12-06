@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useMemo, useState, useActionState } from "react";
-import { differenceInCalendarDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +12,8 @@ import { PAYMENT_METHODS } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/lib/i18n/provider";
 import { keepValues } from "@/components/keep-form-values";
+import type { PriceRule } from "@/lib/pricing";
+import { carRates, dayCount, editCalculatedPrice, standardRentalPrice, PRICE_REASON_MAX } from "@/lib/rental-price";
 
 export type EditState = { error?: string };
 
@@ -22,6 +23,8 @@ interface CarOption {
   model: string;
   plate: string;
   daily_price_cents: number;
+  weekly_price_cents?: number | null;
+  monthly_price_cents?: number | null;
 }
 interface ClientOption {
   id: string;
@@ -46,6 +49,10 @@ export function EditRentalForm({
   clients,
   currency,
   depositsEnabled,
+  rules = [],
+  storedDays = 0,
+  storedExtrasCents = 0,
+  canOverride = false,
 }: {
   action: (prev: EditState, formData: FormData) => Promise<EditState>;
   rental: any;
@@ -53,6 +60,12 @@ export function EditRentalForm({
   clients: ClientOption[];
   currency: string;
   depositsEnabled?: boolean;
+  /** SEC-02 E2: inputs of the calculated price (rental-price.ts), computed on the server page. */
+  rules?: PriceRule[];
+  storedDays?: number;
+  storedExtrasCents?: number;
+  /** The user has `pricing.override` (else the price is read-only). */
+  canOverride?: boolean;
 }) {
   const t = useT();
   const [state, formAction] = useActionState(action, {} as EditState);
@@ -65,14 +78,48 @@ export function EditRentalForm({
   const [pickupDate, setPickupDate] = useState(p.date);
   const [returnDate, setReturnDate] = useState(rental.open_ended ? "" : r.date);
   const [openEnded, setOpenEnded] = useState(!!rental.open_ended);
-  const [dailyRate, setDailyRate] = useState((rental.daily_rate_cents / 100).toString());
-  const [total, setTotal] = useState(rental.total_cents ? (rental.total_cents / 100).toString() : "");
+  // SEC-02 E2: the price follows the CALCULATED price (same function as the
+  // server) until a user with `pricing.override` types another one.
+  const [dailyRate, setDailyRate] = useState("");
+  const [rateTouched, setRateTouched] = useState(false);
+  const [total, setTotal] = useState("");
+  const [totalTouched, setTotalTouched] = useState(false);
+  const [priceReason, setPriceReason] = useState("");
 
-  const days = useMemo(() => {
-    if (openEnded || !pickupDate || !returnDate) return 0;
-    const d = differenceInCalendarDays(new Date(returnDate), new Date(pickupDate));
-    return Math.max(1, d);
-  }, [pickupDate, returnDate, openEnded]);
+  const days = openEnded ? 0 : dayCount(pickupDate, returnDate);
+
+  const stored = useMemo(
+    () => ({
+      vehicleId: String(rental.vehicle_id ?? ""),
+      openEnded: !!rental.open_ended,
+      days: storedDays,
+      dailyCents: rental.daily_rate_cents,
+      totalCents: rental.total_cents,
+      discountCents: rental.discount_cents,
+      extrasCents: storedExtrasCents,
+    }),
+    [rental, storedDays, storedExtrasCents]
+  );
+  const std = useMemo(() => {
+    const car = cars.find((c) => c.id === carId);
+    if (!car || car.id === stored.vehicleId) return { dailyCents: 0, totalCents: 0, effective: { daily: 0, weekly: null, monthly: null } };
+    return standardRentalPrice({ rates: carRates(car), rules, vehicleId: car.id, pickupDate, days });
+  }, [cars, carId, stored.vehicleId, rules, pickupDate, days]);
+  const target = { vehicleId: carId, openEnded, days };
+  const calc = editCalculatedPrice(stored, target, std);
+  const rateCents = rateTouched ? Math.round((Number(dailyRate.replace(",", ".")) || 0) * 100) : calc.dailyCents;
+  const autoTotalCents = editCalculatedPrice(stored, target, std, rateCents).totalCents;
+  const totalCents = totalTouched && total.trim() !== "" ? Math.round((Number(total.replace(",", ".")) || 0) * 100) : autoTotalCents;
+  const priceDiffers =
+    canOverride && (calc.needsOverride || rateCents !== calc.dailyCents || (!openEnded && totalCents !== calc.totalCents));
+  function resetToCalculated() {
+    setRateTouched(false);
+    setDailyRate("");
+    setTotalTouched(false);
+    setTotal("");
+    setPriceReason("");
+  }
+  const lockedHelp = t("The price is calculated automatically from the car's prices. For a different price, ask the owner.");
 
   return (
     <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-5">
@@ -117,11 +164,17 @@ export function EditRentalForm({
               type="checkbox"
               name="open_ended"
               checked={openEnded}
+              // QA-E-1: turning a fixed-price rental into an open-ended one drops
+              // the agreed total — only with `pricing.override` (the server checks too).
+              disabled={!canOverride && !rental.open_ended}
               onChange={(e) => setOpenEnded(e.target.checked)}
               className="h-4 w-4"
             />
             {t("Flexible — no set return date (open-ended)")}
           </label>
+          {!canOverride && !rental.open_ended && (
+            <p className="-mt-2 text-xs text-muted-foreground">{t("Only someone allowed to change prices can make this rental open-ended.")}</p>
+          )}
 
           {!openEnded && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -166,15 +219,64 @@ export function EditRentalForm({
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>{t("Price per day ({currency})", { currency })}</Label>
-            <Input type="number" step="0.01" name="daily_rate" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} required />
+            <Input
+              type="number"
+              step="0.01"
+              name="daily_rate"
+              value={rateTouched ? dailyRate : String(calc.dailyCents / 100)}
+              readOnly={!canOverride}
+              aria-readonly={!canOverride}
+              className={!canOverride ? "bg-muted" : undefined}
+              onChange={(e) => {
+                if (!canOverride) return;
+                setRateTouched(true);
+                setDailyRate(e.target.value);
+              }}
+              required
+            />
+            {!canOverride && openEnded && <p className="text-xs text-muted-foreground">{lockedHelp}</p>}
           </div>
           {!openEnded && (
             <div className="space-y-1.5">
               <Label>{t("Total ({currency})", { currency })}</Label>
-              <Input type="number" step="0.01" name="total" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="auto" />
+              <Input
+                type="number"
+                step="0.01"
+                name="total"
+                value={totalTouched ? total : String(autoTotalCents / 100)}
+                readOnly={!canOverride}
+                aria-readonly={!canOverride}
+                className={!canOverride ? "bg-muted" : undefined}
+                onChange={(e) => {
+                  if (!canOverride) return;
+                  setTotalTouched(true);
+                  setTotal(e.target.value);
+                }}
+                placeholder="auto"
+              />
               <p className="text-xs text-muted-foreground">
-                {t("Clear this to recalculate as {n} × daily rate, or set a custom total.", { n: days || 0 })}
+                {canOverride ? t("Extra or fewer days are charged at this rental's price per day. You can type another total.") : lockedHelp}
               </p>
+            </div>
+          )}
+          {priceDiffers && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="price_reason">{t("Reason for the price change")}</Label>
+              <Textarea
+                id="price_reason"
+                name="price_reason"
+                value={priceReason}
+                onChange={(e) => setPriceReason(e.target.value)}
+                maxLength={PRICE_REASON_MAX}
+                required
+                rows={2}
+              />
+              <p className="text-xs text-muted-foreground">{t("Required. The owner sees it in the activity log.")}</p>
+              {!calc.needsOverride && (
+                <button type="button" onClick={resetToCalculated} className="min-h-11 text-sm font-semibold text-primary hover:underline">
+                  {t("Use the calculated price ({p})", { p: formatMoney(openEnded ? calc.dailyCents : calc.totalCents, currency) + (openEnded ? t("/day") : "") })}
+                </button>
+              )}
             </div>
           )}
           {(depositsEnabled || rental.deposit_cents > 0) && (
@@ -199,7 +301,7 @@ export function EditRentalForm({
       {/* Notes */}
       <Card>
         <CardHeader>
-          <CardTitle>Notes</CardTitle>
+          <CardTitle>{t("Notes")}</CardTitle>
         </CardHeader>
         <CardContent>
           <Textarea name="notes" defaultValue={rental.notes ?? ""} />
@@ -209,12 +311,12 @@ export function EditRentalForm({
       {state.error && <p className="rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{state.error}</p>}
 
       <div className="flex items-center gap-3">
-        <SubmitButton>Save changes</SubmitButton>
+        <SubmitButton>{t("Save changes")}</SubmitButton>
         <Link
           href={`/rentals/${rental.id}`}
           className="inline-flex h-10 items-center justify-center rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted"
         >
-          Cancel
+          {t("Cancel")}
         </Link>
       </div>
     </form>

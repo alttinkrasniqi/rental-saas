@@ -267,11 +267,11 @@ const editForm = (over: Record<string, string> = {}) =>
   });
 
 describe("updateRentalAction — rentals + money switches (QA-D-3)", () => {
-  it.each(["owner", "manager", "staff"])("%s edits notes / dates with the same price and deposit → saved", async (role) => {
+  it.each(["owner", "manager", "staff"])("%s edits notes / adds a day (form shows the calculated total) → saved, extra day at the rental's day price", async (role) => {
     who.role = role;
-    await expect(edit.updateRentalAction({}, editForm({ notes: "late flight", return_date: "2026-12-14" }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=saved`);
+    await expect(edit.updateRentalAction({}, editForm({ notes: "late flight", return_date: "2026-12-14", total: "160" }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=saved`);
     expect(rental().notes).toBe("late flight");
-    expect(rental().total_cents).toBe(12000);
+    expect(rental().total_cents).toBe(16000);
     expect(rental().deposit_cents).toBe(20000);
     expect(who.calls.map((c) => c.caps)).toEqual(["rentals"]);
   });
@@ -314,12 +314,12 @@ describe("updateRentalAction — rentals + money switches (QA-D-3)", () => {
     expect(rental().deposit_cents).toBe(20000);
   });
 
-  it.each([["total", "60"], ["daily_rate", "30"]])("agent changes %s → price refusal, nothing written", async (field, value) => {
+  it.each([["total", "60"], ["daily_rate", "30"]])("agent changes %s → ignored (E2): price unchanged, tamper signal logged", async (field, value) => {
     who.role = "staff";
-    const before = snapshot();
-    const r = await edit.updateRentalAction({}, editForm({ [field]: value }));
-    expect(r.error).toMatch(/not allowed to change the price/);
-    expect(snapshot()).toBe(before);
+    await expect(edit.updateRentalAction({}, editForm({ [field]: value }))).rejects.toThrow("toast=saved");
+    expect(rental().total_cents).toBe(12000);
+    expect(rental().daily_rate_cents).toBe(4000);
+    expect(audits("price_override_blocked")).toHaveLength(1);
   });
 
   it("agent clears the total → server recomputes from the stored rate (no price switch needed)", async () => {
@@ -328,16 +328,19 @@ describe("updateRentalAction — rentals + money switches (QA-D-3)", () => {
     expect(rental().total_cents).toBe(4 * 4000);
   });
 
-  it("agent given pricing.override by the owner may change the price", async () => {
+  it("agent given pricing.override by the owner may change the price — with a reason (PRD AC12)", async () => {
     who.role = "staff";
     who.overrides = { "pricing.override": true };
-    await expect(edit.updateRentalAction({}, editForm({ total: "100" }))).rejects.toThrow("toast=saved");
+    expect((await edit.updateRentalAction({}, editForm({ total: "100" }))).error).toMatch(/reason for the price change/);
+    expect(rental().total_cents).toBe(12000);
+    await expect(edit.updateRentalAction({}, editForm({ total: "100", price_reason: "regular client" }))).rejects.toThrow("toast=saved");
     expect(rental().total_cents).toBe(10000);
+    expect(audits("price_overridden")).toEqual([expect.objectContaining({ metadata: expect.objectContaining({ reason: "regular client", calculated_total_cents: 12000, typed_total_cents: 10000 }) })]);
   });
 
   it.each(["owner", "manager"])("%s lowers the deposit and changes the price → saved and logged", async (role) => {
     who.role = role;
-    await expect(edit.updateRentalAction({}, editForm({ deposit: "0", total: "100" }))).rejects.toThrow("toast=saved");
+    await expect(edit.updateRentalAction({}, editForm({ deposit: "0", total: "100", price_reason: "damage discount" }))).rejects.toThrow("toast=saved");
     expect(rental().deposit_cents).toBe(0);
     expect(rental().total_cents).toBe(10000);
     expect(audits("rental_money_edited")).toHaveLength(1);
