@@ -322,7 +322,7 @@ describe("QA-D deposits and cancel", () => {
   it("agent: cancel booking with deposit but no payments → cancel_paid", async () => {
     seed({ deposit: 5000 });
     who.role = "staff";
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=cancel_paid");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=cancel_paid");
     expect(rental().status).toBe("RESERVED");
   });
 
@@ -330,13 +330,13 @@ describe("QA-D deposits and cancel", () => {
     seed({ paid: 5000 });
     who.role = "staff";
     who.overrides = { "rentals.void": true };
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=saved");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=saved");
     expect(rental().status).toBe("CANCELLED");
   });
 
   it.each(["COMPLETED", "CANCELLED"])("owner cannot cancel %s (vehicle status untouched)", async (status) => {
     seed({ status });
-    await expect(rentals.cancelRental(fd({ id: R }))).rejects.toThrow("toast=not_cancellable");
+    await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow("toast=not_cancellable");
     expect(db.tables.vehicles[0].status).toBe("RESERVED");
   });
 });
@@ -353,7 +353,7 @@ describe("QA-D tenant isolation — ids from business B on every money action", 
     await expect(rentals.recordPayment(fd({ rental_id: R_FOREIGN, amount: "5" }))).rejects.toThrow("toast=not_found");
     await expect(rentals.recordRefund(fd({ rental_id: R_FOREIGN, amount: "5" }))).rejects.toThrow("toast=not_found");
     await expect(rentals.moveDeposit(fd({ rental_id: R_FOREIGN, amount: "5", kind: "return" }))).rejects.toThrow("toast=not_found");
-    await expect(rentals.cancelRental(fd({ id: R_FOREIGN }))).rejects.toThrow("toast=not_found");
+    await expect(rentals.cancelRental(fd({ id: R_FOREIGN, reason: "client called" }))).rejects.toThrow("toast=not_found");
     await expect(expenses.addExpense(fd({ amount: "5", expense_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");
     await expect(expenses.deleteExpense(fd({ id: EXP_FOREIGN }))).rejects.toThrow("toast=not_found");
     await expect(fines.addFine(fd({ amount: "5", fine_date: "2026-12-01", vehicle_id: CAR_FOREIGN }))).rejects.toThrow("toast=not_found");

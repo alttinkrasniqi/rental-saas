@@ -826,10 +826,7 @@ export const SQ: Record<string, string> = {
   "Client": "Klienti",
   "Archive this car": "Arkivo këtë makinë",
   "Archive this car? It will be hidden from your fleet but its history is kept.":
-    "Të arkivohet kjo makinë? Do të fshihet nga flota, por historiku ruhet.",
-  "Delete permanently": "Fshij përgjithmonë",
-  "Permanently DELETE this car? This also deletes all of its rentals and payment records and cannot be undone. (To simply hide it instead, use Archive.)":
-    "Të FSHIHET përgjithmonë kjo makinë? Kjo fshin edhe të gjitha rezervimet dhe pagesat e saj dhe s'mund të kthehet. (Për ta fshehur vetëm, përdor Arkivo.)",
+    "Ta arkivosh këtë makinë? Nuk shfaqet më te flota, por historiku i saj ruhet i plotë.",
 
   // rentals list filters
   "Vehicle": "Makina",
@@ -868,16 +865,23 @@ export const SQ: Record<string, string> = {
   "New return time": "Ora e re e kthimit",
   "Extend rental": "Zgjat rezervimin",
   "Cancel rental": "Anulo rezervimin",
-  "Cancel this rental? The car will be freed up.": "Të anulohet ky rezervim? Makina do të lirohet.",
+  // DAT-01 2a — cancel keeps the booking; a reason is required.
+  "Cancel this rental? The booking stays in your records as cancelled and the car becomes free.":
+    "Ta anulosh këtë rezervim? Rezervimi mbetet në evidencë si i anuluar dhe makina lirohet.",
+  "Reason for cancelling": "Arsyeja e anulimit",
+  "e.g. the client changed plans": "p.sh. klienti ndryshoi planet",
+  "Nothing is deleted — the booking stays in your records as cancelled.":
+    "Nuk fshihet asgjë — rezervimi mbetet në evidencë si i anuluar.",
+  "This booking has payments or a deposit. Cancelling doesn't return any money by itself — if you give money back, record the refund separately.":
+    "Ky rezervim ka pagesa ose depozitë. Anulimi nuk i kthen paratë automatikisht — nëse i kthen para klientit, regjistroje kthimin e parave veçmas.",
+  "Keep the rental": "Mos e anulo",
+  "Write a short reason for cancelling. Nothing was changed.": "Shkruaj shkurt arsyen e anulimit. Nuk u ndryshua asgjë.",
   "Payments": "Pagesat",
   "Pickup": "Marrja",
   "Return": "Kthimi",
   "Open-ended — set when returned": "I hapur — caktohet në kthim",
   "Returned": "U kthye",
   "Created": "Krijuar",
-  "Delete this rental": "Fshij këtë rezervim",
-  "Permanently DELETE this rental? This removes it and its payment records for good and cannot be undone. (To keep a record of it but void it, use Cancel instead.)":
-    "Të FSHIHET përgjithmonë ky rezervim? E heq atë dhe pagesat e tij përfundimisht dhe s'mund të kthehet. (Për ta mbajtur si regjistrim por i anuluar, përdor Anulo.)",
 
   // rental form
   "1 · Client": "1 · Klienti",

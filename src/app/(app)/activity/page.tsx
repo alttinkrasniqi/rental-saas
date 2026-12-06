@@ -40,8 +40,12 @@ const LABELS: Record<string, string> = {
   mfa_enabled: "Verifikimi në dy hapa u aktivizua",
   mfa_disabled: "Verifikimi në dy hapa u çaktivizua",
   settings_updated: "Cilësimet u përditësuan",
+  // Older rows only — DAT-01 2a removed hard deletes of rentals and cars.
   rental_deleted: "Rezervim i fshirë",
   car_deleted: "Makinë e fshirë",
+  // DAT-01 2a — cancelled, kept (the reason is stored in the row metadata).
+  rental_cancelled: "Rezervim i anuluar (me arsye)",
+  request_declined: "Kërkesë online e refuzuar",
   // SEC-02 C — Team changes (before → after kept in the row, PRD AC29)
   member_added: "Anëtar i ri në ekip",
   member_role_changed: "Roli i një anëtari u ndryshua",

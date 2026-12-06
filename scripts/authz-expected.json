@@ -11,12 +11,6 @@
         "note": "assertOwns maintenance_blocks"
       }
     },
-    "src/app/(app)/cars/[id]/page.tsx": {
-      "deleteVehicleAction": {
-        "guard": "owner",
-        "note": "removed by DAT-01 (archive only); owner until then"
-      }
-    },
     "src/app/(app)/cars/actions.ts": {
       "createVehicle": {
         "guard": "cars"
@@ -185,12 +179,6 @@
         "guard": "rentals"
       }
     },
-    "src/app/(app)/rentals/[id]/page.tsx": {
-      "deleteRentalAction": {
-        "guard": "owner",
-        "note": "removed by DAT-01 (cancel with reason); owner until then"
-      }
-    },
     "src/app/(app)/rentals/actions.ts": {
       "createRental": {
         "guard": "rentals",
@@ -236,7 +224,8 @@
         "guard": "requests.decide"
       },
       "declineRequest": {
-        "guard": "requests.decide"
+        "guard": "requests.decide",
+        "note": "DAT-01 2a: cancels (never deletes) a pending online request; optional reason"
       }
     },
     "src/app/(app)/reviews/actions.ts": {

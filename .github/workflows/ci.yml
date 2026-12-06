@@ -1,5 +1,5 @@
 # FND-02 phase 1 quality gate — ADR-0008, docs/engineering/plans/M1-step2-plan.md §3.4.
-# Blocking: repository guard, unit tests, the authorize() guard (strict since SEC-02 E) and (when present) the no-financial-delete guard.
+# Blocking: repository guard, unit tests, the authorize() guard (strict since SEC-02 E) and the no-financial-delete guard (DAT-01 2a).
 # Report-only for now: typecheck, lint, build (they become blocking per ADR-0008 / QA-02).
 # No secrets of any kind are used here; the build gets placeholder public values only.
 # After install, every step runs even if an earlier one failed, so one red check does not hide the others.
@@ -56,14 +56,12 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-authorize.mjs --strict
 
-      - name: Guard — no deletes of financial history (if present)
+      #    DAT-01 2a (ADR-0006): no hard delete of rentals, payments, deposit_transactions,
+      #    expenses, traffic_fines or vehicles anywhere in src/ — BLOCKING. Expenses/fines are
+      #    allowed only via the dated exception list in the script, until DAT-01 2b.
+      - name: Guard — no deletes of financial history (blocking)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          if [ -f scripts/check-no-financial-delete.mjs ]; then
-            node scripts/check-no-financial-delete.mjs
-          else
-            echo "scripts/check-no-financial-delete.mjs not present yet - skipped"
-          fi
+        run: node scripts/check-no-financial-delete.mjs
 
       # 4. Typecheck (report-only). The error count is the QA-02 burn-down number.
       - name: Typecheck (report-only)

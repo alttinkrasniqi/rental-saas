@@ -1,11 +1,8 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
-import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
-import { logAudit } from "@/lib/audit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { VehicleStatusBadge, RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -19,36 +16,6 @@ import { VehicleDocuments } from "@/components/vehicle-documents";
 import { signVehicleDocs } from "@/lib/vehicle-docs";
 import { cn } from "@/lib/utils";
 import { getPageCaps } from "@/lib/page-caps";
-
-// Permanently delete a car. Because rentals reference the car, we remove the
-// car's rentals (and their payments) first, then the car itself.
-// SEC-02 D: owner only, until DAT-01 2a removes this action (ADR-0006 — it
-// hard-deletes payments; archive is the intended path). Each step is checked.
-async function deleteVehicleAction(formData: FormData) {
-  "use server";
-  const id = String(formData.get("id") || "");
-  const back = /^[0-9a-f-]{36}$/i.test(id) ? `/cars/${id}` : "/cars";
-  const ctx = await authorizeOrRedirect("owner", back, { action: "deleteVehicleAction" });
-  await ownsOrRedirect(ctx, "vehicles", id, back);
-  const supabase = await createClient();
-  const bid = ctx.businessId;
-
-  const rs = await supabase.from("rentals").select("id").eq("vehicle_id", id).eq("business_id", bid);
-  if (rs.error) redirect(withToast(back, "failed"));
-  const ids = (rs.data ?? []).map((r: any) => r.id);
-  if (ids.length) {
-    const p = await supabase.from("payments").delete().in("rental_id", ids).eq("business_id", bid);
-    if (p.error) redirect(withToast(back, "failed"));
-    const r = await supabase.from("rentals").delete().eq("vehicle_id", id).eq("business_id", bid);
-    if (r.error) redirect(withToast(back, "failed"));
-  }
-  const v = await supabase.from("vehicles").delete().eq("id", id).eq("business_id", bid).select("id");
-  if (v.error || !Array.isArray(v.data) || v.data.length !== 1) redirect(withToast(back, "failed"));
-  await logAudit({ action: "car_deleted", entity: "car", entityId: id, ctx, metadata: { rentals_deleted: ids.length } });
-  revalidatePath("/cars");
-  revalidatePath("/dashboard");
-  redirect("/cars");
-}
 
 export default async function CarDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -233,16 +200,6 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
         >
           {t("Archive this car")}
         </ConfirmButton>
-        {can.owner && (
-        <ConfirmButton
-          action={deleteVehicleAction}
-          id={vehicle.id}
-          message={t("Permanently DELETE this car? This also deletes all of its rentals and payment records and cannot be undone. (To simply hide it instead, use Archive.)")}
-          className="text-sm font-medium text-rose-600 hover:underline"
-        >
-          {t("Delete permanently")}
-        </ConfirmButton>
-        )}
       </div>
     </div>
   );
