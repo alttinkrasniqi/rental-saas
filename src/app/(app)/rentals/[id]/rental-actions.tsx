@@ -14,6 +14,7 @@ import { PAYMENT_METHODS } from "@/lib/constants";
 import { recordPayment, recordRefund, moveDeposit, markReturned, extendRental, cancelRental, type RentalFormState } from "../actions";
 import { useT } from "@/lib/i18n/provider";
 import { keepValues } from "@/components/keep-form-values";
+import { LockLine } from "@/components/lock-line";
 
 type Panel = "payment" | "refund" | "deposit-return" | "deposit-deduct" | "return" | "extend" | null;
 
@@ -34,6 +35,9 @@ export function RentalActions({
   depositOutstanding,
   handedOver,
   currency,
+  canRecordPayment = false,
+  canRefund = false,
+  canCancel = false,
 }: {
   rentalId: string;
   vehicleId: string;
@@ -44,6 +48,12 @@ export function RentalActions({
   depositOutstanding: number;
   handedOver: boolean;
   currency: string;
+  // AC13 / D1–D2: computed on the server (getPageCaps). Display only — each
+  // action checks again; a hidden button is never the security check.
+  canRecordPayment?: boolean;
+  canRefund?: boolean;
+  /** false = the rental has money on it and this person can't void it → explain instead. */
+  canCancel?: boolean;
 }) {
   const t = useT();
   const [panel, setPanel] = useState<Panel>(null);
@@ -81,22 +91,22 @@ export function RentalActions({
           >
             <Pencil className="h-4 w-4" /> {t("Edit")}
           </Link>
-          {remaining > 0 && (
+          {canRecordPayment && remaining > 0 && (
             <Button type="button" variant="outline" onClick={() => toggle("payment")}>
               <CreditCard className="h-4 w-4" /> {t("Record payment")}
             </Button>
           )}
-          {paid > 0 && (
+          {canRefund && paid > 0 && (
             <Button type="button" variant="outline" onClick={() => toggle("refund")}>
               <Undo2 className="h-4 w-4" /> {t("Refund / correction")}
             </Button>
           )}
-          {depositOutstanding > 0 && (
+          {canRefund && depositOutstanding > 0 && (
             <Button type="button" variant="outline" onClick={() => toggle("deposit-return")}>
               <Undo2 className="h-4 w-4" /> {t("Return deposit")}
             </Button>
           )}
-          {depositOutstanding > 0 && (
+          {canRefund && depositOutstanding > 0 && (
             <Button type="button" variant="outline" onClick={() => toggle("deposit-deduct")}>
               <ShieldMinus className="h-4 w-4" /> {t("Deduct from deposit")}
             </Button>
@@ -274,7 +284,10 @@ export function RentalActions({
           </form>
         )}
 
-        {status !== "CANCELLED" && status !== "COMPLETED" && (
+        {status !== "CANCELLED" && status !== "COMPLETED" && !canCancel && (
+          <LockLine>{t("Has payments — cancelling is done by the owner or a manager.")}</LockLine>
+        )}
+        {status !== "CANCELLED" && status !== "COMPLETED" && canCancel && (
           <div className="pt-1">
             <ConfirmButton
               action={cancelRental}

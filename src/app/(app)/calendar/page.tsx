@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import type { Vehicle } from "@/lib/types";
 import { sq } from "date-fns/locale";
 import { getT, getLocale } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 import type { TFunc } from "@/lib/i18n";
 import { CalendarMatrix, type CalRow, type CalDay, type CalCell } from "./calendar-matrix";
 
@@ -36,6 +37,7 @@ export default async function CalendarPage(
 ) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  const { can } = await getPageCaps();
   const df = (await getLocale()) === "sq" ? { locale: sq } : undefined;
   const view = searchParams.view === "month" ? "month" : searchParams.view === "day" ? "day" : "week";
   const anchor = searchParams.start ? new Date(searchParams.start) : new Date();
@@ -151,7 +153,7 @@ export default async function CalendarPage(
           icon={CalendarDays}
           title={t("No cars to show")}
           description={t("Add cars to your fleet to see them on the calendar.")}
-          action={{ href: "/cars/new", label: t("Add car") }}
+          action={can.cars ? { href: "/cars/new", label: t("Add car") } : undefined}
         />
       </div>
     );
@@ -248,6 +250,8 @@ export default async function CalendarPage(
           saving: t("Working…"),
           removeTitle: t("Maintenance block"),
         }}
+        canCars={can.cars}
+        canFinance={can.finance}
       />
       {legend}
     </div>

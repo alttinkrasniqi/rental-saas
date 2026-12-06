@@ -36,7 +36,9 @@ async function compress(file: File): Promise<string> {
   }
 }
 
-export function ClientDocuments({ clientId, initial }: { clientId: string; initial: SignedDoc[] }) {
+// `canRemove` (AC13 / D1, server-computed): removing a document photo is owner
+// or manager only — the action checks again; this only hides the button.
+export function ClientDocuments({ clientId, initial, canRemove = false }: { clientId: string; initial: SignedDoc[]; canRemove?: boolean }) {
   const t = useT();
   const [docs, setDocs] = useState<SignedDoc[]>(initial ?? []);
   const [label, setLabel] = useState("id");
@@ -106,9 +108,11 @@ export function ClientDocuments({ clientId, initial }: { clientId: string; initi
                 <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded bg-white/90 px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-card">
                   <ExternalLink className="h-3 w-3" /> {t("Open")}
                 </a>
-                <button type="button" onClick={() => onDelete(d.path)} className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-500">
-                  <Trash2 className="h-3 w-3" /> {t("Delete")}
-                </button>
+                {canRemove && (
+                  <button type="button" onClick={() => onDelete(d.path)} className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-500">
+                    <Trash2 className="h-3 w-3" /> {t("Delete")}
+                  </button>
+                )}
               </div>
             </div>
           ))}

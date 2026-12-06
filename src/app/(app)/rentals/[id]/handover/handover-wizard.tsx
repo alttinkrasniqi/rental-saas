@@ -39,6 +39,8 @@ export function HandoverWizard(props: {
   depositHeld: number;
   depositOutstanding: number;
   signedAt?: boolean;
+  /** AC13 / D2: the invoice needs Finance (server-computed, display only). */
+  canInvoice?: boolean;
 }) {
   const t = useT();
   const { rentalId, vehicleId, car, clientName, client, phase, pickup, ret, currency, signedAt } = props;
@@ -102,7 +104,7 @@ export function HandoverWizard(props: {
           t={t} rentalId={rentalId} isReturn={true} vehicleId={vehicleId}
           note={t("This closes the rental and frees the car.")}
           finishLabel={t("Finish return")}
-          docs={["invoice"]}
+          docs={props.canInvoice ? ["invoice"] : []}
         />
       )}
 
@@ -239,7 +241,7 @@ function FinishStep({ t, rentalId, isReturn, vehicleId, note, finishLabel, docs,
             <SignaturePad rentalId={rentalId} signerName={clientName} initialSigned={signed} />
           </div>
         )}
-        <p className="mb-3 text-sm text-muted-foreground">{t("Print and sign before the car leaves.")}</p>
+        {docs.length > 0 && <p className="mb-3 text-sm text-muted-foreground">{t("Print and sign before the car leaves.")}</p>}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {docs.map((d: string) => (
             <a key={d} href={docMap[d].href} target="_blank" rel="noopener noreferrer"

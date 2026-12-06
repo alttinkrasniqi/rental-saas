@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, Check, X } from "lucide-react";
+import { BellRing, Check, X, Lock } from "lucide-react";
 import { approveRequest, declineRequest } from "../requests/actions";
 import { useT } from "@/lib/i18n/provider";
 
@@ -26,7 +26,7 @@ function dmy(s: string) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
-export function RentalRequests({ items: initial }: { items: Item[] }) {
+export function RentalRequests({ items: initial, canDecide = false }: { items: Item[]; canDecide?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [items, setItems] = useState<Item[]>(initial);
@@ -82,20 +82,28 @@ export function RentalRequests({ items: initial }: { items: Item[] }) {
                   {t("WhatsApp")}
                 </a>
               )}
-              <button
-                onClick={() => act(i.id, "decline")}
-                disabled={busy === i.id}
-                className="inline-flex h-9 items-center gap-1 rounded-md border border-rose-300 px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 disabled:opacity-50"
-              >
-                <X className="h-4 w-4" /> {t("Decline")}
-              </button>
-              <button
-                onClick={() => act(i.id, "approve")}
-                disabled={busy === i.id}
-                className="inline-flex h-9 items-center gap-1 rounded-md bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                <Check className="h-4 w-4" /> {busy === i.id ? "…" : t("Approve")}
-              </button>
+              {canDecide ? (
+              <>
+                <button
+                  onClick={() => act(i.id, "decline")}
+                  disabled={busy === i.id}
+                  className="inline-flex h-9 items-center gap-1 rounded-md border border-rose-300 px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40 disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" /> {t("Decline")}
+                </button>
+                <button
+                  onClick={() => act(i.id, "approve")}
+                  disabled={busy === i.id}
+                  className="inline-flex h-9 items-center gap-1 rounded-md bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4" /> {busy === i.id ? "…" : t("Approve")}
+                </button>
+              </>
+              ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("Approving or declining is done by the owner or a manager.")}
+              </p>
+              )}
             </div>
           </div>
         ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useActionState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +54,8 @@ export function EditRentalForm({
   storedDays = 0,
   storedExtrasCents = 0,
   canOverride = false,
+  canRecordPayment = false,
+  canRefund = false,
 }: {
   action: (prev: EditState, formData: FormData) => Promise<EditState>;
   rental: any;
@@ -66,6 +69,10 @@ export function EditRentalForm({
   storedExtrasCents?: number;
   /** The user has `pricing.override` (else the price is read-only). */
   canOverride?: boolean;
+  /** QA SEC-02-F D-3 (display only; the save re-checks): raising the deposit
+   *  needs `payments.record`, lowering it needs `payments.refund`. */
+  canRecordPayment?: boolean;
+  canRefund?: boolean;
 }) {
   const t = useT();
   const [state, formAction] = useActionState(action, {} as EditState);
@@ -218,7 +225,7 @@ export function EditRentalForm({
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>{t("Price per day ({currency})", { currency })}</Label>
+            <Label className="flex items-center gap-1.5">{t("Price per day ({currency})", { currency })}{!canOverride && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</Label>
             <Input
               type="number"
               step="0.01"
@@ -238,7 +245,7 @@ export function EditRentalForm({
           </div>
           {!openEnded && (
             <div className="space-y-1.5">
-              <Label>{t("Total ({currency})", { currency })}</Label>
+              <Label className="flex items-center gap-1.5">{t("Total ({currency})", { currency })}{!canOverride && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -279,12 +286,35 @@ export function EditRentalForm({
               )}
             </div>
           )}
-          {(depositsEnabled || rental.deposit_cents > 0) && (
-            <div className="space-y-1.5">
-              <Label>{t("Deposit ({currency})", { currency })}</Label>
-              <Input type="number" step="0.01" name="deposit" defaultValue={rental.deposit_cents ? (rental.deposit_cents / 100).toString() : ""} placeholder="0" />
-            </div>
-          )}
+          {(depositsEnabled || rental.deposit_cents > 0) && (() => {
+            const curDeposit = (rental.deposit_cents ?? 0) / 100;
+            const locked = !canRecordPayment && !canRefund;
+            return (
+              <div className="space-y-1.5">
+                <Label className="flex items-center gap-1.5">
+                  {t("Deposit ({currency})", { currency })}
+                  {locked && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                </Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  name="deposit"
+                  defaultValue={rental.deposit_cents ? curDeposit.toString() : ""}
+                  placeholder="0"
+                  readOnly={locked}
+                  aria-readonly={locked}
+                  className={locked ? "bg-muted" : undefined}
+                  min={canRefund ? 0 : curDeposit}
+                  max={!canRecordPayment && canRefund ? curDeposit : undefined}
+                />
+                {locked ? (
+                  <p className="text-xs text-muted-foreground">{t("Changing the deposit is done by the owner or a manager.")}</p>
+                ) : !canRefund && curDeposit > 0 ? (
+                  <p className="text-xs text-muted-foreground">{t("You can raise the deposit. Lowering it is done by the owner or a manager.")}</p>
+                ) : null}
+              </div>
+            );
+          })()}
           <div className="space-y-1.5">
             <Label>{t("Payment method")}</Label>
             <Select name="payment_method" defaultValue={rental.payment_method ?? "CASH"}>

@@ -35,6 +35,7 @@ export function ClientsList({
   page,
   totalPages,
   deletedCount,
+  canRentals = false,
 }: {
   clients: any[];
   currency: string;
@@ -44,6 +45,8 @@ export function ClientsList({
   page: number;
   totalPages: number;
   deletedCount: number;
+  /** AC13 / D1: links into Rentals only for people with that section (server-computed). */
+  canRentals?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -229,13 +232,17 @@ export function ClientsList({
             </div>
 
             <div className="shrink-0 space-y-2 border-t border-border p-4">
-              <Link href={`/rentals/new?client=${c.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-                <CalendarPlus className="h-4 w-4" /> {t("New rental")}
-              </Link>
-              <div className="grid grid-cols-2 gap-2">
-                <Link href={`/rentals?client=${c.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
-                  <History className="h-4 w-4" /> {t("Rental history")}
+              {canRentals && (
+                <Link href={`/rentals/new?client=${c.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+                  <CalendarPlus className="h-4 w-4" /> {t("New rental")}
                 </Link>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {canRentals && (
+                  <Link href={`/rentals?client=${c.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
+                    <History className="h-4 w-4" /> {t("Rental history")}
+                  </Link>
+                )}
                 <Link href={`/clients/${c.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
                   <Pencil className="h-4 w-4" /> {t("Open profile")}
                 </Link>

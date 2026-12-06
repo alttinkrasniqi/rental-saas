@@ -22,6 +22,8 @@ import {
 import { PAYMENT_METHODS } from "@/lib/constants";
 import { extrasSum, type ExtraItem } from "@/lib/extras";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
+import { rentalHasMoney } from "@/lib/money-rules";
 
 function methodLabel(m: string | null) {
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? "—";
@@ -57,6 +59,9 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
   const params = await props.params;
   const t = await getT();
   const business = await getBusiness();
+  // AC13 / D1–D2: what this person may do here, decided once on the server.
+  // Display only — every action below re-checks with authorize().
+  const { can } = await getPageCaps();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
 
@@ -112,6 +117,13 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
   const displayTotal = ongoing ? liveDays * (r.daily_rate_cents ?? 0) + extrasC : r.total_cents;
   const remaining = Math.max(0, displayTotal - (r.paid_cents ?? 0));
   const shortId = r.id.slice(0, 8).toUpperCase();
+  // Same "has money" rule cancelRental uses for its second (rentals.void) check.
+  const hasMoney = rentalHasMoney({
+    paidCents: r.paid_cents,
+    depositCents: r.deposit_cents,
+    paymentRows: payments.length,
+    depositMovements: depositTx.length,
+  });
 
   return (
     <div className="space-y-6">
@@ -148,13 +160,20 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {r.vehicle ? (
+            {r.vehicle && can.cars ? (
               <Link href={`/cars/${r.vehicle.id}`} className="hover:underline">
                 <p className="font-medium">
                   {r.vehicle.make} {r.vehicle.model} {r.vehicle.year ? `· ${r.vehicle.year}` : ""}
                 </p>
                 <p className="text-sm text-muted-foreground">{r.vehicle.plate}</p>
               </Link>
+            ) : r.vehicle ? (
+              <div>
+                <p className="font-medium">
+                  {r.vehicle.make} {r.vehicle.model} {r.vehicle.year ? `· ${r.vehicle.year}` : ""}
+                </p>
+                <p className="text-sm text-muted-foreground">{r.vehicle.plate}</p>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">{t("Vehicle removed")}</p>
             )}
@@ -169,11 +188,16 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {r.client ? (
+            {r.client && can.clients ? (
               <Link href={`/clients/${r.client.id}`} className="hover:underline">
                 <p className="font-medium">{r.client.full_name}</p>
                 <p className="text-sm text-muted-foreground">{r.client.phone ?? r.client.email ?? ""}</p>
               </Link>
+            ) : r.client ? (
+              <div>
+                <p className="font-medium">{r.client.full_name}</p>
+                <p className="text-sm text-muted-foreground">{r.client.phone ?? r.client.email ?? ""}</p>
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">{t("Client removed")}</p>
             )}
@@ -224,7 +248,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
                 {depositDeducted > 0 && <Money label={t("Kept")} value={formatMoney(depositDeducted, currency)} />}
                 <Money label={t("Still holding")} value={formatMoney(depositOutstanding, currency)} />
               </div>
-              {depositOutstanding > 0 && (
+              {depositOutstanding > 0 && can["payments.refund"] && (
                 <p className="mt-3 text-xs text-muted-foreground">{t("Return it to the client, or keep part of it for damage/fuel/late — from Manage rental below.")}</p>
               )}
             </div>
@@ -238,9 +262,9 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
           <CardTitle>{t("Documents")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className={`grid grid-cols-1 gap-2.5 ${can.finance ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             <DocLink href={`/contract/${r.id}`} icon={FileText} label={t("Contract")} />
-            <DocLink href={`/invoice/${r.id}`} icon={ReceiptIcon} label={t("Invoice")} />
+            {can.finance && <DocLink href={`/invoice/${r.id}`} icon={ReceiptIcon} label={t("Invoice")} />}
             <DocLink href={`/authorization/${r.id}`} icon={Plane} label={t("Cross-border authorization")} />
           </div>
         </CardContent>
@@ -256,6 +280,9 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
         depositOutstanding={depositOutstanding / 100}
         handedOver={!!r.handed_over_at}
         currency={currency}
+        canRecordPayment={can["payments.record"]}
+        canRefund={can["payments.refund"]}
+        canCancel={!hasMoney || can["rentals.void"]}
       />
 
       {/* Car condition at pickup / return */}
@@ -338,6 +365,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
         </CardContent>
       </Card>
 
+      {can.owner && (
       <div className="pt-2">
         <ConfirmButton
           action={deleteRentalAction}
@@ -348,6 +376,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
           {t("Delete this rental")}
         </ConfirmButton>
       </div>
+      )}
     </div>
   );
 }

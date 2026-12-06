@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { ArrowLeft, Pencil, Phone, Mail, MapPin, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Phone, Mail, MapPin, Plus, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { authorizeOrRedirect, ownsOrRedirect } from "@/lib/action-errors";
@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ClientDocuments } from "@/components/client-documents";
+import { getPageCaps } from "@/lib/page-caps";
 import { signClientDocs } from "@/lib/client-docs";
 import { formatMoney, formatDate } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
@@ -69,6 +70,8 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
   const params = await props.params;
   const t = await getT();
   const business = await getBusiness();
+  // AC13 / D1: display only — each action re-checks with authorize().
+  const { can } = await getPageCaps();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
 
@@ -120,7 +123,7 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!client.deleted && (
+          {!client.deleted && can.rentals && (
             <Link
               href={`/rentals/new?client=${client.id}`}
               className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
@@ -163,7 +166,7 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
           )}
           <div>
             {hasTextDocs && <p className="mb-3 text-sm font-medium">{t("Document photos")}</p>}
-            <ClientDocuments clientId={client.id} initial={clientDocs} />
+            <ClientDocuments clientId={client.id} initial={clientDocs} canRemove={can.manager} />
           </div>
         </CardContent>
       </Card>
@@ -176,12 +179,9 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
           {rentals.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No rentals yet.")}</p>
           ) : (
-            rentals.map((r) => (
-              <Link
-                key={r.id}
-                href={`/rentals/${r.id}`}
-                className="flex items-center justify-between gap-3 rounded-md border border-border p-3 hover:bg-muted"
-              >
+            rentals.map((r) => {
+              const inner = (
+                <>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
                     {r.vehicle ? `${r.vehicle.make} ${r.vehicle.model}` : t("Vehicle")}{" "}
@@ -195,8 +195,23 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
                   <PaymentStatusBadge paid_cents={r.paid_cents} total_cents={r.total_cents} />
                   <RentalStatusBadge status={r.status} />
                 </div>
-              </Link>
-            ))
+                </>
+              );
+              // No link into Rentals for someone without that section (D1).
+              return can.rentals ? (
+                <Link
+                  key={r.id}
+                  href={`/rentals/${r.id}`}
+                  className="flex items-center justify-between gap-3 rounded-md border border-border p-3 hover:bg-muted"
+                >
+                  {inner}
+                </Link>
+              ) : (
+                <div key={r.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
+                  {inner}
+                </div>
+              );
+            })
           )}
         </CardContent>
       </Card>
@@ -213,7 +228,12 @@ export default async function ClientDetailPage(props: { params: Promise<{ id: st
       )}
 
       <div className="pt-2">
-        {client.deleted ? (
+        {!can.manager ? (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {t("Deleting or restoring a client is done by the owner or a manager.")}
+          </p>
+        ) : client.deleted ? (
           <form action={restoreClientAction}>
             <input type="hidden" name="id" value={client.id} />
             <button type="submit" className="text-sm font-medium text-emerald-700 hover:underline">

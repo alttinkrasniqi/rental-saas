@@ -7,6 +7,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
+import { LockLine } from "@/components/lock-line";
 import { ExpenseForm } from "./expense-form";
 import { deleteExpense } from "./actions";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS, categoryLabel } from "./constants";
@@ -23,6 +25,8 @@ function methodLabel(v: string | null): string | null {
 export default async function ExpensesPage(props: { searchParams: Promise<{ m?: string }> }) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  // AC13 / D1: display only — each action re-checks with authorize().
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
@@ -120,7 +124,11 @@ export default async function ExpensesPage(props: { searchParams: Promise<{ m?: 
             {t("All time")}
           </button>
         </form>
-        <ExpenseForm cars={cars} currency={currency} />
+        {can["finance.write"] ? (
+          <ExpenseForm cars={cars} currency={currency} />
+        ) : (
+          <LockLine>{t("Adding expenses is done by the owner or a manager.")}</LockLine>
+        )}
       </div>
 
       {byCat.length > 0 && (
@@ -170,14 +178,17 @@ export default async function ExpensesPage(props: { searchParams: Promise<{ m?: 
                   </div>
                   {e.notes && <p className="mt-1 text-xs text-muted-foreground">{e.notes}</p>}
                 </div>
-                <ConfirmButton
-                  action={deleteExpense}
-                  id={e.id}
-                  message={t("Delete this expense?")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </ConfirmButton>
+                {can.owner && (
+                  <ConfirmButton
+                    action={deleteExpense}
+                    id={e.id}
+                    message={t("Delete this expense?")}
+                    aria-label={t("Delete")}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </ConfirmButton>
+                )}
               </div>
             ))}
           </CardContent>

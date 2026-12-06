@@ -7,6 +7,7 @@ import { Users } from "lucide-react";
 import { ClientsList } from "./clients-list";
 import { effectiveStatus, toDate } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 
 const PAGE_SIZE = 25;
 const SORTS = ["name", "rentals", "spent", "recent"] as const;
@@ -37,6 +38,7 @@ export default async function ClientsPage(
 ) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const supabase = await createClient();
   const bid = business?.id ?? "";
@@ -132,6 +134,7 @@ export default async function ClientsPage(
             page={page}
             totalPages={totalPages}
             deletedCount={deletedCount}
+            canRentals={can.rentals}
           />
         </Suspense>
       )}

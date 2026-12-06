@@ -5,6 +5,7 @@ import { getBusiness } from "@/lib/business";
 import { formatMoney, formatDate, rentalDays } from "@/lib/format";
 import { PrintButton } from "./print-button";
 import { IssueButton } from "./issue-button";
+import { getPageCaps } from "@/lib/page-caps";
 
 export const dynamic = "force-dynamic";
 
@@ -111,7 +112,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <div className="inv-bar no-print">
         <Link href={`/rentals/${r.id}`} className="inv-back">← Kthehu te rezervimi</Link>
         <div className="inv-bar-right">
-          {!issued && <IssueButton rentalId={r.id} />}
+          {!issued && (await getPageCaps()).can["finance.write"] && <IssueButton rentalId={r.id} />}
           <PrintButton />
         </div>
       </div>

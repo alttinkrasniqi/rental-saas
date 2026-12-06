@@ -1,5 +1,7 @@
 "use client";
 
+import { Lock } from "lucide-react";
+import { LockLine } from "@/components/lock-line";
 import { useEffect, useMemo, useState, useActionState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays } from "date-fns";
@@ -55,6 +57,7 @@ export function RentalForm({
   presetPickupDate,
   presetReturnDate,
   canOverride = false,
+  canRecordPayment = false,
 }: {
   cars: CarOption[];
   rules: PriceRule[];
@@ -69,6 +72,9 @@ export function RentalForm({
   presetReturnDate?: string;
   /** SEC-02 E2: the user has `pricing.override` (else the price is read-only). */
   canOverride?: boolean;
+  /** QA SEC-02-F D-3 (display only; createRental re-checks): a deposit or an
+   *  upfront payment needs `payments.record`. */
+  canRecordPayment?: boolean;
 }) {
   const t = useT();
   const [state, formAction] = useActionState(createRental, {} as RentalFormState);
@@ -408,7 +414,7 @@ export function RentalForm({
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>{t("Price per day ({currency})", { currency })}</Label>
+              <Label className="flex items-center gap-1.5">{t("Price per day ({currency})", { currency })}{!canOverride && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -434,7 +440,7 @@ export function RentalForm({
             </div>
             {!openEnded && (
               <div className="space-y-1.5">
-                <Label>{t("Total ({currency})", { currency })}</Label>
+                <Label className="flex items-center gap-1.5">{t("Total ({currency})", { currency })}{!canOverride && <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -480,12 +486,17 @@ export function RentalForm({
                 </button>
               </div>
             )}
-            {depositsEnabled && (
+            {depositsEnabled && canRecordPayment && (
               <div className="space-y-1.5">
                 <Label>{t("Deposit ({currency})", { currency })}</Label>
                 <Input type="number" step="0.01" name="deposit" placeholder="0" />
               </div>
             )}
+            {!canRecordPayment && (
+              <LockLine className="sm:col-span-2">{t("Payments and deposits are recorded by the owner or a manager.")}</LockLine>
+            )}
+            {canRecordPayment && (
+            <>
             <div className="space-y-1.5">
               <Label>{t("Amount paid now ({currency})", { currency })}</Label>
               <Input
@@ -507,6 +518,8 @@ export function RentalForm({
                 ))}
               </Select>
             </div>
+            </>
+            )}
 
             {!openEnded && (
               <div className="space-y-1.5 sm:col-span-2">

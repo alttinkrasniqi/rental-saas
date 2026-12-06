@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { RequestsList } from "./requests-list";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function RequestsPage() {
           <span className="font-medium"> {t("Decline")}</span> {t("frees the car.")}
         </p>
       </div>
-      <RequestsList items={items} />
+      <RequestsList items={items} canDecide={(await getPageCaps()).can["requests.decide"]} />
     </div>
   );
 }

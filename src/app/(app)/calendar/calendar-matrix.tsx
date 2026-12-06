@@ -46,6 +46,8 @@ export function CalendarMatrix({
   filterText,
   menuText,
   blockText,
+  canCars = false,
+  canFinance = false,
 }: {
   rows: CalRow[];
   days: CalDay[];
@@ -63,6 +65,10 @@ export function CalendarMatrix({
     invoice: string;
   };
   blockText: BlockText;
+  // AC13 / D1 (server-computed, display only): car pages, edit and maintenance
+  // blocks need Cars; the invoice needs Finance. Actions re-check on the server.
+  canCars?: boolean;
+  canFinance?: boolean;
 }) {
   const router = useRouter();
   const t = useT();
@@ -305,7 +311,7 @@ export function CalendarMatrix({
                   }
 
                   if (cell.t === "blocked") {
-                    const removable = !!cell.blockId;
+                    const removable = !!cell.blockId && canCars;
                     const stripe = { backgroundImage: "repeating-linear-gradient(45deg,#fed7aa,#fed7aa 6px,#fdba74 6px,#fdba74 12px)" };
                     return (
                       <td key={ci} className={cn("border-b border-l border-border/40 px-1 py-1.5", tdTint)}>
@@ -328,6 +334,10 @@ export function CalendarMatrix({
                           >
                             <Wrench className="h-3.5 w-3.5 text-orange-700/70" />
                           </button>
+                        ) : cell.blockId ? (
+                          <div title={cell.label || blockText.removeTitle} className="flex h-8 items-center justify-center rounded-md" style={stripe}>
+                            <Wrench className="h-3.5 w-3.5 text-orange-700/70" aria-hidden="true" />
+                          </div>
                         ) : (
                           <div className="h-8 rounded-md" style={{ backgroundImage: "repeating-linear-gradient(45deg,#f1f5f9,#f1f5f9 6px,#e2e8f0 6px,#e2e8f0 12px)" }} />
                         )}
@@ -363,25 +373,31 @@ export function CalendarMatrix({
             className="fixed z-50 w-52 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-xl"
             style={{ top: menu.top, left: menu.left }}
           >
-            <Link href={`/cars/${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
-              <Eye className="h-4 w-4 text-muted-foreground" /> {menuText.view}
-            </Link>
+            {canCars && (
+              <Link href={`/cars/${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
+                <Eye className="h-4 w-4 text-muted-foreground" /> {menuText.view}
+              </Link>
+            )}
             <Link href={`/rentals?car=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
               <History className="h-4 w-4 text-muted-foreground" /> {menuText.history}
             </Link>
             <Link href={`/rentals/new?vehicle=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
               <CalendarPlus className="h-4 w-4 text-muted-foreground" /> {menuText.newRental}
             </Link>
-            <Link href={`/cars/${menu.id}/edit`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
-              <Pencil className="h-4 w-4 text-muted-foreground" /> {menuText.edit}
-            </Link>
-            <button
-              type="button"
-              onClick={() => openBlock(menu.id)}
-              className="flex w-full items-center gap-2.5 border-t border-border px-3 py-2 text-left text-sm hover:bg-muted"
-            >
-              <Wrench className="h-4 w-4 text-muted-foreground" /> {menuText.block}
-            </button>
+            {canCars && (
+              <>
+                <Link href={`/cars/${menu.id}/edit`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
+                  <Pencil className="h-4 w-4 text-muted-foreground" /> {menuText.edit}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => openBlock(menu.id)}
+                  className="flex w-full items-center gap-2.5 border-t border-border px-3 py-2 text-left text-sm hover:bg-muted"
+                >
+                  <Wrench className="h-4 w-4 text-muted-foreground" /> {menuText.block}
+                </button>
+              </>
+            )}
           </div>
         </>
       )}
@@ -409,9 +425,11 @@ export function CalendarMatrix({
             <Link href={`/contract/${rmenu.id}`} onClick={() => setRmenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
               <FileText className="h-4 w-4 text-muted-foreground" /> {menuText.contract}
             </Link>
-            <Link href={`/invoice/${rmenu.id}`} onClick={() => setRmenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
-              <Receipt className="h-4 w-4 text-muted-foreground" /> {menuText.invoice}
-            </Link>
+            {canFinance && (
+              <Link href={`/invoice/${rmenu.id}`} onClick={() => setRmenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
+                <Receipt className="h-4 w-4 text-muted-foreground" /> {menuText.invoice}
+              </Link>
+            )}
           </div>
         </>
       )}

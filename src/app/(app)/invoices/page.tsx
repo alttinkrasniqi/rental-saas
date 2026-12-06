@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { formatMoney, formatDate, toDate, remainingCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
 import { issueFromRegister } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ function invoiceLabel(r: any): string {
 export default async function InvoicesPage(props: { searchParams: Promise<{ f?: string }> }) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  // AC13 / D1: display only — issueFromRegister re-checks finance.write.
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
@@ -128,7 +131,7 @@ export default async function InvoicesPage(props: { searchParams: Promise<{ f?: 
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {!isIssued && (
+                    {!isIssued && can["finance.write"] && (
                       <form action={issueFromRegister}>
                         <input type="hidden" name="rental_id" value={r.id} />
                         <SubmitButton className="h-8 px-3 text-xs">{t("Issue")}</SubmitButton>

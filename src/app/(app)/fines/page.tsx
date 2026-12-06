@@ -8,6 +8,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { formatMoney, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
+import { getPageCaps } from "@/lib/page-caps";
+import { LockLine } from "@/components/lock-line";
 import { FineForm } from "./fine-form";
 import { setFineStatus, deleteFine } from "./actions";
 
@@ -24,6 +26,8 @@ const NEXT_STATUSES = ["new", "billed", "paid", "waived"] as const;
 export default async function FinesPage(props: { searchParams: Promise<{ f?: string }> }) {
   const searchParams = await props.searchParams;
   const t = await getT();
+  // AC13 / D1: display only — each action re-checks with authorize().
+  const { can } = await getPageCaps();
   const business = await getBusiness();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
@@ -70,7 +74,11 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
       </div>
 
       <div className="mb-5">
-        <FineForm cars={cars} currency={currency} />
+        {can["finance.write"] ? (
+          <FineForm cars={cars} currency={currency} />
+        ) : (
+          <LockLine>{t("Adding fines is done by the owner or a manager.")}</LockLine>
+        )}
       </div>
 
       {/* Filter tabs */}
@@ -118,13 +126,15 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                          {f.client ? (
+                          {f.client && can.clients ? (
                             <Link href={`/clients/${f.client.id}`} className="font-medium text-primary hover:underline">{f.client.full_name}</Link>
+                          ) : f.client ? (
+                            <span className="font-medium">{f.client.full_name}</span>
                           ) : (
                             <span className="text-muted-foreground">{t("No match — pick manually")}</span>
                           )}
                         </span>
-                        {f.rental_id && (
+                        {f.rental_id && can.rentals && (
                           <Link href={`/rentals/${f.rental_id}`} className="text-primary hover:underline">{t("View rental")}</Link>
                         )}
                       </div>
@@ -133,6 +143,7 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
 
                     <div className="flex items-center gap-1.5">
                       {/* Status change: owner picks + saves (no JS needed). */}
+                      {can["finance.write"] && (
                       <form action={setFineStatus} className="flex items-center gap-1.5">
                         <input type="hidden" name="id" value={f.id} />
                         <select
@@ -148,14 +159,18 @@ export default async function FinesPage(props: { searchParams: Promise<{ f?: str
                           {t("Save")}
                         </button>
                       </form>
-                      <ConfirmButton
-                        action={deleteFine}
-                        id={f.id}
-                        message={t("Delete this fine?")}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:bg-rose-950/40"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </ConfirmButton>
+                      )}
+                      {can.owner && (
+                        <ConfirmButton
+                          action={deleteFine}
+                          id={f.id}
+                          message={t("Delete this fine?")}
+                          aria-label={t("Delete")}
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </ConfirmButton>
+                      )}
                     </div>
                   </div>
                 </div>

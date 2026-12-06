@@ -35,10 +35,13 @@ export function CarsList({
   vehicles,
   currency,
   initialStatus,
+  canRentals = false,
 }: {
   vehicles: Vehicle[];
   currency: string;
   initialStatus?: StatusFilter;
+  /** AC13 / D1: links into Rentals only for people with that section (server-computed). */
+  canRentals?: boolean;
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
@@ -367,12 +370,16 @@ export function CarsList({
             <Link href={`/cars/${menu.id}/edit`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
               <Pencil className="h-4 w-4 text-muted-foreground" /> {t("Edit car")}
             </Link>
-            <Link href={`/rentals/new?vehicle=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
-              <CalendarPlus className="h-4 w-4 text-muted-foreground" /> {t("New rental")}
-            </Link>
-            <Link href={`/rentals?car=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
-              <History className="h-4 w-4 text-muted-foreground" /> {t("Rental history")}
-            </Link>
+            {canRentals && (
+              <Link href={`/rentals/new?vehicle=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
+                <CalendarPlus className="h-4 w-4 text-muted-foreground" /> {t("New rental")}
+              </Link>
+            )}
+            {canRentals && (
+              <Link href={`/rentals?car=${menu.id}`} onClick={() => setMenu(null)} className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted">
+                <History className="h-4 w-4 text-muted-foreground" /> {t("Rental history")}
+              </Link>
+            )}
           </div>
         </>
       )}
@@ -439,12 +446,16 @@ export function CarsList({
                 <Link href={`/cars/${selected.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
                   <Eye className="h-4 w-4" /> {t("View car")}
                 </Link>
-                <Link href={`/rentals/new?vehicle=${selected.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
-                  <CalendarPlus className="h-4 w-4" /> {t("New rental")}
-                </Link>
-                <Link href={`/rentals?car=${selected.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
-                  <History className="h-4 w-4" /> {t("Rental history")}
-                </Link>
+                {canRentals && (
+                  <Link href={`/rentals/new?vehicle=${selected.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
+                    <CalendarPlus className="h-4 w-4" /> {t("New rental")}
+                  </Link>
+                )}
+                {canRentals && (
+                  <Link href={`/rentals?car=${selected.id}`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
+                    <History className="h-4 w-4" /> {t("Rental history")}
+                  </Link>
+                )}
                 <Link href={`/cars/${selected.id}/edit`} className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-input bg-card text-sm font-medium hover:bg-muted">
                   <Pencil className="h-4 w-4" /> {t("Edit car")}
                 </Link>

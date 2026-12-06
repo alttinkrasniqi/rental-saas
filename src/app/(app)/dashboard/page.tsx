@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getAppContext } from "@/lib/business";
+import { getPageCaps } from "@/lib/page-caps";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney, formatDate, formatTime, toDate, rentalDays, remainingCents, effectiveStatus } from "@/lib/format";
 import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
@@ -35,6 +36,8 @@ export default async function DashboardPage() {
   const t = await getT();
   const app = await getAppContext();
   const business = app.business;
+  // AC13 / D1: links and cards only for sections this person can open.
+  const { can } = await getPageCaps();
   const currency = business?.currency ?? "EUR";
   const supabase = await createClient();
   const now = new Date();
@@ -112,7 +115,7 @@ export default async function DashboardPage() {
     .eq("status", "new")
     .order("created_at", { ascending: false })
     .limit(5);
-  const waitlist = waitlistRows ?? [];
+  const waitlist = can.clients ? waitlistRows ?? [] : [];
 
   const onlineBookings = rentals
     .filter((r) => r.source === "online")
@@ -235,7 +238,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <WelcomeModal seen={!!(business as any)?.welcome_seen} startHref={firstStepHref} />
+      <WelcomeModal seen={!can.owner || !!(business as any)?.welcome_seen} startHref={firstStepHref} />
 
       {/* Top bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -248,16 +251,20 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Link href="/rentals/new" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
-            <Plus className="h-4 w-4" /> {t("New rental")}
-          </Link>
-          <Link href="/cars/new" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-sm font-semibold transition hover:bg-muted">
-            <Car className="h-4 w-4" /> {t("Add car")}
-          </Link>
+          {can.rentals && (
+            <Link href="/rentals/new" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90">
+              <Plus className="h-4 w-4" /> {t("New rental")}
+            </Link>
+          )}
+          {can.cars && (
+            <Link href="/cars/new" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-input bg-card px-3.5 text-sm font-semibold transition hover:bg-muted">
+              <Car className="h-4 w-4" /> {t("Add car")}
+            </Link>
+          )}
         </div>
       </div>
 
-      <GettingStarted details={gsDetails} car={gsCar} website={gsWebsite} client={gsClient} />
+      {can.owner && <GettingStarted details={gsDetails} car={gsCar} website={gsWebsite} client={gsClient} />}
 
       {recentOnline.length > 0 && (
         <Link href="#online" className="flex items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 p-4 text-amber-900">
@@ -296,7 +303,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             {attention.map(({ r, kind }) => (
-              <AttentionRow key={r.id} r={r} kind={kind} now={now} t={t} />
+              <AttentionRow key={r.id} r={r} kind={kind} now={now} t={t} canRentals={can.rentals} />
             ))}
           </CardContent>
         </Card>
@@ -308,8 +315,8 @@ export default async function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-5 sm:grid-cols-2">
-            <TodayBlock title={t("Pickups")} icon={<ArrowRight className="h-4 w-4 text-blue-600" />} items={pickupsToday} field="pickup_at" empty={t("No pickups today.")} tr={t} />
-            <TodayBlock title={t("Returns")} icon={<ArrowDownLeft className="h-4 w-4 text-emerald-600" />} items={returnsToday} field="return_at" empty={t("No returns today.")} tr={t} />
+            <TodayBlock title={t("Pickups")} icon={<ArrowRight className="h-4 w-4 text-blue-600" />} items={pickupsToday} field="pickup_at" empty={t("No pickups today.")} tr={t} canRentals={can.rentals} />
+            <TodayBlock title={t("Returns")} icon={<ArrowDownLeft className="h-4 w-4 text-emerald-600" />} items={returnsToday} field="return_at" empty={t("No returns today.")} tr={t} canRentals={can.rentals} />
           </div>
         </CardContent>
       </Card>
@@ -322,13 +329,13 @@ export default async function DashboardPage() {
               <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{upcoming.length}</span>
             )}
           </CardTitle>
-          <Link href="/calendar" className="text-xs font-semibold text-primary hover:underline">{t("View calendar")} →</Link>
+          {can.rentals && <Link href="/calendar" className="text-xs font-semibold text-primary hover:underline">{t("View calendar")} →</Link>}
         </CardHeader>
         <CardContent className="space-y-2">
           {upcoming.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("Nothing scheduled. Your fleet is free.")}</p>
           ) : (
-            upcoming.map((u, i) => <RezRow key={i} u={u} now={now} t={t} />)
+            upcoming.map((u, i) => <RezRow key={i} u={u} now={now} t={t} canRentals={can.rentals} />)
           )}
         </CardContent>
       </Card>
@@ -347,7 +354,7 @@ export default async function DashboardPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {onlineBookings.slice(0, 5).map((r) => (
-                  <Link key={r.id} href={`/rentals/${r.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 hover:bg-muted">
+                  <MaybeLink key={r.id} href={can.rentals ? `/rentals/${r.id}` : null} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 hover:bg-muted">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
                         {r.vehicle ? `${r.vehicle.make} ${r.vehicle.model}` : t("Vehicle")}{" "}
@@ -358,7 +365,7 @@ export default async function DashboardPage() {
                       </p>
                     </div>
                     <span className="shrink-0 text-xs text-muted-foreground">{formatDate(r.created_at)}</span>
-                  </Link>
+                  </MaybeLink>
                 ))}
               </CardContent>
             </Card>
@@ -403,7 +410,7 @@ export default async function DashboardPage() {
             {stillOut.map((r) => {
               const out = rentalDays(r.pickup_at, now);
               return (
-                <Link key={r.id} href={`/rentals/${r.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 hover:bg-muted">
+                <MaybeLink key={r.id} href={can.rentals ? `/rentals/${r.id}` : null} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 hover:bg-muted">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
                       {r.vehicle ? `${r.vehicle.make} ${r.vehicle.model}` : t("Vehicle")}{" "}
@@ -414,7 +421,7 @@ export default async function DashboardPage() {
                   <span className="shrink-0 text-xs font-semibold">
                     {t(out === 1 ? "{n} day out" : "{n} days out", { n: out })}
                   </span>
-                </Link>
+                </MaybeLink>
               );
             })}
           </CardContent>
@@ -425,7 +432,7 @@ export default async function DashboardPage() {
       <Card className="p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Fleet")}</p>
-          <Link href="/cars" className="text-xs font-semibold text-primary hover:underline">{t("Cars")} →</Link>
+          {can.cars && <Link href="/cars" className="text-xs font-semibold text-primary hover:underline">{t("Cars")} →</Link>}
         </div>
         <div className="mb-3.5 flex h-2.5 overflow-hidden rounded-full bg-muted">
           {total > 0 &&
@@ -440,12 +447,19 @@ export default async function DashboardPage() {
             <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "#64748b" }} />
             {t("Total cars")} <b className="font-bold">{total}</b>
           </span>
-          {fleet.map((f) => (
-            <Link key={f.label} href={f.href} className="flex items-center gap-2 text-sm hover:underline">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: f.color }} />
-              {f.label} <b className="font-bold">{f.n}</b>
-            </Link>
-          ))}
+          {fleet.map((f) =>
+            can.cars ? (
+              <Link key={f.label} href={f.href} className="flex items-center gap-2 text-sm hover:underline">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: f.color }} />
+                {f.label} <b className="font-bold">{f.n}</b>
+              </Link>
+            ) : (
+              <span key={f.label} className="flex items-center gap-2 text-sm">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: f.color }} />
+                {f.label} <b className="font-bold">{f.n}</b>
+              </span>
+            )
+          )}
         </div>
       </Card>
 
@@ -457,7 +471,8 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Link href="/rentals?paid=this_month" className="group block">
+{can.finance && (
+        <MaybeLink href={can.rentals ? "/rentals?paid=this_month" : null} className="group block">
           <Card className="relative h-full overflow-hidden rounded-2xl border-transparent bg-primary p-5 text-primary-foreground shadow-sm transition group-hover:shadow-md">
             <div className="flex items-start justify-between gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
@@ -469,20 +484,22 @@ export default async function DashboardPage() {
             <p className="mt-1 text-[26px] font-extrabold leading-none tracking-tight">{formatMoney(revMonth, currency)}</p>
             <Sparkline data={revSeries} variant="light" className="mt-3 h-9 w-full" />
           </Card>
-        </Link>
+        </MaybeLink>
+        )}
 
-        <KpiCard href="/rentals" icon={CalendarCheck} tone="bg-blue-100 text-blue-600" label={t("Bookings")} value={String(bookingsMonth)} delta={bookingsDelta} series={bookingsSeries} />
-        <KpiCard href="/clients" icon={UserPlus} tone="bg-violet-100 text-violet-600" label={t("New clients")} value={String(clientsMonth)} delta={clientsDelta} series={clientsSeries} />
-        <KpiCard href="/cars?status=RENTED" icon={CarFront} tone="bg-amber-100 text-amber-600" label={t("Cars in use")} value={`${outNow.size} / ${vehicles.length}`} delta={carsDelta} series={carsSeries} />
+        <KpiCard href={can.rentals ? "/rentals" : null} icon={CalendarCheck} tone="bg-blue-100 text-blue-600" label={t("Bookings")} value={String(bookingsMonth)} delta={bookingsDelta} series={bookingsSeries} />
+        <KpiCard href={can.clients ? "/clients" : null} icon={UserPlus} tone="bg-violet-100 text-violet-600" label={t("New clients")} value={String(clientsMonth)} delta={clientsDelta} series={clientsSeries} />
+        <KpiCard href={can.cars ? "/cars?status=RENTED" : can.rentals ? "/rentals?status=ACTIVE" : null} icon={CarFront} tone="bg-amber-100 text-amber-600" label={t("Cars in use")} value={`${outNow.size} / ${vehicles.length}`} delta={carsDelta} series={carsSeries} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <KpiTile href="/rentals?status=ACTIVE" label={t("Active rentals")} value={String(activeCount)} sub={t("cars out now")} icon={ClipboardList} />
-        <KpiTile href="/rentals?unpaid=1" label={t("To collect")} value={formatMoney(toCollect, currency)} sub={unpaidCount > 0 ? t("{n} unpaid", { n: unpaidCount }) : t("Unpaid on open rentals")} icon={Wallet} iconTone={toCollect > 0 ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600" : undefined} valueTone={toCollect > 0 ? "text-rose-600" : undefined} />
+        <KpiTile href={can.rentals ? "/rentals?status=ACTIVE" : null} label={t("Active rentals")} value={String(activeCount)} sub={t("cars out now")} icon={ClipboardList} />
+        <KpiTile href={can.rentals ? "/rentals?unpaid=1" : null} label={t("To collect")} value={formatMoney(toCollect, currency)} sub={unpaidCount > 0 ? t("{n} unpaid", { n: unpaidCount }) : t("Unpaid on open rentals")} icon={Wallet} iconTone={toCollect > 0 ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600" : undefined} valueTone={toCollect > 0 ? "text-rose-600" : undefined} />
       </div>
 
-      <GoalCard target={business?.monthly_revenue_target_cents ?? 0} earned={revMonth} currency={currency} dayOfMonth={now.getDate()} daysInMonth={endOfMonth(now).getDate()} />
+      {can["finance.write"] && <GoalCard target={business?.monthly_revenue_target_cents ?? 0} earned={revMonth} currency={currency} dayOfMonth={now.getDate()} daysInMonth={endOfMonth(now).getDate()} />}
 
+      {can.finance && (
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="text-sm">{t("Revenue — last 6 months")}</CardTitle>
@@ -494,7 +511,7 @@ export default async function DashboardPage() {
               const isCurrent = i === trend.length - 1;
               const h = Math.round((m.value / maxTrend) * 100);
               return (
-                <Link key={i} href={`/rentals?paid_from=${m.from}&paid_to=${m.to}`} className="group flex flex-1 flex-col items-center gap-1.5">
+                <MaybeLink key={i} href={can.rentals ? `/rentals?paid_from=${m.from}&paid_to=${m.to}` : null} className="group flex flex-1 flex-col items-center gap-1.5">
                   <span className={`text-[10px] font-medium ${isCurrent ? "text-primary" : "text-muted-foreground"}`}>
                     {m.value > 0 ? formatMoney(m.value, currency) : ""}
                   </span>
@@ -502,14 +519,15 @@ export default async function DashboardPage() {
                     <div className={`w-full rounded-t-md transition group-hover:opacity-80 ${isCurrent ? "bg-primary" : "bg-primary/25"}`} style={{ height: `${Math.max(h, 2)}%` }} />
                   </div>
                   <span className={`text-[11px] ${isCurrent ? "font-semibold" : "text-muted-foreground"}`}>{m.label}</span>
-                </Link>
+                </MaybeLink>
               );
             })}
           </div>
         </CardContent>
       </Card>
+      )}
 
-      {reminders.length > 0 && (
+      {can.cars && reminders.length > 0 && (
         <Card className="border-amber-200 dark:border-amber-900/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-amber-700">
@@ -596,7 +614,7 @@ function KpiCard({
   delta,
   series,
 }: {
-  href: string;
+  href: string | null;
   icon: LucideIcon;
   tone: string;
   label: string;
@@ -605,7 +623,7 @@ function KpiCard({
   series: number[];
 }) {
   return (
-    <Link href={href} className="group block">
+    <MaybeLink href={href} className="group block">
       <Card className="relative h-full overflow-hidden rounded-2xl p-5 shadow-sm transition group-hover:shadow-md">
         <div className="flex items-start justify-between gap-2">
           <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}>
@@ -617,7 +635,7 @@ function KpiCard({
         <p className="mt-1 text-[24px] font-extrabold leading-none tracking-tight text-foreground">{value}</p>
         <Sparkline data={series} variant="brand" className="mt-3 h-9 w-full" />
       </Card>
-    </Link>
+    </MaybeLink>
   );
 }
 
@@ -630,7 +648,7 @@ function KpiTile({
   iconTone,
   valueTone,
 }: {
-  href: string;
+  href: string | null;
   label: string;
   value: string;
   sub: string;
@@ -639,7 +657,7 @@ function KpiTile({
   valueTone?: string;
 }) {
   return (
-    <Link href={href} className="group block">
+    <MaybeLink href={href} className="group block">
       <Card className="h-full rounded-2xl p-5 shadow-sm transition group-hover:shadow-md">
         <div className="flex items-start justify-between gap-2">
           <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconTone ?? "bg-primary/10 text-primary"}`}>
@@ -650,11 +668,11 @@ function KpiTile({
         <p className={`mt-1 text-[24px] font-extrabold leading-none tracking-tight ${valueTone ?? ""}`}>{value}</p>
         <p className="mt-2 text-[11.5px] text-muted-foreground">{sub}</p>
       </Card>
-    </Link>
+    </MaybeLink>
   );
 }
 
-function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; now: Date; t: TFunc }) {
+function AttentionRow({ r, kind, now, t, canRentals }: { r: any; kind: "overdue" | "today"; now: Date; t: TFunc; canRentals: boolean }) {
   const lateDays = kind === "overdue" ? rentalDays(r.return_at, now) : 0;
   const isOverdue = kind === "overdue";
 
@@ -666,9 +684,9 @@ function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; 
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/rentals/${r.id}`} className="truncate text-sm font-semibold hover:underline">
+          <MaybeLink href={canRentals ? `/rentals/${r.id}` : null} className="truncate text-sm font-semibold hover:underline">
             {r.vehicle ? `${r.vehicle.make} ${r.vehicle.model}` : t("Vehicle")}
-          </Link>
+          </MaybeLink>
           {r.vehicle?.plate && (
             <span className="rounded bg-slate-900/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
               {r.vehicle.plate}
@@ -690,6 +708,7 @@ function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; 
         </p>
       </div>
 
+      {canRentals && (
       <div className="flex shrink-0 items-center gap-2">
         <form action={markReturned}>
           <input type="hidden" name="rental_id" value={r.id} />
@@ -708,6 +727,7 @@ function AttentionRow({ r, kind, now, t }: { r: any; kind: "overdue" | "today"; 
           <CalendarPlus className="h-4 w-4" /> {t("Extend")}
         </Link>
       </div>
+      )}
     </div>
   );
 }
@@ -719,6 +739,7 @@ function TodayBlock({
   field,
   empty,
   tr,
+  canRentals,
 }: {
   title: string;
   icon: React.ReactNode;
@@ -726,6 +747,7 @@ function TodayBlock({
   field: "pickup_at" | "return_at";
   empty: string;
   tr: TFunc;
+  canRentals: boolean;
 }) {
   return (
     <div>
@@ -737,9 +759,9 @@ function TodayBlock({
       ) : (
         <div className="space-y-2">
           {items.map((r) => (
-            <Link
+            <MaybeLink
               key={r.id}
-              href={`/rentals/${r.id}`}
+              href={canRentals ? `/rentals/${r.id}` : null}
               className="flex items-center justify-between gap-3 rounded-md border border-border p-2.5 hover:bg-muted"
             >
               <div className="min-w-0">
@@ -750,7 +772,7 @@ function TodayBlock({
                 <p className="text-xs text-muted-foreground">{r.client?.full_name}</p>
               </div>
               <span className="text-xs font-medium">{formatTime(r[field])}</span>
-            </Link>
+            </MaybeLink>
           ))}
         </div>
       )}
@@ -773,13 +795,13 @@ const REZ_AV_TONES = [
   "bg-rose-100 text-rose-700",
 ];
 
-function RezRow({ u, now, t }: { u: { type: "Pickup" | "Return"; at: string; r: any }; now: Date; t: TFunc }) {
+function RezRow({ u, now, t, canRentals }: { u: { type: "Pickup" | "Return"; at: string; r: any }; now: Date; t: TFunc; canRentals: boolean }) {
   const isPickup = u.type === "Pickup";
   const ini = initials(u.r.client?.full_name);
   const tone = REZ_AV_TONES[(ini.charCodeAt(0) || 0) % REZ_AV_TONES.length];
   const sameDay = startOfDay(toDate(u.at)).getTime() === startOfDay(now).getTime();
   return (
-    <Link href={`/rentals/${u.r.id}`} className="flex items-center gap-3 rounded-xl border border-border/70 p-3 hover:bg-muted/40">
+    <MaybeLink href={canRentals ? `/rentals/${u.r.id}` : null} className="flex items-center gap-3 rounded-xl border border-border/70 p-3 hover:bg-muted/40">
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold uppercase ${tone}`}>{ini}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">
@@ -793,6 +815,13 @@ function RezRow({ u, now, t }: { u: { type: "Pickup" | "Return"; at: string; r: 
         <p className="text-sm font-bold">{formatTime(u.at)}</p>
         <p className="text-[11px] text-muted-foreground">{sameDay ? t("Today") : formatDate(u.at)}</p>
       </div>
-    </Link>
+    </MaybeLink>
   );
+}
+
+// AC13 / D1 (QA SEC-02-F D-1): a link only when the person can open the target
+// section; otherwise the same content without a link (no tap into a refusal).
+function MaybeLink({ href, className, children }: { href: string | null; className?: string; children: React.ReactNode }) {
+  if (href) return <Link href={href} className={className}>{children}</Link>;
+  return <div className={className?.replace(/\S*hover:\S+/g, "").trim()}>{children}</div>;
 }

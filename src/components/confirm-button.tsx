@@ -8,12 +8,14 @@ export function ConfirmButton({
   message,
   children,
   className,
+  "aria-label": ariaLabel,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   id: string;
   message: string;
   children: React.ReactNode;
   className?: string;
+  "aria-label"?: string;
 }) {
   return (
     <form
@@ -23,7 +25,7 @@ export function ConfirmButton({
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className={className}>
+      <button type="submit" className={className} aria-label={ariaLabel}>
         {children}
       </button>
     </form>

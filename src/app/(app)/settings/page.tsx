@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ExtrasSettings } from "./extras-settings";
 import { ReviewSettings } from "./review-settings";
 import type { ExtraDef } from "@/lib/extras";
+import { getPageCaps } from "@/lib/page-caps";
 
 const TONES: Record<string, string> = {
   primary: "bg-primary/10 text-primary",
@@ -60,6 +61,9 @@ export default async function SettingsPage() {
   const t = await getT();
   const business = await getBusiness();
   if (!business) redirect("/onboarding");
+  // AC13 / D1: identity + export are owner-only; extras & reviews need Marketing.
+  // Display only — every action re-checks with authorize().
+  const { can } = await getPageCaps();
 
   const publicUrl = business.slug ? publicBookingUrl(business.slug) : null;
   const devices = await getTrustedDevices();
@@ -107,12 +111,13 @@ export default async function SettingsPage() {
           </SettingsCard>
         )}
 
-        <SettingsForm business={business} />
+        <SettingsForm business={business} readOnly={!can.owner} />
 
         <TwoFactorSection enabled={mfa.enabled} />
 
         <DevicesSection devices={devices} />
 
+        {can.marketing && (
         <SettingsCard
           icon={Tag}
           tone="violet"
@@ -121,7 +126,9 @@ export default async function SettingsPage() {
         >
           <ExtrasSettings extras={(extrasData ?? []) as ExtraDef[]} currency={business.currency ?? "EUR"} />
         </SettingsCard>
+        )}
 
+        {can.marketing && (
         <SettingsCard
           icon={Star}
           tone="amber"
@@ -130,6 +137,7 @@ export default async function SettingsPage() {
         >
           <ReviewSettings googleUrl={(business as any).google_review_url ?? null} reviewLink={reviewLink} avg={reviewAvg} count={reviewCount} />
         </SettingsCard>
+        )}
 
         <SettingsCard
           icon={Languages}
@@ -140,6 +148,7 @@ export default async function SettingsPage() {
           <LanguageSwitch />
         </SettingsCard>
 
+        {can.owner && (
         <SettingsCard
           icon={Download}
           tone="slate"
@@ -167,6 +176,7 @@ export default async function SettingsPage() {
             </a>
           </div>
         </SettingsCard>
+        )}
       </div>
     </div>
   );

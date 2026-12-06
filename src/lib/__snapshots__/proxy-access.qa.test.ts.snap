@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`QA: agent with every section off > RECORD: case variants and encoded paths are NOT matched by the proxy 1`] = `
+{
+  "/%2Fcars": null,
+  "/%63ars": null,
+  "/CARS/x": null,
+  "/Cars": null,
+  "/cars%2Fx": "/dashboard",
+}
+`;
