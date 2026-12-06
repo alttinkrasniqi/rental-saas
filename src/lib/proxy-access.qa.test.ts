@@ -173,11 +173,66 @@ describe("QA: tenant edge cases", () => {
       expect(db.queries).toEqual([]);
     }
   });
-  it("ungated back-office paths outside (app): /invoice, /contract, /authorization make no section check", async () => {
+  it("contract/authorization follow Rentals, invoice follows Finance, waitlist follows Clients (QA-F D-4, #30)", async () => {
     db.tables.business_memberships = [member("staff", ALL_OFF)];
-    for (const p of ["/invoice/x", "/contract/x", "/authorization/x", "/waitlist", "/activity", "/profile"]) {
+    for (const p of ["/invoice/x", "/contract/x", "/authorization/x", "/waitlist"]) {
+      expect([p, await go(p)]).toEqual([p, "/dashboard"]);
+    }
+    db.tables.business_memberships = [member("staff", { ...ALL_OFF, rentals: true })];
+    for (const p of ["/contract/x", "/authorization/x"]) {
+      expect([p, await go(p)]).toEqual([p, null]);
+    }
+    expect(await go("/invoice/x")).toBe("/dashboard");
+    expect(await go("/waitlist")).toBe("/dashboard");
+    db.tables.business_memberships = [member("staff", { ...ALL_OFF, finance: true })];
+    expect(await go("/invoice/x")).toBeNull();
+    expect(await go("/contract/x")).toBe("/dashboard");
+    db.tables.business_memberships = [member("staff", { ...ALL_OFF, clients: true })];
+    expect(await go("/waitlist")).toBeNull();
+    expect(await go("/contract/x")).toBe("/dashboard");
+    db.tables.business_memberships = [member("owner")];
+    for (const p of ["/invoice/x", "/contract/x", "/authorization/x", "/waitlist"]) {
+      expect([p, await go(p)]).toEqual([p, null]);
+    }
+  });
+  it("look-alike paths are not caught by the new rules; personal pages stay ungated", async () => {
+    db.tables.business_memberships = [member("staff", ALL_OFF)];
+    for (const p of ["/invoicex", "/contracts", "/authorizations", "/waitlists", "/activity", "/profile"]) {
       db.queries = [];
       expect([p, await go(p)]).toEqual([p, null]);
     }
+  });
+  // QA F2 (2026-12-06): gaps found in independent verification.
+  it("QA F2: capability table for the newly gated paths (bare and nested)", () => {
+    expect(capabilityForPath("/invoice")).toBe("finance");
+    expect(capabilityForPath("/invoice/abc")).toBe("finance");
+    expect(capabilityForPath("/invoices")).toBe("finance");
+    expect(capabilityForPath("/contract")).toBe("rentals");
+    expect(capabilityForPath("/authorization/abc")).toBe("rentals");
+    expect(capabilityForPath("/waitlist")).toBe("clients");
+    for (const p of ["/invoice-x", "/contractor", "/authorizationx", "/waitlistx", "/s/demo/contract/x"]) {
+      expect([p, capabilityForPath(p)]).toEqual([p, null]);
+    }
+  });
+  it("QA F2: built-in role defaults (no per-member overrides) — staff opens contract/auth/waitlist, not invoice; manager opens all", async () => {
+    db.tables.business_memberships = [member("staff")];
+    for (const p of ["/contract/x", "/authorization/x", "/waitlist"]) {
+      expect([p, await go(p)]).toEqual([p, null]);
+    }
+    expect(await go("/invoice/x")).toBe("/dashboard");
+    db.tables.business_memberships = [member("manager")];
+    for (const p of ["/invoice/x", "/contract/x", "/authorization/x", "/waitlist"]) {
+      expect([p, await go(p)]).toEqual([p, null]);
+    }
+  });
+  it("QA F2: check failure on a newly gated path fails closed to /dashboard, and /dashboard itself is never gated (no loop)", async () => {
+    db.tables.business_memberships = [member("staff")];
+    db.failTables.add("role_permissions");
+    for (const p of ["/invoice/x", "/contract/x", "/authorization/x", "/waitlist"]) {
+      expect([p, await go(p)]).toEqual([p, "/dashboard"]);
+    }
+    db.queries = [];
+    expect(await go("/dashboard")).toBeNull();
+    expect(db.queries).toEqual([]);
   });
 });
