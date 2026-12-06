@@ -314,6 +314,26 @@ export const SQ: Record<string, string> = {
   "Clients (CSV)": "Klientët (CSV)",
   "Cars (CSV)": "Makinat (CSV)",
   "Payments (CSV)": "Pagesat (CSV)",
+  // SEC-03: every table as CSV
+  "More tables (CSV)": "Tabela të tjera (CSV)",
+  "Business details (CSV)": "Të dhënat e biznesit (CSV)",
+  "Website settings (CSV)": "Cilësimet e faqes (CSV)",
+  "Deposit history (CSV)": "Historiku i depozitave (CSV)",
+  "Expenses (CSV)": "Shpenzimet (CSV)",
+  "Traffic fines (CSV)": "Gjobat e trafikut (CSV)",
+  "Extras (CSV)": "Shtesat (CSV)",
+  "Price rules (CSV)": "Rregullat e çmimeve (CSV)",
+  "Promo codes (CSV)": "Kodet promocionale (CSV)",
+  "Maintenance blocks (CSV)": "Bllokimet për servis (CSV)",
+  "Car condition reports (CSV)": "Gjendja e makinave (CSV)",
+  "Leads (CSV)": "Kërkesat e klientëve (CSV)",
+  "Reviews (CSV)": "Vlerësimet (CSV)",
+  "Email log (CSV)": "Emailat e dërguar (CSV)",
+  "Activity log (CSV)": "Regjistri i aktivitetit (CSV)",
+  "Team (CSV)": "Ekipi (CSV)",
+  "Role permissions (CSV)": "Lejet sipas rolit (CSV)",
+  "The export didn't finish, so nothing was downloaded. Please try again.":
+    "Eksporti nuk përfundoi, prandaj nuk u shkarkua asgjë. Provo përsëri.",
 
   // payments / revenue
   "Date received": "Data e arkëtimit",

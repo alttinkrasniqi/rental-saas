@@ -3,91 +3,92 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize, isAuthzError } from "@/lib/authorize";
 import { toastKeyFor, withToast } from "@/lib/action-errors";
 import { logAudit } from "@/lib/audit";
+import { toCsv } from "@/lib/csv";
+import { EXPORT_TABLES, exportTable, fetchAll, type ExportTable } from "@/lib/export-tables";
 
 export const dynamic = "force-dynamic";
 
-// Turns an array of flat objects into CSV text.
-function toCsv(rows: Record<string, unknown>[]): string {
-  if (!rows.length) return "";
-  const cols = Array.from(
-    rows.reduce((set, r) => {
-      Object.keys(r).forEach((k) => set.add(k));
-      return set;
-    }, new Set<string>())
-  );
-  const esc = (v: unknown) => {
-    if (v === null || v === undefined) return "";
-    let s = typeof v === "object" ? JSON.stringify(v) : String(v);
-    if (/[",\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
-    return s;
-  };
-  const header = cols.join(",");
-  const body = rows.map((r) => cols.map((c) => esc(r[c])).join(",")).join("\n");
-  return `${header}\n${body}\n`;
-}
+type Row = Record<string, unknown>;
 
 function stamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-// GET /export               -> full JSON backup of the business's data
-// GET /export?format=csv&table=rentals|clients|vehicles|payments
-// SEC-02 E (PDR-0008 D3d): the full export is owner-only, never grantable.
-// The rest of SEC-03 (complete contents, CSV-safe cells, IBAN) is separate.
+// GET /export                         -> full JSON backup: every table in EXPORT_TABLES
+// GET /export?format=csv&table=<name> -> one table as CSV (whitelist; unknown table → 400)
+// SEC-02 E (PDR-0008 D3d) + SEC-03: owner-only, never grantable; complete (paged),
+// CSV-safe (src/lib/csv.ts) and audited with counts only. A failed page fails the
+// whole export (redirect to Settings with a toast) — never a silent partial backup.
 export async function GET(request: NextRequest) {
-  let business;
+  let ctx;
   try {
-    const ctx = await authorize("owner", { action: "export" });
-    business = ctx.business;
+    ctx = await authorize("owner", { action: "export" });
   } catch (e) {
     const code = isAuthzError(e) ? e.code : "CHECK_FAILED";
     if (code === "UNAUTHENTICATED") return NextResponse.redirect(new URL("/login", request.url));
     return NextResponse.redirect(new URL(withToast("/settings", toastKeyFor(code)), request.url));
   }
+  const bid = ctx.businessId;
+  if (!bid) return NextResponse.redirect(new URL(withToast("/settings", "forbidden"), request.url));
+
+  const format = request.nextUrl.searchParams.get("format") === "csv" ? "csv" : "json";
+  let tables: readonly ExportTable[] = EXPORT_TABLES;
+  if (format === "csv") {
+    const one = exportTable(request.nextUrl.searchParams.get("table"));
+    if (!one) return new NextResponse("Unknown table", { status: 400 });
+    tables = [one];
+  }
 
   const supabase = await createClient();
-  const bid = business.id;
-  const format = request.nextUrl.searchParams.get("format");
-  const table = request.nextUrl.searchParams.get("table");
+  // Explicit tenant filter on every query, on top of RLS.
+  const read = (tb: ExportTable) =>
+    fetchAll<Row>(tb.name, (from, to) =>
+      supabase.from(tb.name).select(tb.columns).eq(tb.scope, bid).order(tb.order, { ascending: true }).range(from, to) as unknown as PromiseLike<{
+        data: unknown[] | null;
+        error: unknown;
+      }>,
+    );
+
+  const data: Record<string, Row[]> = {};
+  try {
+    for (const tb of tables) data[tb.name] = await read(tb);
+  } catch (e) {
+    console.warn("[export]", { business: bid, failed: e instanceof Error ? e.message : "unknown" });
+    return NextResponse.redirect(new URL(withToast("/settings", "export_failed"), request.url));
+  }
+
+  const row_counts: Record<string, number> = {};
+  for (const tb of tables) row_counts[tb.name] = data[tb.name].length;
+  await logAudit({
+    action: "data_exported",
+    ctx,
+    metadata: { format, tables: tables.map((tb) => tb.name), row_counts },
+  });
 
   if (format === "csv") {
-    const allowed = ["rentals", "clients", "vehicles", "payments"];
-    const t = allowed.includes(table || "") ? (table as string) : "rentals";
-    const { data } = await supabase.from(t).select("*").eq("business_id", bid);
-    await logAudit({ action: "data_exported", businessId: bid, metadata: { format: "csv", table: t } });
-    return new NextResponse(toCsv((data as Record<string, unknown>[]) ?? []), {
+    const tb = tables[0];
+    const fixed = tb.columns === "*" ? undefined : tb.columns.split(",");
+    return new NextResponse(toCsv(data[tb.name], fixed), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="menaxhorentin-${t}-${stamp()}.csv"`,
+        "Content-Disposition": `attachment; filename="menaxhorentin-${tb.name}-${stamp()}.csv"`,
+        "Cache-Control": "no-store",
       },
     });
   }
 
-  // Full JSON backup.
-  const [vehicles, clients, rentals, payments, site] = await Promise.all([
-    supabase.from("vehicles").select("*").eq("business_id", bid),
-    supabase.from("clients").select("*").eq("business_id", bid),
-    supabase.from("rentals").select("*").eq("business_id", bid),
-    supabase.from("payments").select("*").eq("business_id", bid),
-    supabase.from("site_settings").select("*").eq("business_id", bid).maybeSingle(),
-  ]);
-
   const bundle = {
     exported_at: new Date().toISOString(),
-    business,
-    vehicles: vehicles.data ?? [],
-    clients: clients.data ?? [],
-    rentals: rentals.data ?? [],
-    payments: payments.data ?? [],
-    site_settings: site.data ?? null,
+    format_version: 2,
+    business_id: bid,
+    row_counts,
+    tables: data,
   };
-
-  await logAudit({ action: "data_exported", businessId: bid, metadata: { format: "json" } });
-
   return new NextResponse(JSON.stringify(bundle, null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="menaxhorentin-backup-${stamp()}.json"`,
+      "Cache-Control": "no-store",
     },
   });
 }

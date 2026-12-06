@@ -86,6 +86,7 @@ function query(table: string) {
     lt: () => q,
     gt: () => q,
     limit: (n: number) => ((lim = n), q),
+    range: (f: number, t: number) => ((rng = [f, t]), q), // SEC-03 paged export
     order: (c: string, o?: { ascending?: boolean }) => ((sortBy = { c, asc: o?.ascending !== false }), q),
     maybeSingle: async () => {
       const r = sorted(run());
@@ -98,11 +99,13 @@ function query(table: string) {
     then: (a: any, b: any) => Promise.resolve(sorted(run())).then(a, b),
   };
   let sortBy: { c: string; asc: boolean } | null = null;
+  let rng: [number, number] | null = null;
   const sorted = (r: { data: any; error: any }) => {
     if (sortBy && Array.isArray(r.data)) {
       const { c, asc } = sortBy;
       r.data.sort((x: Row, y: Row) => ((x[c] ?? 0) - (y[c] ?? 0)) * (asc ? 1 : -1));
     }
+    if (rng && Array.isArray(r.data)) r.data = r.data.slice(rng[0], rng[1] + 1);
     return r;
   };
   return q;
