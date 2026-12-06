@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
 import { authorize, isAuthzError, type AuthzContext } from "@/lib/authorize";
 import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
 import { logAudit } from "@/lib/audit";
@@ -565,22 +564,28 @@ export async function moveDeposit(formData: FormData) {
   redirect(`/rentals/${rentalId}?toast=deposit`);
 }
 
+// SEC-02 E: `rentals`; the rental must be this business's, and the car whose
+// status is reset is the RENTAL's car (from the database), never an id from the form.
 export async function markReturned(formData: FormData) {
-  await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
-  const vehicleId = String(formData.get("vehicle_id") || "");
+  const back = rentalBack(rentalId);
+  const ctx = await authorizeOrRedirect("rentals", back, { action: "markReturned" });
+  await ownsOrRedirect(ctx, "rentals", rentalId, back);
+  const supabase = await createClient();
   const mileage = intOrNull(formData.get("return_mileage"));
-  if (!rentalId) return;
+  if (mileage !== null && (mileage < 0 || mileage > 10_000_000)) redirect(withToast(back, "failed"));
 
   const nowIso = new Date().toISOString();
 
-  // For an open-ended rental, lock in the real return date and final total now.
-  const { data: rental } = await supabase
+  // For an open-ended rental, lock in the real return date and final total now
+  // (days × the stored rate + stored extras — computed here, never typed).
+  const { data: rental, error: readErr } = await supabase
     .from("rentals")
-    .select("open_ended, pickup_at, daily_rate_cents, extras")
+    .select("open_ended, pickup_at, daily_rate_cents, extras, vehicle_id")
     .eq("id", rentalId)
-    .single();
+    .eq("business_id", ctx.businessId)
+    .maybeSingle();
+  if (readErr || !rental) redirect(withToast(back, "failed"));
 
   const patch: Record<string, unknown> = {
     status: "COMPLETED",
@@ -588,18 +593,20 @@ export async function markReturned(formData: FormData) {
     return_mileage: mileage,
     updated_at: nowIso,
   };
-  if (rental?.open_ended) {
+  if (rental.open_ended) {
     const days = rentalDays(rental.pickup_at, new Date());
     patch.return_at = nowIso;
     patch.total_cents = days * (rental.daily_rate_cents ?? 0) + extrasSum(rental.extras as any);
   }
 
-  await supabase.from("rentals").update(patch).eq("id", rentalId);
+  const upd = await supabase.from("rentals").update(patch).eq("id", rentalId).eq("business_id", ctx.businessId).select("id");
+  if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
 
+  const vehicleId = (rental as any).vehicle_id as string | null;
   if (vehicleId) {
     const vPatch: Record<string, unknown> = { status: "AVAILABLE", updated_at: nowIso };
     if (mileage != null) vPatch.mileage = mileage;
-    await supabase.from("vehicles").update(vPatch).eq("id", vehicleId);
+    await supabase.from("vehicles").update(vPatch).eq("id", vehicleId).eq("business_id", ctx.businessId);
   }
 
   revalidatePath(`/rentals/${rentalId}`);
@@ -610,57 +617,74 @@ export async function markReturned(formData: FormData) {
   redirect(`/rentals/${rentalId}?toast=returned`);
 }
 
+// SEC-02 E: `rentals`; the rental must be this business's. The new total is
+// computed here from the stored daily rate and extras (no typed price, so no
+// `pricing.override` — phase E2 / §4.3 revisits this). Overlaps are checked for
+// the rental's own car (from the database), not a car id from the form.
 export async function extendRental(
   _prev: RentalFormState,
   formData: FormData
 ): Promise<RentalFormState> {
-  await requireBusiness();
-  const supabase = await createClient();
   const rentalId = String(formData.get("rental_id") || "");
-  const vehicleId = String(formData.get("vehicle_id") || "");
-  if (!rentalId) return { error: "Missing rental." };
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("rentals", { action: "extendRental" });
+    await ctx.assertOwns("rentals", rentalId);
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+  const supabase = await createClient();
+  const t = await getT();
 
   const ret = combine(
     String(formData.get("return_date") || ""),
     String(formData.get("return_time") || ""),
     "18:00"
   );
-  if (!ret) return { error: "Please choose a new return date." };
+  if (!ret) return { error: t("Please choose a new return date.") };
 
   const { data: rental } = await supabase
     .from("rentals")
-    .select("pickup_at, daily_rate_cents, extras")
+    .select("pickup_at, daily_rate_cents, extras, vehicle_id")
     .eq("id", rentalId)
-    .single();
-  if (!rental) return { error: "Rental not found." };
+    .eq("business_id", ctx.businessId)
+    .maybeSingle();
+  if (!rental) return { error: t("Rental not found.") };
+  const vehicleId = String((rental as any).vehicle_id || "");
 
   const pickup = new Date(rental.pickup_at);
-  if (ret <= pickup) return { error: "The return date must be after the pickup date." };
+  if (ret <= pickup) return { error: t("The return date must be after the pickup date.") };
 
-  const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
-  if (overlaps.length > 0) {
-    return { error: (await getT())(EXTEND_OVERLAP_MSG) };
-  }
+  if (vehicleId) {
+    const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
+    if (overlaps.length > 0) {
+      return { error: t(EXTEND_OVERLAP_MSG) };
+    }
 
-  const maintBlocks = await maintenanceOverlaps(vehicleId, rental.pickup_at, ret.toISOString());
-  if (maintBlocks.length > 0) {
-    return { error: "This car is blocked for maintenance on those days. Pick different dates or another car." };
+    const maintBlocks = await maintenanceOverlaps(vehicleId, rental.pickup_at, ret.toISOString());
+    if (maintBlocks.length > 0) {
+      return { error: t("This car is blocked for maintenance on those days. Pick different dates or another car.") };
+    }
   }
 
   const days = rentalDays(pickup, ret);
   const totalCents = days * (rental.daily_rate_cents ?? 0) + extrasSum(rental.extras as any);
 
-  const { error: extErr } = await supabase
+  const { data: extended, error: extErr } = await supabase
     .from("rentals")
     .update({ return_at: ret.toISOString(), total_cents: totalCents, open_ended: false, updated_at: new Date().toISOString() })
-    .eq("id", rentalId);
-  if (extErr) {
+    .eq("id", rentalId)
+    .eq("business_id", ctx.businessId)
+    .select("id");
+  if (extErr || !Array.isArray(extended) || extended.length !== 1) {
     // DB guard (rentals_no_overlap) caught a booking that raced past the check.
     if (isOverlapViolation(extErr)) {
-      return { error: (await getT())(EXTEND_OVERLAP_MSG) };
+      return { error: t(EXTEND_OVERLAP_MSG) };
     }
-    console.error("[rentals] extend failed:", extErr.code);
-    return { error: (await getT())("Could not save the rental. Please try again.") };
+    console.error("[rentals] extend failed:", extErr?.code ?? "no row");
+    return { error: t("Could not save the rental. Please try again.") };
   }
 
   revalidatePath(`/rentals/${rentalId}`);

@@ -2,10 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect } from "@/lib/action-errors";
+import { getT } from "@/lib/i18n/server";
 import { numberToCents } from "@/lib/format";
 
 export type PriceRuleState = { error?: string };
+const FAILED = "That didn't work and nothing was changed. Please try again.";
+
+// SEC-02 E (plan §4.5 row 15, PDR-0008): price rules are managed from the
+// `marketing` section; car / rule ids must belong to the caller's business.
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -13,11 +19,19 @@ export async function createPriceRule(
   _prev: PriceRuleState,
   formData: FormData
 ): Promise<PriceRuleState> {
-  const business = await requireBusiness();
-  const supabase = await createClient();
-
   const vehicleRaw = String(formData.get("vehicle_id") || "").trim();
   const vehicle_id = vehicleRaw && vehicleRaw !== "__all__" ? vehicleRaw : null;
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("marketing", { action: "createPriceRule" });
+    if (vehicle_id) await ctx.assertOwns("vehicles", vehicle_id);
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+  const supabase = await createClient();
+
   const label = String(formData.get("label") || "").trim() || null;
   const start_date = String(formData.get("start_date") || "").trim();
   const endRaw = String(formData.get("end_date") || "").trim();
@@ -39,18 +53,8 @@ export async function createPriceRule(
     adjust_value = numberToCents(price);
   }
 
-  if (vehicle_id) {
-    const { data: v } = await supabase
-      .from("vehicles")
-      .select("id")
-      .eq("id", vehicle_id)
-      .eq("business_id", business.id)
-      .maybeSingle();
-    if (!v) return { error: "That car was not found." };
-  }
-
   const { error } = await supabase.from("price_rules").insert({
-    business_id: business.id,
+    business_id: ctx.businessId,
     vehicle_id,
     label,
     start_date,
@@ -58,7 +62,10 @@ export async function createPriceRule(
     adjust_type,
     adjust_value,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[pricing] create failed:", error.code);
+    return { error: (await getT())(FAILED) };
+  }
 
   revalidatePath("/pricing");
   revalidatePath("/rentals/new");
@@ -66,12 +73,11 @@ export async function createPriceRule(
 }
 
 export async function deletePriceRule(formData: FormData) {
-  await requireBusiness();
-  const supabase = await createClient();
   const id = String(formData.get("id") || "");
-  if (!id) return;
-  // RLS limits this to the caller's own rules.
-  await supabase.from("price_rules").delete().eq("id", id);
+  const ctx = await authorizeOrRedirect("marketing", "/pricing", { action: "deletePriceRule" });
+  await ownsOrRedirect(ctx, "price_rules", id, "/pricing");
+  const supabase = await createClient();
+  await supabase.from("price_rules").delete().eq("id", id).eq("business_id", ctx.businessId);
   revalidatePath("/pricing");
   revalidatePath("/rentals/new");
 }

@@ -12,7 +12,8 @@
 // test oracle. Also flags authorizeOrRedirect() inside a try block (a
 // try/catch can swallow Next's redirect).
 //
-// Mode: REPORT-ONLY until the end of SEC-02 phase E (always exits 0, even if the
+// Mode: CI runs it with --strict since the end of SEC-02 phase E (blocking).
+// Without --strict it is report-only (always exits 0, even if the
 // script itself fails — it then prints a warning). `--strict` (or
 // AUTHZ_GUARD_STRICT=1) exits 1 on any finding or internal error; phase E turns
 // that on in CI.

@@ -168,10 +168,10 @@
         "note": "master key; writes pinned to ctx.userId + ctx.businessId"
       }
     },
-    "src/app/(app)/rentals/[id]/edit/page.tsx": {
+    "src/app/(app)/rentals/[id]/edit/actions.ts": {
       "updateRentalAction": {
         "guard": "rentals",
-        "note": "+ pricing.override interim (§4.3); assertOwns rental/vehicle/client (F-2)"
+        "note": "moved from edit/page.tsx (SEC-02 E) for testing; assertOwns rental/vehicle/client (F-2); money fields: rate/typed total → pricing.override, deposit up → payments.record, deposit down → payments.refund (QA-D-3); E2 replaces the price refusal with standard price + reason (§4.3)"
       }
     },
     "src/app/(app)/rentals/[id]/handover/actions.ts": {
@@ -394,7 +394,7 @@
         "exempt": "pre-login; rate-limited"
       },
       "updatePassword": {
-        "guard": "self"
+        "exempt": "password-reset link flow: auth step on the caller's OWN session only (supabase.auth, no business data, rate-limited); authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
       },
       "trustCurrentDevice": {
         "remove": "F-1: must not be a Server Action; move to src/lib/device-trust.ts (phase B)"
@@ -436,15 +436,15 @@
     },
     "src/app/verify-2fa/actions.ts": {
       "verifyTwoFactor": {
-        "guard": "self"
+        "exempt": "login 2-step check: auth step on the caller's OWN session only (supabase.auth, no business data, rate-limited); authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
       }
     },
     "src/app/verify-device/actions.ts": {
       "sendDeviceCode": {
-        "guard": "self"
+        "exempt": "new-device check: auth step on the caller's OWN session only (supabase.auth, no business data, rate-limited); authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
       },
       "verifyDeviceCode": {
-        "guard": "self"
+        "exempt": "new-device check: auth step on the caller's OWN session only (supabase.auth, no business data, rate-limited); authorize('self') would add business/membership reads that can lock a user out of signing in on a transient error or an ambiguous membership (SEC-02 E decision, Backend)"
       }
     }
   }

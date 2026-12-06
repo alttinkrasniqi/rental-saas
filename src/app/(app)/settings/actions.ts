@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
 import { DEVICE_COOKIE, sha256hex } from "@/lib/device";
 import { logAudit } from "@/lib/audit";
 import { authorize, type AuthzContext } from "@/lib/authorize";
@@ -14,6 +13,21 @@ import { getT } from "@/lib/i18n/server";
 const FAILED = "That didn't work and nothing was changed. Please try again.";
 
 export type SettingsState = { error?: string; ok?: boolean };
+
+// SEC-02 E (plan §4.5 row 25): the device and two-step actions act only on the
+// signed-in user's OWN account → authorize("self") (re-reads the current user;
+// no business needed). Every query is pinned to that user id. They move to
+// Profile in SEC-07.
+async function selfOrError(action: string): Promise<{ userId: string } | { error: string }> {
+  try {
+    const me = await authorize("self", { action });
+    return { userId: me.userId };
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+}
 
 export type TrustedDevice = {
   id: string;
@@ -26,12 +40,14 @@ export type TrustedDevice = {
 // Lists the signed-in user's trusted devices, newest first, marking the one
 // in use right now. Returns [] if the table doesn't exist yet.
 export async function getTrustedDevices(): Promise<TrustedDevice[]> {
-  await requireBusiness();
+  let user: { id: string };
+  try {
+    const me = await authorize("self", { action: "getTrustedDevices" });
+    user = { id: me.userId };
+  } catch {
+    return [];
+  }
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
 
   try {
     const { data, error } = await supabase
@@ -58,12 +74,11 @@ export async function getTrustedDevices(): Promise<TrustedDevice[]> {
 // Removes one trusted device. After this, that browser must verify by email
 // again on its next navigation.
 export async function revokeDevice(id: string): Promise<SettingsState> {
-  await requireBusiness();
+  const me = await selfOrError("revokeDevice");
+  if ("error" in me) return { error: me.error };
+  const user = { id: me.userId };
+  if (typeof id !== "string" || !id) return { error: "Nuk u hoq dot pajisja." };
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Sesioni ka skaduar." };
 
   const { error } = await supabase.from("trusted_devices").delete().eq("id", id).eq("user_id", user.id);
   if (error) return { error: "Nuk u hoq dot pajisja." };
@@ -77,6 +92,11 @@ export async function revokeDevice(id: string): Promise<SettingsState> {
 export type MfaStatus = { enabled: boolean };
 
 export async function getMfaStatus(): Promise<MfaStatus> {
+  try {
+    await authorize("self", { action: "getMfaStatus" });
+  } catch {
+    return { enabled: false };
+  }
   const supabase = await createClient();
   try {
     const { data } = await supabase.auth.mfa.listFactors();
@@ -94,6 +114,8 @@ export async function enrollTwoFactor(): Promise<{
   secret?: string;
   error?: string;
 }> {
+  const me = await selfOrError("enrollTwoFactor");
+  if ("error" in me) return { error: me.error };
   const supabase = await createClient();
   // Clear any half-finished (unverified) factors so we don't pile them up.
   try {
@@ -112,18 +134,23 @@ export async function enrollTwoFactor(): Promise<{
 
 // Finish enrollment by verifying the first code from the app.
 export async function verifyEnroll(factorId: string, code: string): Promise<SettingsState> {
+  const me = await selfOrError("verifyEnroll");
+  if ("error" in me) return { error: me.error };
+  if (typeof factorId !== "string" || typeof code !== "string") return { error: "Kodi është i pasaktë. Provo përsëri." };
   const token = code.replace(/\s/g, "");
   if (token.length < 6) return { error: "Shkruaj kodin 6-shifror nga aplikacioni." };
   const supabase = await createClient();
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: token });
   if (error) return { error: "Kodi është i pasaktë. Provo përsëri." };
-  await logAudit({ action: "mfa_enabled" });
+  await logAudit({ action: "mfa_enabled", userId: me.userId });
   revalidatePath("/settings");
   return { ok: true };
 }
 
 // Turn off 2FA: remove every TOTP factor.
 export async function disableTwoFactor(): Promise<SettingsState> {
+  const me = await selfOrError("disableTwoFactor");
+  if ("error" in me) return { error: me.error };
   const supabase = await createClient();
   try {
     const { data } = await supabase.auth.mfa.listFactors();
@@ -133,18 +160,25 @@ export async function disableTwoFactor(): Promise<SettingsState> {
   } catch {
     return { error: "Nuk u çaktivizua dot. Provo përsëri." };
   }
-  await logAudit({ action: "mfa_disabled" });
+  await logAudit({ action: "mfa_disabled", userId: me.userId });
   revalidatePath("/settings");
   return { ok: true };
 }
 
 // "Log out everywhere": drop every trusted device, revoke all sessions
 // globally, clear local cookies, and bounce to the landing page.
+// The account's own data (trusted devices) is touched only after
+// authorize("self"); signing this browser out always happens, even if the check
+// is refused — logging out must never be blocked.
 export async function revokeAllDevices(): Promise<void> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: { id: string } | null = null;
+  try {
+    const me = await authorize("self", { action: "revokeAllDevices" });
+    user = { id: me.userId };
+  } catch {
+    user = null;
+  }
 
   if (user) {
     try {

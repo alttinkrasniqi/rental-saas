@@ -2,15 +2,29 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, isAuthzError, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect } from "@/lib/action-errors";
+import { getT } from "@/lib/i18n/server";
 import { numberToCents } from "@/lib/format";
 import { evalPromo } from "@/lib/promo";
 
 export type PromoState = { error?: string };
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const FAILED = "That didn't work and nothing was changed. Please try again.";
+
+// SEC-02 E (plan §4.5 row 14, PDR-0008): promo codes are managed from the
+// `marketing` section; ids must belong to the caller's business. The booking
+// form's live preview (checkPromoCode) is allowed from Rentals or Marketing.
 
 export async function createPromoCode(_prev: PromoState, formData: FormData): Promise<PromoState> {
-  const business = await requireBusiness();
+  let ctx: AuthzContext;
+  try {
+    ctx = await authorize("marketing", { action: "createPromoCode" });
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
   const supabase = await createClient();
 
   const code = String(formData.get("code") || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -41,7 +55,7 @@ export async function createPromoCode(_prev: PromoState, formData: FormData): Pr
   const max_uses = Number.isFinite(muRaw) && muRaw > 0 ? muRaw : null;
 
   const { error } = await supabase.from("promo_codes").insert({
-    business_id: business.id,
+    business_id: ctx.businessId,
     code,
     discount_type: type,
     discount_value,
@@ -52,7 +66,8 @@ export async function createPromoCode(_prev: PromoState, formData: FormData): Pr
   });
   if (error) {
     if ((error as any).code === "23505" || /duplicate|unique/i.test(error.message)) return { error: "That code already exists." };
-    return { error: error.message };
+    console.error("[promo] create failed:", (error as any).code);
+    return { error: (await getT())(FAILED) };
   }
 
   revalidatePath("/marketing");
@@ -60,21 +75,21 @@ export async function createPromoCode(_prev: PromoState, formData: FormData): Pr
 }
 
 export async function deletePromoCode(formData: FormData) {
-  await requireBusiness();
-  const supabase = await createClient();
   const id = String(formData.get("id") || "");
-  if (!id) return;
-  await supabase.from("promo_codes").delete().eq("id", id);
+  const ctx = await authorizeOrRedirect("marketing", "/marketing", { action: "deletePromoCode" });
+  await ownsOrRedirect(ctx, "promo_codes", id, "/marketing");
+  const supabase = await createClient();
+  await supabase.from("promo_codes").delete().eq("id", id).eq("business_id", ctx.businessId);
   revalidatePath("/marketing");
 }
 
 export async function togglePromoCode(formData: FormData) {
-  await requireBusiness();
-  const supabase = await createClient();
   const id = String(formData.get("id") || "");
+  const ctx = await authorizeOrRedirect("marketing", "/marketing", { action: "togglePromoCode" });
+  await ownsOrRedirect(ctx, "promo_codes", id, "/marketing");
+  const supabase = await createClient();
   const active = String(formData.get("active") || "") === "true";
-  if (!id) return;
-  await supabase.from("promo_codes").update({ active: !active }).eq("id", id);
+  await supabase.from("promo_codes").update({ active: !active }).eq("id", id).eq("business_id", ctx.businessId);
   revalidatePath("/marketing");
 }
 
@@ -90,13 +105,21 @@ export type PromoResult = {
 };
 
 export async function checkPromoCode(codeRaw: string, totalCents: number): Promise<PromoResult> {
+  // Read helper: a refusal returns a neutral "not valid" result with the reason.
+  let ctx: AuthzContext;
   try {
-    await requireBusiness();
+    ctx = await authorize(["rentals", "marketing"], { action: "checkPromoCode" });
+  } catch (e) {
+    if (!isAuthzError(e)) return { ok: false, error: "Something went wrong." };
+    return { ok: false, error: (await actionErrorMessage(e)) ?? "Something went wrong." };
+  }
+  try {
     const supabase = await createClient();
-    const code = (codeRaw || "").trim().toUpperCase();
+    const code = (typeof codeRaw === "string" ? codeRaw : "").trim().toUpperCase().slice(0, 32);
+    if (typeof totalCents !== "number" || !Number.isFinite(totalCents) || totalCents < 0) return { ok: false, error: "Something went wrong." };
     if (!code) return { ok: false, error: "Enter a code." };
     // RLS scopes this to the caller's business.
-    const { data } = await supabase.from("promo_codes").select("*").eq("code", code).maybeSingle();
+    const { data } = await supabase.from("promo_codes").select("*").eq("code", code).eq("business_id", ctx.businessId).maybeSingle();
     if (!data) return { ok: false, error: "Code not found." };
     const today = new Date().toISOString().slice(0, 10);
     const res = evalPromo(data as any, Math.round(totalCents), today);
@@ -109,7 +132,7 @@ export async function checkPromoCode(codeRaw: string, totalCents: number): Promi
       discount_value: (data as any).discount_value,
       min_total_cents: (data as any).min_total_cents ?? null,
     };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || "Something went wrong." };
+  } catch {
+    return { ok: false, error: "Something went wrong." };
   }
 }

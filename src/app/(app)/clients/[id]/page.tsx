@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ArrowLeft, Pencil, Phone, Mail, MapPin, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { getBusiness, requireBusiness } from "@/lib/business";
+import { getBusiness } from "@/lib/business";
+import { authorizeOrRedirect, ownsOrRedirect } from "@/lib/action-errors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -14,23 +15,28 @@ import { getT } from "@/lib/i18n/server";
 
 // Soft-delete: hide the client but KEEP their rentals and payments. The client
 // row stays so rentals/payments can still link back to it (shown as "Deleted").
+// SEC-02 E (plan §4.5 row 5): archive / restore is owner or manager by role
+// (fixed, never grantable); the client id must belong to the caller's business.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function softDeleteClientAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
-  if (!id) return;
-  const business = await requireBusiness();
+  const back = UUID_RE.test(id) ? `/clients/${id}` : "/clients";
+  const ctx = await authorizeOrRedirect("manager", back, { action: "softDeleteClientAction" });
+  await ownsOrRedirect(ctx, "clients", id, back);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("clients")
     .update({ deleted: true, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("business_id", business.id)
+    .eq("business_id", ctx.businessId)
     .select("id");
   // Error (e.g. the `deleted` column is missing) or 0 rows changed (not this
   // business's client / not allowed): never show a success toast.
   if (error || !data || data.length === 0) {
     if (error) console.error("[clients] soft-delete failed:", error.code);
-    redirect(`/clients/${id}?toast=failed`);
+    redirect(`${back}?toast=failed`);
   }
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
@@ -40,18 +46,19 @@ async function softDeleteClientAction(formData: FormData) {
 async function restoreClientAction(formData: FormData) {
   "use server";
   const id = String(formData.get("id") || "");
-  if (!id) return;
-  const business = await requireBusiness();
+  const back = UUID_RE.test(id) ? `/clients/${id}` : "/clients";
+  const ctx = await authorizeOrRedirect("manager", back, { action: "restoreClientAction" });
+  await ownsOrRedirect(ctx, "clients", id, back);
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("clients")
     .update({ deleted: false, updated_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("business_id", business.id)
+    .eq("business_id", ctx.businessId)
     .select("id");
   if (error || !data || data.length === 0) {
     if (error) console.error("[clients] restore failed:", error.code);
-    redirect(`/clients/${id}?toast=failed`);
+    redirect(`${back}?toast=failed`);
   }
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);

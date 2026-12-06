@@ -2,15 +2,32 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { requireBusiness } from "@/lib/business";
+import { authorize, type AuthzContext } from "@/lib/authorize";
+import { actionErrorMessage } from "@/lib/action-errors";
+import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
 
-// SECURITY: these back the Approve / Decline buttons. They run ONLY for the
-// signed-in business owner and use the RLS-scoped client, so the database
-// itself refuses any row that doesn't belong to the caller's business. We also
-// restrict them to online requests so a crafted call can never delete or flip a
-// normal manual rental.
+// SECURITY (SEC-02 E, PDR-0008): these back the Approve / Decline buttons and
+// need the `requests.decide` switch (owner, manager and agent by default; the
+// owner can switch it off per person). The request id must belong to the
+// caller's business (assertOwns), and both are restricted to online requests so
+// a crafted call can never delete or flip a normal manual rental. (Known issue
+// #43: the old comment said "owner only", which was never true.)
+
+const FAILED = "That didn't work and nothing was changed. Please try again.";
+
+async function guard(action: string, id: string): Promise<{ ctx: AuthzContext } | { error: string }> {
+  try {
+    const ctx = await authorize("requests.decide", { action });
+    await ctx.assertOwns("rentals", id);
+    return { ctx };
+  } catch (e) {
+    const error = await actionErrorMessage(e);
+    if (error) return { error };
+    throw e;
+  }
+}
 
 function refresh() {
   revalidatePath("/requests");
@@ -22,17 +39,22 @@ function refresh() {
 
 // Approve: confirm the online booking (it becomes a normal rental).
 export async function approveRequest(id: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await guard("approveRequest", id);
+  if ("error" in g) return { ok: false, error: g.error };
+  const business = g.ctx.business;
   try {
-    if (!id) return { ok: false, error: "Missing request." };
-    const business = await requireBusiness();
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from("rentals")
       .update({ approved: true })
       .eq("id", id)
       .eq("business_id", business.id)
-      .eq("source", "online");
-    if (error) return { ok: false, error: error.message };
+      .eq("source", "online")
+      .select("id");
+    if (error || !Array.isArray(changed) || changed.length !== 1) {
+      if (error) console.error("[requests] approve failed:", error.code);
+      return { ok: false, error: (await getT())(FAILED) };
+    }
 
     // Best-effort confirmation email to the client.
     try {
@@ -63,30 +85,46 @@ export async function approveRequest(id: string): Promise<{ ok: boolean; error?:
 
     refresh();
     return { ok: true };
-  } catch (e: any) {
-    if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
-    return { ok: false, error: e?.message || "Failed." };
+  } catch (e) {
+    console.error("[requests] failed:", e instanceof Error ? e.name : typeof e);
+    return { ok: false, error: (await getT())(FAILED) };
   }
 }
 
 // Decline: permanently delete the online request so it does NOT linger in Rentals.
 // Guarded to source = 'online' so it can never remove a confirmed manual rental.
+const DECLINE_NOT_PENDING =
+  "This booking is already approved or has payments. Cancel it from the booking page instead.";
+
 export async function declineRequest(id: string): Promise<{ ok: boolean; error?: string }> {
+  const g = await guard("declineRequest", id);
+  if ("error" in g) return { ok: false, error: g.error };
+  const business = g.ctx.business;
   try {
-    if (!id) return { ok: false, error: "Missing request." };
-    const business = await requireBusiness();
     const supabase = await createClient();
-    const { error } = await supabase
+    // DAT-01 (S5) turns this into "cancelled, kept"; unchanged here.
+    const { data: removed, error } = await supabase
       .from("rentals")
       .delete()
       .eq("id", id)
       .eq("business_id", business.id)
-      .eq("source", "online");
-    if (error) return { ok: false, error: error.message };
+      .eq("source", "online")
+      // QA-E-4: never delete an approved booking or one with money on it
+      // (payments/deposits cascade). Those go through normal cancellation.
+      .eq("approved", false)
+      .eq("paid_cents", 0)
+      .select("id");
+    if (error) {
+      console.error("[requests] decline failed:", error.code);
+      return { ok: false, error: (await getT())(FAILED) };
+    }
+    if (!Array.isArray(removed) || removed.length !== 1) {
+      return { ok: false, error: (await getT())(DECLINE_NOT_PENDING) };
+    }
     refresh();
     return { ok: true };
-  } catch (e: any) {
-    if (e?.message === "NO_BUSINESS") return { ok: false, error: "Please sign in again." };
-    return { ok: false, error: e?.message || "Failed." };
+  } catch (e) {
+    console.error("[requests] failed:", e instanceof Error ? e.name : typeof e);
+    return { ok: false, error: (await getT())(FAILED) };
   }
 }

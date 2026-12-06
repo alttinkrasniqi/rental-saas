@@ -1,5 +1,5 @@
 # FND-02 phase 1 quality gate — ADR-0008, docs/engineering/plans/M1-step2-plan.md §3.4.
-# Blocking: repository guard, unit tests, and (when present) the authorize / no-financial-delete guards.
+# Blocking: repository guard, unit tests, the authorize() guard (strict since SEC-02 E) and (when present) the no-financial-delete guard.
 # Report-only for now: typecheck, lint, build (they become blocking per ADR-0008 / QA-02).
 # No secrets of any kind are used here; the build gets placeholder public values only.
 # After install, every step runs even if an earlier one failed, so one red check does not hide the others.
@@ -47,18 +47,14 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test
 
-      # 7. Optional guards owned by other streams (S3 / S5). Blocking when the script exists;
-      #    strictness is decided inside each script.
-      #    SEC-02: check-authorize.mjs is REPORT-ONLY until the end of SEC-02 phase E
-      #    (exits 0, writes a coverage table to the job summary); phase E adds --strict.
-      - name: Guard — authorize() in every Server Action (report-only until SEC-02 phase E)
+      # 7. Guards owned by other streams (S3 / S5).
+      #    SEC-02 (end of phase E): check-authorize.mjs is BLOCKING (--strict). Every exported
+      #    Server Action / (app) route handler must call authorize()/authorizeOrRedirect() with
+      #    the capability in scripts/authz-expected.json, or be listed there as exempt with a
+      #    reason (public /s/ flow, sign-in steps). A new unguarded action fails the build.
+      - name: Guard — authorize() in every Server Action (blocking)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          if [ -f scripts/check-authorize.mjs ]; then
-            node scripts/check-authorize.mjs
-          else
-            echo "scripts/check-authorize.mjs not present yet - skipped"
-          fi
+        run: node scripts/check-authorize.mjs --strict
 
       - name: Guard — no deletes of financial history (if present)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
