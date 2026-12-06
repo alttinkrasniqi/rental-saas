@@ -39,7 +39,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPECTED_DIR: supabase/checks/expected/2026-12-05
+  EXPECTED_DIR: supabase/checks/expected/2026-12-06
   LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
 jobs:

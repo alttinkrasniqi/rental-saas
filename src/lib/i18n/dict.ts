@@ -1332,4 +1332,22 @@ export const SQ: Record<string, string> = {
   "Typed price (ignored)": "Çmimi i shkruar (u injorua)",
   "{count} price change in the last 7 days — see the reasons.": "{count} ndryshim çmimi në 7 ditët e fundit — shih arsyet.",
   "{count} price changes in the last 7 days — see the reasons.": "{count} ndryshime çmimi në 7 ditët e fundit — shih arsyet.",
+  // DAT-01 2b — void expenses and fines instead of deleting them (ADR-0006)
+  "Void": "Anulo",
+  "Voided": "Anuluar",
+  "Void expense": "Anulo shpenzimin",
+  "Void fine": "Anulo gjobën",
+  "Reason for voiding": "Arsyeja e anulimit",
+  "Void reason": "Arsyeja e anulimit",
+  "e.g. entered twice by mistake": "p.sh. u regjistrua dy herë gabimisht",
+  "Nothing is deleted — it stays in your records as voided and no longer counts in totals.":
+    "Nuk fshihet asgjë — mbetet në evidencë me shënimin „Anuluar” dhe nuk llogaritet më në totale.",
+  "Void this expense? It stays in your records as voided and no longer counts in totals.":
+    "Ta anulosh këtë shpenzim? Mbetet në evidencë si i anuluar dhe nuk llogaritet më në totale.",
+  "Void this fine? It stays in your records as voided and no longer counts in totals.":
+    "Ta anulosh këtë gjobë? Mbetet në evidencë si e anuluar dhe nuk llogaritet më në totale.",
+  "Voided — it no longer counts in totals": "U anulua — nuk llogaritet më në totale",
+  "Write a short reason for voiding (up to 500 characters). Nothing was changed.":
+    "Shkruaj shkurt arsyen e anulimit (deri në 500 shkronja). Nuk u ndryshua asgjë.",
+  "This was already voided. Nothing was changed.": "Kjo është anuluar tashmë. Nuk u ndryshua asgjë.",
 };

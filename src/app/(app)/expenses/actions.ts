@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
 import { logAudit } from "@/lib/audit";
 import { cleanText, parseAmountCents, parseIsoDate } from "@/lib/money-rules";
+import { parseReason } from "@/lib/void";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./constants";
 
 const CAT_VALUES = EXPENSE_CATEGORIES.map((c) => c.value);
@@ -62,27 +63,32 @@ export async function addExpense(formData: FormData) {
   redirect("/expenses?toast=created");
 }
 
-// Hard delete — kept as-is for now but OWNER ONLY (SEC-02 D). ADR-0006 / DAT-01
-// 2b replaces it with "Void" (finance.write, reason required).
-export async function deleteExpense(formData: FormData) {
-  const ctx = await authorizeOrRedirect("owner", BACK, { action: "deleteExpense" });
+// DAT-01 2b (ADR-0006): an expense is never deleted — it is voided. The row
+// stays (with who/when/why) and drops out of every total; the export keeps it.
+// finance.write (owner/manager by default), own business, reason required
+// (trimmed, ≤ 500). Already voided → nothing changes.
+export async function voidExpense(formData: FormData) {
+  const ctx = await authorizeOrRedirect("finance.write", BACK, { action: "voidExpense" });
   const id = String(formData.get("id") || "");
   await ownsOrRedirect(ctx, "expenses", id, BACK);
+  const reason = parseReason(formData.get("reason"));
+  if (!reason.ok) redirect(withToast(BACK, "void_reason"));
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("expenses")
-    .delete()
+    .update({ voided_at: new Date().toISOString(), voided_by: ctx.userId, void_reason: reason.reason })
     .eq("id", id)
     .eq("business_id", ctx.businessId)
-    .select("id, amount_cents, category, expense_date");
-  if (error || !Array.isArray(data) || data.length !== 1) redirect(withToast(BACK, "failed"));
-  const gone = data[0] as any;
-  await logAudit({
-    action: "expense_deleted",
-    entity: "expense",
-    entityId: id,
-    ctx,
-    metadata: { amount_cents: gone?.amount_cents ?? null, category: gone?.category ?? null, expense_date: gone?.expense_date ?? null },
-  });
+    .is("voided_at", null)
+    .select("id");
+  if (error) {
+    console.error("[expenses] void failed:", error.code ?? "unknown");
+    redirect(withToast(BACK, "failed"));
+  }
+  if (!Array.isArray(data) || data.length !== 1) redirect(withToast(BACK, "already_voided"));
+  await logAudit({ action: "expense_voided", entity: "expense", entityId: id, ctx, metadata: { reason: reason.reason } });
   revalidatePath("/expenses");
+  revalidatePath("/reports/pnl");
+  revalidatePath("/dashboard");
+  redirect(withToast(BACK, "voided"));
 }

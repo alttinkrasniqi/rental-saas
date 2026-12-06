@@ -46,6 +46,12 @@ const LABELS: Record<string, string> = {
   // DAT-01 2a — cancelled, kept (the reason is stored in the row metadata).
   rental_cancelled: "Rezervim i anuluar (me arsye)",
   request_declined: "Kërkesë online e refuzuar",
+  // DAT-01 2b — expenses/fines are voided, never deleted (reason kept in the row).
+  expense_voided: "Shpenzim i anuluar (me arsye)",
+  fine_voided: "Gjobë e anuluar (me arsye)",
+  // Older rows only — before DAT-01 2b expenses/fines could be deleted by the owner.
+  expense_deleted: "Shpenzim i fshirë",
+  fine_deleted: "Gjobë e fshirë",
   // SEC-02 C — Team changes (before → after kept in the row, PRD AC29)
   member_added: "Anëtar i ri në ekip",
   member_role_changed: "Roli i një anëtari u ndryshua",

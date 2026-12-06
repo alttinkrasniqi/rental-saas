@@ -19,11 +19,8 @@ const REPO = resolve(__dirname, "../..");
 const SCRIPT = join(REPO, "scripts", "check-no-financial-delete.mjs");
 const DEL = ["de", "lete"].join("");
 const FINANCIAL = ["rentals", "payments", "deposit_transactions", "expenses", "traffic_fines", "vehicles"];
-// Same dated exceptions as the guard (until DAT-01 2b).
-const EXCEPT: Record<string, string> = {
-  "src/app/(app)/expenses/actions.ts": "expenses",
-  "src/app/(app)/fines/actions.ts": "traffic_fines",
-};
+// Same exceptions as the guard: none since DAT-01 2b (expenses/fines are voided).
+const EXCEPT: Record<string, string> = {};
 
 function srcFiles(dir = join(REPO, "src"), out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

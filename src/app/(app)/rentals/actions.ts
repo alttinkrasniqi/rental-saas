@@ -760,9 +760,11 @@ export async function extendRental(
 // `rentals.void` (owner/manager by default) — then the refund/keep decision is
 // recorded separately. Only RESERVED/ACTIVE bookings can be cancelled.
 // DAT-01 2a (ADR-0006): cancelling is the only way to take a booking out —
-// the row, its payments and deposit movements are kept. A reason is required;
-// until DAT-01 2b adds columns it is kept in the `rental_cancelled` activity-log
-// metadata (free text the person typed; no other personal data is added).
+// the row, its payments and deposit movements are kept. A reason is required.
+// DAT-01 2b: the reason, who and when are stored on the rental itself
+// (cancel_reason / cancelled_by / cancelled_at, migration 202612061200) and
+// still in the `rental_cancelled` activity-log metadata (free text the person
+// typed; no other personal data is added).
 export async function cancelRental(formData: FormData) {
   const rentalId = String(formData.get("id") || "");
   const back = rentalBack(rentalId);
@@ -803,9 +805,10 @@ export async function cancelRental(formData: FormData) {
     if (refused) redirect(withToast(back, refused));
   }
 
+  const now = new Date().toISOString();
   const upd = await supabase
     .from("rentals")
-    .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
+    .update({ status: "CANCELLED", updated_at: now, cancel_reason: reason, cancelled_by: ctx.userId, cancelled_at: now })
     .eq("id", rentalId)
     .eq("business_id", ctx.businessId)
     .in("status", [...CANCELLABLE_STATUSES])

@@ -1,0 +1,51 @@
+schema_name,table_name,policy_name,permissive,roles,command,using_expr,check_expr
+public,audit_log,members_read_audit,PERMISSIVE,authenticated,SELECT,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),-
+public,audit_log,own audit select,PERMISSIVE,public,SELECT,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),-
+public,business_memberships,members_read_team,PERMISSIVE,authenticated,SELECT,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),-
+public,businesses,members_read_business,PERMISSIVE,authenticated,SELECT,(id IN ( SELECT my_business_ids() AS my_business_ids)),-
+public,businesses,own businesses,PERMISSIVE,public,ALL,(owner_id = auth.uid()),(owner_id = auth.uid())
+public,clients,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,clients,own clients,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,deposit_transactions,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,deposit_transactions,own deposit_transactions,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,email_log,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,email_log,own email_log,PERMISSIVE,public,SELECT,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),-
+public,expenses,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,expenses,own expenses,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,leads,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,leads,own leads,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,login_locations,own locations insert,PERMISSIVE,public,INSERT,-,(user_id = auth.uid())
+public,login_locations,own locations select,PERMISSIVE,public,SELECT,(user_id = auth.uid()),-
+public,login_locations,own locations update,PERMISSIVE,public,UPDATE,(user_id = auth.uid()),(user_id = auth.uid())
+public,maintenance_blocks,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,maintenance_blocks,own maintenance_blocks,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,payments,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,payments,own payments,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,price_rules,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,price_rules,own price_rules,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,promo_codes,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,promo_codes,own promo_codes,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,rental_conditions,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,rental_conditions,own rental_conditions,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,rental_extras,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,rental_extras,own rental_extras,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,rentals,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,rentals,own rentals,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,reviews,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,reviews,own reviews,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,role_permissions,role_perms_read,PERMISSIVE,public,SELECT,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),-
+public,site_settings,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,site_settings,own site_settings,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,traffic_fines,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,traffic_fines,own traffic_fines,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+public,trusted_devices,own devices delete,PERMISSIVE,public,DELETE,(user_id = auth.uid()),-
+public,trusted_devices,own devices insert,PERMISSIVE,public,INSERT,-,(user_id = auth.uid())
+public,trusted_devices,own devices select,PERMISSIVE,public,SELECT,(user_id = auth.uid()),-
+public,vehicles,members_access,PERMISSIVE,authenticated,ALL,(business_id IN ( SELECT my_business_ids() AS my_business_ids)),(business_id IN ( SELECT my_business_ids() AS my_business_ids))
+public,vehicles,own vehicles,PERMISSIVE,public,ALL,(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid()))),(business_id IN ( SELECT businesses.id FROM businesses WHERE (businesses.owner_id = auth.uid())))
+storage,objects,avatars_delete,PERMISSIVE,authenticated,DELETE,((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),-
+storage,objects,avatars_insert,PERMISSIVE,authenticated,INSERT,-,((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))
+storage,objects,avatars_read,PERMISSIVE,public,SELECT,(bucket_id = 'avatars'::text),-
+storage,objects,avatars_update,PERMISSIVE,authenticated,UPDATE,((bucket_id = 'avatars'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)),-
+storage,objects,public read site,PERMISSIVE,public,SELECT,(bucket_id = 'site'::text),-
+~END F4,-,-,-,-,-,rows=49,-

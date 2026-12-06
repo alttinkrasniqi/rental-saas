@@ -9,6 +9,7 @@ import { resolveRange, type RangePreset } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
 import type { Vehicle } from "@/lib/types";
+import { withoutVoided } from "@/lib/void";
 import { StatTile } from "../report-ui";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +31,14 @@ export default async function PnlReportPage(
   const [{ data: vData }, { data: payData }, { data: expData }] = await Promise.all([
     supabase.from("vehicles").select("id, make, model, plate, archived").order("make", { ascending: true }),
     supabase.from("payments").select("amount_cents, paid_at, rental:rentals(vehicle_id)"),
-    supabase.from("expenses").select("amount_cents, expense_date, vehicle_id"),
+    // "*" (not a column list) so the page also renders before the DAT-01 2b
+    // migration adds voided_at; voided expenses are left out below.
+    supabase.from("expenses").select("*"),
   ]);
 
   const vehicles = (vData ?? []).filter((v: any) => !v.archived) as Vehicle[];
   const payments = ((payData ?? []) as any[]).filter((p) => isWithinInterval(toDate(p.paid_at), itv));
-  const expenses = ((expData ?? []) as any[]).filter((e) => e.expense_date && isWithinInterval(toDate(e.expense_date), itv));
+  const expenses = withoutVoided((expData ?? []) as any[]).filter((e) => e.expense_date && isWithinInterval(toDate(e.expense_date), itv));
 
   // Revenue per vehicle (cash-basis). Costs per vehicle from tied expenses.
   const rev = new Map<string, number>();

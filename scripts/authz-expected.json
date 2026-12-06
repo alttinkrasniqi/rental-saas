@@ -78,9 +78,9 @@
       "addExpense": {
         "guard": "finance.write"
       },
-      "deleteExpense": {
-        "guard": "owner",
-        "note": "replaced by voidExpense (finance.write) in DAT-01 2b"
+      "voidExpense": {
+        "guard": "finance.write",
+        "note": "DAT-01 2b: void instead of delete (reason required)"
       }
     },
     "src/app/(app)/export/route.ts": {
@@ -96,9 +96,9 @@
       "setFineStatus": {
         "guard": "finance.write"
       },
-      "deleteFine": {
-        "guard": "owner",
-        "note": "replaced by voidFine (finance.write) in DAT-01 2b"
+      "voidFine": {
+        "guard": "finance.write",
+        "note": "DAT-01 2b: void instead of delete (reason required)"
       }
     },
     "src/app/(app)/invoices/actions.ts": {

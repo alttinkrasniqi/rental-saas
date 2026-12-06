@@ -618,12 +618,12 @@ describe("QA DAT-01 2a decline", () => {
     expect(await requests.declineRequest(REQ, "b".repeat(900))).toEqual({ ok: true });
     expect(audits("request_declined")[1].metadata.reason).toHaveLength(500);
   });
-  it("decline writes only status/updated_at on the request row (no other column touched, no delete)", async () => {
+  it("decline writes status/updated_at + the 2b cancel columns only (no other column touched, no delete)", async () => {
     const before = { ...req() };
     expect((await requests.declineRequest(REQ)).ok).toBe(true);
     const after = req();
     const changed = Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify((before as any)[k])).sort();
-    expect(changed).toEqual(["status", "updated_at"]);
+    expect(changed).toEqual(["cancel_reason", "cancelled_at", "cancelled_by", "status", "updated_at"]);
     expect(db.deletes).toEqual([]);
   });
   it("a declined request no longer blocks its car", async () => {
