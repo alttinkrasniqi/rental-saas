@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Car } from "lucide-react";
 import { CarsList } from "./cars-list";
 import type { Vehicle } from "@/lib/types";
-import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
+import { calculatedStatuses, localDay } from "@/lib/availability";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 
@@ -19,22 +19,27 @@ export default async function CarsPage(props: { searchParams: Promise<{ status?:
   const supabase = await createClient();
   const initialStatus = CAR_STATUSES.includes(searchParams.status || "") ? (searchParams.status as any) : undefined;
 
-  const [{ data: vData }, { data: rData }] = await Promise.all([
+  const now = new Date();
+  const today = localDay(now);
+  const [{ data: vData }, { data: rData }, { data: bData }] = await Promise.all([
     supabase.from("vehicles").select("*").eq("archived", false).order("make", { ascending: true }),
     supabase
       .from("rentals")
-      .select("vehicle_id, status, pickup_at, return_at, open_ended")
+      .select("vehicle_id, status, pickup_at, return_at, open_ended, handed_over_at")
       .in("status", ["ACTIVE", "RESERVED"]),
+    // VEH-00a: a maintenance block covering today shows the car as Maintenance.
+    supabase
+      .from("maintenance_blocks")
+      .select("vehicle_id, start_date, end_date")
+      .lte("start_date", today)
+      .gte("end_date", today),
   ]);
 
-  let vehicles = (vData ?? []) as Vehicle[];
-  const rentals = rData ?? [];
-  const outNow = carsOutNow(rentals);
-  const reservedSoon = carsReservedSoon(rentals, outNow);
-
-  vehicles = vehicles.map((v: any) => ({
+  // ADR-0005: the badge is calculated (rentals + maintenance blocks), never the stored value.
+  const statuses = calculatedStatuses((vData ?? []) as Vehicle[], rData ?? [], bData ?? [], now);
+  const vehicles = ((vData ?? []) as Vehicle[]).map((v: any) => ({
     ...v,
-    status: liveVehicleStatus(v.status, v.id, outNow, reservedSoon),
+    status: statuses.get(v.id) ?? "AVAILABLE",
   })) as Vehicle[];
 
   return (

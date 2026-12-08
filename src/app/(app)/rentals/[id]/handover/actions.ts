@@ -39,13 +39,8 @@ export async function completeHandover(formData: FormData) {
   const upd = await supabase.from("rentals").update(patch).eq("id", rentalId).eq("business_id", ctx.businessId).select("id");
   if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
 
-  if (rental.vehicle_id) {
-    await supabase
-      .from("vehicles")
-      .update({ status: "RENTED", updated_at: nowIso })
-      .eq("id", rental.vehicle_id)
-      .eq("business_id", ctx.businessId);
-  }
+  // VEH-00a (ADR-0005): no `vehicles.status` write — an open rental whose
+  // pickup has arrived already shows the car as Rented (src/lib/availability.ts).
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/rentals");

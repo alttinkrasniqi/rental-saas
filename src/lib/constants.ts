@@ -39,6 +39,15 @@ export const VEHICLE_STATUSES: VehicleStatus[] = [
   "UNAVAILABLE",
 ];
 
+// ADR-0005 (VEH-00a): what a person may set on a car by hand (car page, car
+// form). "AVAILABLE" means "no manual hold" — the badge is then calculated from
+// the bookings, so it is labelled "Automatic". Rented / Reserved can't be set.
+export const MANUAL_STATUS_OPTIONS: { value: "AVAILABLE" | "MAINTENANCE" | "UNAVAILABLE"; label: string }[] = [
+  { value: "AVAILABLE", label: "Automatic (from bookings)" },
+  { value: "MAINTENANCE", label: "Maintenance" },
+  { value: "UNAVAILABLE", label: "Unavailable" },
+];
+
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: "CASH", label: "Cash" },
   { value: "CARD", label: "Card" },

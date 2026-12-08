@@ -10,12 +10,13 @@ import { parseIsoDate } from "@/lib/money-rules";
 import { parseExtrasField } from "@/lib/extras";
 import { normalizePromoCode } from "@/lib/rental-price";
 import { quoteRental } from "@/lib/rental-price.server";
+import { maintenanceBlocksFor } from "@/lib/rental-guards.server";
 
 export type BookingState = {
   ok?: boolean;
   error?: string;
   /** Key in ./i18n.ts for errors the site shows in the visitor's language (falls back to `error`). */
-  errorKey?: "priceUnavailable" | "extrasChanged";
+  errorKey?: "priceUnavailable" | "extrasChanged" | "carNotAvailableDates";
   waPhone?: string;
   waText?: string;
   carName?: string;
@@ -92,6 +93,16 @@ export async function createOnlineReservation(
     return { error: JUST_BOOKED };
   }
 
+  // VEH-00a (#41, ADR-0005): maintenance blocks are checked here too, on the
+  // local days the customer picked (Europe/Tirane). Fails closed on a read error.
+  const maint = await maintenanceBlocksFor(admin, biz.id, vehicleId, fromDate, toDate);
+  if (maint.blocked) {
+    return {
+      error: "Sorry — that car isn't available on those dates. Please pick other dates or another car.",
+      errorKey: "carNotAvailableDates",
+    };
+  }
+
   // PRC-00 (M1-step3-plan §4.2): the price is worked out here, by the same
   // calculation as the back office (car day/week/month prices + the price rule
   // on the pickup day + discount code + extras from this business's catalog).
@@ -165,10 +176,8 @@ export async function createOnlineReservation(
       .eq("business_id", biz.id);
   }
 
-  await admin
-    .from("vehicles")
-    .update({ status: status === "ACTIVE" ? "RENTED" : "RESERVED" })
-    .eq("id", vehicleId);
+  // VEH-00a (ADR-0005): an anonymous request no longer writes the car's status
+  // (it could mark a car RENTED or leave it RESERVED after a decline, #29).
 
   const carName = `${veh.make} ${veh.model}`;
 

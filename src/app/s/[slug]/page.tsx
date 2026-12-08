@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { BookingApp } from "./booking-app";
 import { mergeSettings } from "@/lib/site";
 import { sanitizePriceRules } from "@/lib/rental-price";
+import { addDays, localDay } from "@/lib/availability";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
   const biz = await getBusinessBySlug(params.slug);
   if (!biz?.id) notFound();
 
-  const [{ data: v }, { data: r }, { data: st }, { data: pr }] = await Promise.all([
+  const today = localDay(new Date());
+  const [{ data: v }, { data: r }, { data: st }, { data: pr }, { data: mb }] = await Promise.all([
     admin
       .from("vehicles")
       .select(
@@ -44,6 +46,14 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
       .from("price_rules")
       .select("vehicle_id, start_date, end_date, adjust_type, adjust_value")
       .eq("business_id", biz.id),
+    // VEH-00a: maintenance blocks that are not over yet, so their days show as
+    // taken (the request is refused on the server anyway). Only the car and the
+    // days reach the page — never the reason.
+    admin
+      .from("maintenance_blocks")
+      .select("vehicle_id, start_date, end_date")
+      .eq("business_id", biz.id)
+      .gte("end_date", today),
   ]);
 
   // NOTE: plate is intentionally NOT selected — it must not reach the public page.
@@ -51,16 +61,30 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
     ...c,
     photos: Array.isArray(c.photos) ? c.photos : [],
   }));
-  const bookings = (r ?? []).map((b: any) => ({
-    vehicle_id: b.vehicle_id,
-    pickup_at: b.pickup_at,
-    return_at: b.return_at,
-  }));
+  // QA-VEH00a-3: only rows for cars shown on this page reach the browser (no
+  // ids or dates of archived cars). `shownCarIds` is also used for price rules.
+  const shownCarIds = new Set(cars.map((c: any) => String(c.id)));
+  const bookings = [
+    ...(r ?? []).filter((b: any) => shownCarIds.has(String(b.vehicle_id))).map((b: any) => ({
+      vehicle_id: b.vehicle_id,
+      pickup_at: b.pickup_at,
+      return_at: b.return_at,
+    })),
+    // A block covers whole local days, start..end inclusive: shown as taken from
+    // the start of its first day to the start of the day after its last day
+    // (no "Z": the visitor's browser reads it as a local day, like the picker).
+    ...(mb ?? [])
+      .filter((b: any) => shownCarIds.has(String(b.vehicle_id)) && /^\d{4}-\d{2}-\d{2}$/.test(String(b.start_date)) && /^\d{4}-\d{2}-\d{2}$/.test(String(b.end_date)))
+      .map((b: any) => ({
+        vehicle_id: b.vehicle_id,
+        pickup_at: `${b.start_date}T00:00:00`,
+        return_at: `${addDays(String(b.end_date), 1)}T00:00:00`,
+      })),
+  ];
   const settings = mergeSettings(st?.data ?? {});
   // #89: only rules that can still apply (not ended) to a car shown here or to all cars,
   // so past pricing and archived cars' rules are not published. A day of slack
   // covers time-zone differences; the stored price is always computed on the server.
-  const shownCarIds = new Set(cars.map((c: any) => String(c.id)));
   const cutoff = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const priceRules = sanitizePriceRules(pr ?? [])
     .filter((x) => (!x.end_date || x.end_date >= cutoff) && (!x.vehicle_id || shownCarIds.has(String(x.vehicle_id))))

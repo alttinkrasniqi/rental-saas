@@ -8,6 +8,7 @@ import { actionErrorMessage } from "@/lib/action-errors";
 import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
+import { bookingDay, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 
 // SECURITY (SEC-02 E, PDR-0008): these back the Approve / Decline buttons and
 // need the `requests.decide` switch (owner, manager and agent by default; the
@@ -17,6 +18,8 @@ import { formatMoney } from "@/lib/format";
 // #43: the old comment said "owner only", which was never true.)
 
 const FAILED = "That didn't work and nothing was changed. Please try again.";
+const APPROVE_MAINTENANCE_MSG =
+  "This car is blocked for maintenance on those days. Move the maintenance or decline the request.";
 
 async function guard(action: string, id: string): Promise<{ ctx: AuthzContext } | { error: string }> {
   try {
@@ -45,6 +48,28 @@ export async function approveRequest(id: string): Promise<{ ok: boolean; error?:
   const business = g.ctx.business;
   try {
     const supabase = await createClient();
+
+    // VEH-00a (#41, ADR-0005): a maintenance block added after the request came
+    // in must stop the approval. Checked on Europe/Tirane local days.
+    const { data: req, error: readErr } = await supabase
+      .from("rentals")
+      .select("vehicle_id, pickup_at, return_at, open_ended")
+      .eq("id", id)
+      .eq("business_id", business.id)
+      .eq("source", "online")
+      .maybeSingle();
+    if (readErr || !req) {
+      if (readErr) console.error("[requests] approve read failed:", readErr.code);
+      return { ok: false, error: (await getT())(FAILED) };
+    }
+    const r0 = req as { vehicle_id: string | null; pickup_at: string; return_at: string; open_ended: boolean | null };
+    if (r0.vehicle_id) {
+      const fromDay = bookingDay(null, r0.pickup_at);
+      const toDay = r0.open_ended ? fromDay : bookingDay(null, r0.return_at);
+      const maint = await maintenanceBlocksFor(supabase, business.id, r0.vehicle_id, fromDay, toDay);
+      if (maint.blocked) return { ok: false, error: (await getT())(APPROVE_MAINTENANCE_MSG) };
+    }
+
     const { data: changed, error } = await supabase
       .from("rentals")
       .update({ approved: true })
@@ -97,6 +122,8 @@ export async function approveRequest(id: string): Promise<{ ok: boolean; error?:
 // still-pending request qualifies: online, not approved, RESERVED, nothing paid,
 // no deposit recorded (#82). Anything else updates zero rows and is refused
 // (cancel it from its page).
+// VEH-00a (#29): nothing is written to the car — its badge is calculated from
+// open rentals, so a declined request frees it automatically.
 const DECLINE_NOT_PENDING =
   "This booking is already approved or has payments. Cancel it from the booking page instead.";
 

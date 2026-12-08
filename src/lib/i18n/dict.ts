@@ -760,6 +760,12 @@ export const SQ: Record<string, string> = {
   "Change status": "Ndrysho statusin",
   "Rented / Available is set automatically from this car's rentals. Use this only to put it in or out of Maintenance.":
     "“E zënë / E lirë” caktohet automatikisht nga rezervimet e kësaj makine. Përdore këtë vetëm për ta vendosur në/jashtë Mirëmbajtjeje.",
+  // VEH-00a (ADR-0005): calculated car status
+  "Automatic (from bookings)": "Automatik (sipas rezervimeve)",
+  "Available, Reserved and Rented are worked out from this car's bookings and maintenance days. It shows Reserved only when the next booking starts today or tomorrow. Use these buttons only to take the car out of service.":
+    "“E lirë”, “E rezervuar” dhe “E zënë” llogariten vetë nga rezervimet dhe ditët e mirëmbajtjes së kësaj makine. “E rezervuar” del vetëm kur rezervimi i radhës fillon sot ose nesër. Këto butona përdori vetëm kur e nxjerr makinën nga puna.",
+  "This car is blocked for maintenance on those days. Move the maintenance or decline the request.":
+    "Kjo makinë është e bllokuar për mirëmbajtje në ato ditë. Zhvendose mirëmbajtjen ose refuzoje kërkesën.",
   "Revenue collected": "Të ardhura të mbledhura",
   "Total rental days": "Ditë qiraje gjithsej",
   "Daily price": "Çmimi ditor",

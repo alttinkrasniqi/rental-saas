@@ -20,7 +20,7 @@ import { getAppContext } from "@/lib/business";
 import { getPageCaps } from "@/lib/page-caps";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney, formatDate, formatTime, toDate, rentalDays, remainingCents, effectiveStatus } from "@/lib/format";
-import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
+import { calculatedStatuses, carsOutNow, localDay } from "@/lib/availability";
 import { kmServiceStatus } from "@/lib/maintenance";
 import { markReturned } from "../rentals/actions";
 import { getT } from "@/lib/i18n/server";
@@ -46,7 +46,7 @@ export default async function DashboardPage() {
     supabase.from("vehicles").select("*").eq("archived", false),
     supabase
       .from("rentals")
-      .select("id, vehicle_id, status, open_ended, source, created_at, pickup_at, return_at, total_cents, paid_cents, vehicle:vehicles(make, model, plate), client:clients(full_name, phone)")
+      .select("id, vehicle_id, status, open_ended, handed_over_at, source, created_at, pickup_at, return_at, total_cents, paid_cents, vehicle:vehicles(make, model, plate), client:clients(full_name, phone)")
       .neq("status", "CANCELLED"),
     supabase.from("payments").select("amount_cents, paid_at"),
     supabase.from("clients").select("id", { count: "exact", head: true }),
@@ -85,9 +85,16 @@ export default async function DashboardPage() {
   const firstStepHref = !gsDetails ? "/settings" : !gsCar ? "/cars/new" : !gsWebsite ? "/website" : !gsClient ? "/clients/new" : undefined;
 
   const openRentals = rentals.filter((r) => r.status === "ACTIVE" || r.status === "RESERVED");
+  // ADR-0005 (VEH-00a): calculated badges — rentals + today's maintenance blocks.
+  const today = localDay(now);
+  const { data: bData } = await supabase
+    .from("maintenance_blocks")
+    .select("vehicle_id, start_date, end_date")
+    .lte("start_date", today)
+    .gte("end_date", today);
   const outNow = carsOutNow(openRentals, now);
-  const reservedSoon = carsReservedSoon(openRentals, outNow, now);
-  const liveStatuses = vehicles.map((v: any) => liveVehicleStatus(v.status, v.id, outNow, reservedSoon));
+  const statusMap = calculatedStatuses(vehicles, openRentals, bData ?? [], now);
+  const liveStatuses = vehicles.map((v: any) => statusMap.get(v.id) ?? "AVAILABLE");
   const countLive = (s: string) => liveStatuses.filter((x) => x === s).length;
 
   const todayItv = { start: startOfDay(now), end: endOfDay(now) };

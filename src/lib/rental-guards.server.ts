@@ -2,34 +2,52 @@
 // actions. Server only; NOT a "use server" file (no browser entry point).
 import { logAudit } from "./audit";
 import type { PriceDecision, Money } from "./rental-price";
+import { blocksOverlapDays, localDay } from "./availability";
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Db = { from(table: string): any };
 
 /**
- * Maintenance blocks of `vehicleId` (this business) overlapping the booking
- * window, inclusive dates. Used by create, extend and — since E2 — edit (QA-E-3).
- * A read error counts as "blocked" (fail closed: never book onto an unknown block).
+ * Maintenance blocks of `vehicleId` (this business) touching the booking's
+ * local days, inclusive (`fromDay`..`toDay`, YYYY-MM-DD). VEH-00a (#41): the
+ * days are Europe/Tirane local days — the date the person typed, or
+ * `localDay()` of a stored time — never UTC slices of a timestamp. Used by
+ * create, edit, extend, the public request and approval.
+ * A read error or a malformed day counts as "blocked" (fail closed: never book
+ * onto an unknown block).
  */
 export async function maintenanceBlocksFor(
   db: Db,
   businessId: string,
   vehicleId: string,
-  pickupISO: string,
-  returnISO: string,
+  fromDay: string,
+  toDay: string,
 ): Promise<{ blocked: boolean }> {
+  if (!DAY_RE.test(fromDay) || !DAY_RE.test(toDay)) return { blocked: true };
   try {
     const { data, error } = await db
       .from("maintenance_blocks")
-      .select("id")
+      .select("id, vehicle_id, start_date, end_date")
       .eq("vehicle_id", vehicleId)
       .eq("business_id", businessId)
-      .lte("start_date", returnISO.slice(0, 10))
-      .gte("end_date", pickupISO.slice(0, 10));
-    if (error) return { blocked: true };
-    return { blocked: Array.isArray(data) && data.length > 0 };
+      .lte("start_date", toDay)
+      .gte("end_date", fromDay);
+    if (error || !Array.isArray(data)) return { blocked: true };
+    // Re-checked here (inclusive days) so the rule is the one in availability.ts.
+    return { blocked: blocksOverlapDays(data, fromDay, toDay) };
   } catch {
     return { blocked: true };
   }
+}
+
+/**
+ * The local day a booking starts/ends on: a typed `YYYY-MM-DD` wins (it is the
+ * day the person meant), otherwise the Europe/Tirane day of the stored time.
+ */
+export function bookingDay(typed: unknown, at: Date | string): string {
+  const s = typeof typed === "string" ? typed.trim() : "";
+  return DAY_RE.test(s) ? s : localDay(at);
 }
 
 /**

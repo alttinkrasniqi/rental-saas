@@ -8,6 +8,7 @@ import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect, withToast } fr
 import { getT } from "@/lib/i18n/server";
 import { numberToCents } from "@/lib/format";
 import type { VehicleStatus } from "@/lib/types";
+import { isManualCarStatus } from "@/lib/availability";
 
 export type VehicleFormState = { error?: string };
 
@@ -68,7 +69,15 @@ function parseVehicle(formData: FormData) {
 // section; every car id from the browser must belong to the caller's business.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FAILED = "That didn't work and nothing was changed. Please try again.";
-const STATUSES: readonly VehicleStatus[] = ["AVAILABLE", "RENTED", "RESERVED", "MAINTENANCE", "UNAVAILABLE"] as VehicleStatus[];
+// ADR-0005 (VEH-00a): only manual holds are stored. AVAILABLE = "no hold".
+// A stale RENTED / RESERVED sent by the car form (an old tab) means "no hold";
+// anything else is refused. setVehicleStatus refuses RENTED / RESERVED.
+const CALCULATED_ONLY: readonly string[] = ["RENTED", "RESERVED"];
+function manualStatusFromForm(raw: string): VehicleStatus | null {
+  if (isManualCarStatus(raw)) return raw;
+  if (CALCULATED_ONLY.includes(raw)) return "AVAILABLE";
+  return null;
+}
 
 async function saveFailed(where: string, error: { code?: string; message?: string } | null): Promise<VehicleFormState> {
   const t = await getT();
@@ -95,7 +104,7 @@ export async function createVehicle(
 
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
-  if (!STATUSES.includes(data.status)) data.status = "AVAILABLE";
+  data.status = manualStatusFromForm(data.status) ?? "AVAILABLE";
 
   const supabase = await createClient();
   const { error } = await supabase.from("vehicles").insert({
@@ -126,7 +135,9 @@ export async function updateVehicle(
   const data = parseVehicle(formData);
   if (!data.make || !data.model) return { error: "Make and model are required." };
   if (!data.plate) return { error: "Registration plate is required." };
-  if (!STATUSES.includes(data.status)) return saveFailed("update", null);
+  const manual = manualStatusFromForm(data.status);
+  if (!manual) return saveFailed("update", null);
+  data.status = manual;
 
   const supabase = await createClient();
   const { data: updated, error } = await supabase
@@ -148,7 +159,7 @@ export async function setVehicleStatus(id: string, status: VehicleStatus) {
   const back = typeof id === "string" && UUID_RE.test(id) ? `/cars/${id}` : "/cars";
   const ctx = await authorizeOrRedirect("cars", back, { action: "setVehicleStatus" });
   await ownsOrRedirect(ctx, "vehicles", id, back);
-  if (!STATUSES.includes(status)) redirect(withToast(back, "failed"));
+  if (!isManualCarStatus(status)) redirect(withToast(back, "failed"));
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("vehicles")

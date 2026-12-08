@@ -108,11 +108,9 @@ describe("carsReservedSoon", () => {
     expect(carsReservedSoon(rentals, new Set(), NOW).size).toBe(0);
   });
 
-  it("there is no 'soon' window: a booking a year ahead already marks the car reserved today", () => {
-    // KNOWN ISSUE #59 (product to confirm): the name says "soon" but any future
-    // open booking counts, so a car booked for next summer shows RESERVED (not AVAILABLE) now.
+  it("#59 fixed (VEH-00a): a booking a year ahead does NOT mark the car reserved today", () => {
     const rentals = [{ vehicle_id: "car-a", status: "RESERVED", pickup_at: "2027-07-10T10:00:00Z" }];
-    expect(carsReservedSoon(rentals, new Set(), NOW).has("car-a")).toBe(true);
+    expect(carsReservedSoon(rentals, new Set(), NOW).has("car-a")).toBe(false);
   });
 });
 
