@@ -64,6 +64,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # TODO(SEC-01a, PR 3.7): migration 202612081200_sec01a_has_perm.sql is not yet applied to
+  # production, so until then this comparison shows EXACTLY 5 rows "only in rebuilt" and nothing
+  # else: F3 business_memberships_user_id_idx; F5 + F6 has_perm(p_business uuid, p_perm text) and
+  # role_default_perms(p_role text). After the founder applies it and re-captures F3, F5, F6
+  # (runbook docs/engineering/runbooks/2026-12-08-SEC-01a-migration.md): new folder
+  # expected/<that date>/ = those three files + F1, F2, F4, F7 copied unchanged from 2026-12-06,
+  # then point EXPECTED_DIR at it. Never hand-edit or allow-list our own objects.
   EXPECTED_DIR: supabase/checks/expected/2026-12-06
   LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
