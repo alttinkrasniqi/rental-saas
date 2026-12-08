@@ -119,7 +119,7 @@ import { capabilityForPath, decidePath, type Tenant } from "./authz";
 import { requiredPermissionForPath } from "./permissions";
 import { countryStatusFrom, deviceRowTrusted, mfaStateFrom, readMfaState } from "./session-gates";
 import { login } from "@/app/(auth)/actions";
-import { disableTwoFactor } from "@/app/(app)/settings/actions";
+import { disableTwoFactor } from "@/app/(app)/profile/security-actions";
 
 async function go(path: string, cookie?: string): Promise<string | null> {
   const req = new NextRequest(new URL(path, "http://localhost"), cookie ? { headers: { cookie: `mr_device=${cookie}` } } : undefined);

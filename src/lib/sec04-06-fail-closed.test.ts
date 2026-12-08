@@ -124,7 +124,7 @@ import { capabilityForPath, decidePath, type Tenant } from "./authz";
 import { requiredPermissionForPath } from "./permissions";
 import { countryStatusFrom, deviceRowTrusted, mfaStateFrom, readMfaState } from "./session-gates";
 import { login } from "@/app/(auth)/actions";
-import { disableTwoFactor } from "@/app/(app)/settings/actions";
+import { disableTwoFactor } from "@/app/(app)/profile/security-actions";
 
 async function go(path: string, cookie?: string): Promise<string | null> {
   const req = new NextRequest(new URL(path, "http://localhost"), cookie ? { headers: { cookie: `mr_device=${cookie}` } } : undefined);
@@ -450,5 +450,42 @@ describe("SEC-06 /activity → owner + manager only", () => {
     db.failTables = new Set();
     db.user = null;
     expect(await openPage()).toBe("REDIRECT:/login");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PR 3.6 — SEC-07 (known issue #36): personal 2-step login + trusted devices
+// live on /profile (always open to members), not in the Settings section.
+describe("SEC-07 personal login security moved to Profile", () => {
+  it("proxy: staff without Settings opens /profile; /settings stays closed", async () => {
+    db.tables.business_memberships = [member("staff", { settings: false })];
+    expect(await go("/profile")).toBeNull();
+    expect(await go("/settings")).toBe("/dashboard");
+    db.tables.business_memberships = [member("manager", { settings: false })];
+    expect(await go("/profile")).toBeNull();
+    expect(await go("/settings")).toBe("/dashboard");
+  });
+  it("disableTwoFactor works for staff without Settings and keeps the SEC-04 rule", async () => {
+    db.tables.business_memberships = [member("staff", { settings: false })];
+    db.factors = [{ id: "f1", status: "verified" }];
+    expect(await disableTwoFactor()).toEqual({ ok: true });
+    expect(db.unenrolled).toEqual(["f1"]);
+    db.factors = [{ id: "f2", status: "verified" }];
+    db.unenrollFails = true;
+    const r = await disableTwoFactor();
+    expect(r.error).toBeTruthy();
+    expect(audit.filter((a) => a.action === "mfa_disabled")).toHaveLength(1);
+  });
+  it("Settings page no longer renders them; Profile does", async () => {
+    const { readFileSync } = await import("node:fs");
+    const settingsPage = readFileSync("src/app/(app)/settings/page.tsx", "utf8");
+    for (const s of ["TwoFactorSection", "DevicesSection", "getTrustedDevices", "getMfaStatus", "revokeAllDevices"]) {
+      expect([s, settingsPage.includes(s)]).toEqual([s, false]);
+    }
+    expect(settingsPage).toContain('href="/profile#security"');
+    const profilePage = readFileSync("src/app/(app)/profile/page.tsx", "utf8");
+    for (const s of ["<TwoFactorSection", "<TrustedDevicesSection", 'from "./security-actions"']) {
+      expect([s, profilePage.includes(s)]).toEqual([s, true]);
+    }
   });
 });

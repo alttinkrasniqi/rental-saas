@@ -162,6 +162,36 @@
         "note": "master key; writes pinned to ctx.userId + ctx.businessId"
       }
     },
+    "src/app/(app)/profile/security-actions.ts": {
+      "getTrustedDevices": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "revokeDevice": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "getMfaStatus": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "enrollTwoFactor": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "verifyEnroll": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "disableTwoFactor": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      },
+      "revokeAllDevices": {
+        "guard": "self",
+        "note": "own account only (SEC-07): queries pinned to ctx.userId; no business or section needed"
+      }
+    },
     "src/app/(app)/rentals/[id]/edit/actions.ts": {
       "updateRentalAction": {
         "guard": "rentals",
@@ -244,34 +274,6 @@
       }
     },
     "src/app/(app)/settings/actions.ts": {
-      "getTrustedDevices": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "revokeDevice": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "getMfaStatus": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "enrollTwoFactor": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "verifyEnroll": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "disableTwoFactor": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
-      "revokeAllDevices": {
-        "guard": "self",
-        "note": "own account; moves to Profile in SEC-07"
-      },
       "updateBusiness": {
         "guard": "owner"
       }
