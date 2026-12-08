@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:db-api": "vitest run --config vitest.db.config.mts",
     "typecheck": "tsc --noEmit",
     "check:no-financial-delete": "node scripts/check-no-financial-delete.mjs",
     "check:test-seed": "node scripts/db/check-test-seed.mjs",

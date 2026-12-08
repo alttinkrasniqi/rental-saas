@@ -20,6 +20,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // tests/db needs a running local Supabase: only vitest.db.config.mts (`npm run test:db-api`).
+    exclude: ["**/node_modules/**", "**/.git/**", "tests/db/**"],
     globals: false,
   },
 });

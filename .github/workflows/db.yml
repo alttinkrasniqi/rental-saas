@@ -21,11 +21,19 @@
 #                                          to run on a database with real-looking data).
 #   3. `supabase test db` (pgTAP, supabase/tests/database/*.test.sql) — tenant isolation under the
 #      current policies, P0-1 characterisation (KNOWN ISSUE lines), regressions.
-# Steps 2-3 are REPORT-ONLY (continue-on-error) until 3 consecutive green runs on main incl. one
-# nightly; PR 3.2 makes them blocking, and they must be blocking before the first step-3
-# migration PR (3.7) merges (docs/engineering/plans/M1-step3-plan.md §2.6). Their pass/fail is in
-# the job summary — a green job does NOT mean the DB tests passed while they are report-only.
+# All three are BLOCKING since PR 3.2 (they were report-only in PR 3.1; flipped before the first
+# step-3 migration PR 3.7, docs/engineering/plans/M1-step3-plan.md §2.6, §3). A red DB test means
+# a policy or the schema changed behaviour: fix the code, or — if the change is intended (e.g. the
+# SEC-01 PR flipping a KNOWN ISSUE line) — update the test in the same PR.
 # Run locally: `npm run db:test` (needs Docker + Supabase CLI).
+#
+# FND-02 phase 2b (PR 3.2) — job `rls-api`, REAL LOGINS (BLOCKING), on its own runner so the
+# fingerprint job keeps its proven `supabase db start`: `supabase start` with only what is needed
+# (Postgres + Auth + PostgREST behind the local API gateway), test users created through the local
+# Auth admin API (scripts/db/seed-auth-users.mjs) with a random per-run password, the same seed,
+# then tests/db/*.test.ts (Vitest, vitest.db.config.mts) sign in with a password and query through
+# PostgREST with the anon key. Keys are the CLI's local demo keys from `supabase status`, never
+# stored in the repository.
 name: DB baseline
 
 on:
@@ -33,12 +41,16 @@ on:
     paths:
       - "supabase/**"
       - "scripts/db/**"
+      - "tests/db/**"
+      - "vitest.db.config.mts"
       - ".github/workflows/db.yml"
   push:
     branches: [main]
     paths:
       - "supabase/**"
       - "scripts/db/**"
+      - "tests/db/**"
+      - "vitest.db.config.mts"
       - ".github/workflows/db.yml"
   schedule:
     - cron: "23 3 * * *" # nightly: catches drift in the local Supabase image itself
@@ -109,11 +121,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/db/check-test-seed.mjs
 
-      # REPORT-ONLY (PR 3.1): see header. Guard file 00 stops on any non-test business/user.
-      - name: Apply test seed (report-only)
+      # BLOCKING (since PR 3.2). Guard file 00 stops on any non-test business/user.
+      - name: Apply test seed (blocking)
         id: seed
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
-        continue-on-error: true
         run: |
           set -o pipefail
           psql "$LOCAL_DB_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
@@ -122,11 +133,10 @@ jobs:
             -f supabase/tests-seed/20_users.sql \
             -f supabase/tests-seed/30_data.sql 2>&1 | tee db-seed.log
 
-      # REPORT-ONLY (PR 3.1): see header. Every test file runs in a transaction and rolls back.
-      - name: pgTAP database tests (report-only)
+      # BLOCKING (since PR 3.2). Every test file runs in a transaction and rolls back.
+      - name: pgTAP database tests (blocking)
         id: dbtests
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
-        continue-on-error: true
         run: |
           set -o pipefail
           supabase --version
@@ -150,7 +160,7 @@ jobs:
             verdict="FAIL"
           fi
           {
-            echo "### Database tests (pgTAP) — REPORT-ONLY until PR 3.2: **${verdict}**"
+            echo "### Database tests (pgTAP, blocking): **${verdict}**"
             echo ""
             echo "- Seed scan (blocking): see step 'Test seed — synthetic data only'"
             echo "- Seed applied: ${{ steps.seed.outcome }}"
@@ -167,7 +177,7 @@ jobs:
             echo '```'
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "DB TESTS (report-only): ${verdict} | ${result:-no result} | ${files:-} | failed: ${failed}"
+          echo "DB TESTS (blocking): ${verdict} | ${result:-no result} | ${files:-} | failed: ${failed}"
 
       # Catalog listings only (no data, no credentials) — kept for review of any difference.
       - name: Upload local fingerprint
@@ -187,13 +197,154 @@ jobs:
         if: ${{ always() }}
         run: |
           {
-            echo "### DB baseline (fingerprint: blocking)"
+            echo "### DB baseline (fingerprint and database tests: blocking)"
             echo ""
             echo "- Start + migrations: ${{ steps.start.outcome }}"
             echo "- Fingerprint comparison: ${{ steps.compare.outcome }}"
-            echo "- Database tests (report-only): seed ${{ steps.seed.outcome }}, pgTAP ${{ steps.dbtests.outcome }} — details in the section above"
+            echo "- Database tests (blocking): seed ${{ steps.seed.outcome }}, pgTAP ${{ steps.dbtests.outcome }} — details in the section above"
+            echo "- Real-login tests: separate job rls-api (own summary)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stop local database
+        if: ${{ always() }}
+        run: supabase stop --no-backup || true
+
+  # FND-02 phase 2b (PR 3.2): real logins through Auth + PostgREST. BLOCKING. See header.
+  rls-api:
+    name: Real-login tests (Auth + PostgREST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Blocking, cheap: the seed and the tests hold synthetic data only.
+      - name: Test seed — synthetic data only (blocking)
+        run: node scripts/db/check-test-seed.mjs
+
+      # Postgres + Auth (gotrue) + PostgREST + the local API gateway (kong) + storage (the baseline
+      # migration writes storage.buckets, so storage stays on to be safe). Everything else is
+      # excluded with -x. The valid -x names are read from THIS CLI version's own help text, and
+      # only names it lists are passed, so a renamed service cannot break the start.
+      # (realtime, studio, edge runtime, analytics and local mail are also off in config.toml.)
+      - name: Start local stack (db + auth + rest)
+        id: start
+        run: |
+          set -o pipefail
+          supabase --version
+          help_line=$(supabase start --help 2>&1 | grep -E -- "--exclude" || true)
+          echo "CLI help: ${help_line}"
+          valid=$(echo "$help_line" | grep -oE '\[[a-z0-9,-]+\]' | tr -d '[]' | tr ',' '\n')
+          excl=""
+          for s in realtime studio imgproxy inbucket mailpit postgres-meta edge-runtime logflare vector supavisor; do
+            if echo "$valid" | grep -qx -- "$s"; then excl="${excl:+${excl},}${s}"; fi
+          done
+          echo "Excluding: ${excl:-nothing (no valid names found in help)}"
+          supabase start ${excl:+-x "$excl"} 2>&1 | tee stack-start.log
+
+      # The CLI's built-in LOCAL demo keys (same on every machine, only valid on this runner's
+      # localhost). Masked in logs anyway; never written to the repository.
+      - name: Local API URL and keys from supabase status
+        run: |
+          set -o pipefail
+          supabase status -o json 2>/dev/null > "$RUNNER_TEMP/status.json" || true
+          node - "$RUNNER_TEMP/status.json" <<'JS'
+          const fs = require("fs");
+          const raw = fs.readFileSync(process.argv[2], "utf8");
+          const s = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+          console.log("supabase status fields: " + Object.keys(s).join(", "));
+          const pick = (...names) => names.map((n) => s[n]).find(Boolean) || "";
+          const out = {
+            SUPABASE_API_URL: pick("API_URL"),
+            SUPABASE_ANON_KEY: pick("ANON_KEY", "PUBLISHABLE_KEY"),
+            SUPABASE_SERVICE_KEY: pick("SERVICE_ROLE_KEY", "SECRET_KEY"),
+            SUPABASE_JWT_SECRET: pick("JWT_SECRET"),
+          };
+          const missing = Object.keys(out).filter((k) => !out[k]);
+          if (missing.length) {
+            console.error("missing from supabase status: " + missing.join(", "));
+            process.exit(1);
+          }
+          for (const [k, v] of Object.entries(out)) if (k !== "SUPABASE_API_URL") console.log("::add-mask::" + v);
+          fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(out).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+          console.log("API URL: " + out.SUPABASE_API_URL);
+          JS
+          rm -f "$RUNNER_TEMP/status.json"
+
+      # One step, so the per-run random password lives only in this shell's memory (masked, never
+      # printed, never written to a file). Order matters: users first, then the seed (20_users.sql
+      # finds them by email, 30_data.sql attaches the memberships), then the tests.
+      - name: Real-login tests (blocking)
+        id: api
+        run: |
+          set -euo pipefail
+          TEST_USER_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("base64url"))')"
+          echo "::add-mask::${TEST_USER_PASSWORD}"
+          export TEST_USER_PASSWORD
+          echo "::group::Create the 7 test users through the local Auth admin API"
+          node scripts/db/seed-auth-users.mjs
+          echo "::endgroup::"
+          echo "::group::Apply test seed"
+          psql "$LOCAL_DB_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f supabase/tests-seed/00_guard.sql \
+            -f supabase/tests-seed/10_helpers.sql \
+            -f supabase/tests-seed/20_users.sql \
+            -f supabase/tests-seed/30_data.sql
+          echo "::endgroup::"
+          npm run --silent test:db-api 2>&1 | tee rls-api.log
+
+      - name: Real-login tests summary
+        if: ${{ always() }}
+        run: |
+          log=rls-api.log
+          [ -f "$log" ] || : > "$log"
+          clean=$(sed -r 's/\x1b\[[0-9;]*m//g' "$log")
+          files=$(echo "$clean" | grep -E "^\s*Test Files " | tail -1 | sed -r 's/^\s+//')
+          tests=$(echo "$clean" | grep -E "^\s*Tests " | tail -1 | sed -r 's/^\s+//')
+          known=$(cat tests/db/*.test.ts | grep -c 'it("KNOWN ISSUE' || true)
+          case "${{ steps.api.outcome }}" in
+            success) verdict="PASS" ;;
+            failure) verdict="FAIL" ;;
+            *) verdict="NOT RUN (stack start or key lookup failed)" ;;
+          esac
+          {
+            echo "### Real-login tests (rls-api, blocking): **${verdict}**"
+            echo ""
+            echo "- Stack start: ${{ steps.start.outcome }}"
+            echo "- ${files:-no Test Files line} · ${tests:-no Tests line}"
+            echo "- KNOWN ISSUE lines in tests/db (today's gaps pinned on purpose; they PASS while the gap exists): ${known}"
+            echo ""
+            echo "<details><summary>Failures (first 80 lines)</summary>"
+            echo ""
+            echo '```'
+            echo "$clean" | grep -E "FAIL|AssertionError|Error:|expected" | head -80 || true
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "REAL-LOGIN TESTS: ${verdict} | ${files} | ${tests}"
+
+      - name: Upload real-login logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls-api-logs
+          path: |
+            stack-start.log
+            rls-api.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Stop local stack
         if: ${{ always() }}
         run: supabase stop --no-backup || true
