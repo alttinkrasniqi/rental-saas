@@ -152,14 +152,27 @@ export async function disableTwoFactor(): Promise<SettingsState> {
   const me = await selfOrError("disableTwoFactor");
   if ("error" in me) return { error: me.error };
   const supabase = await createClient();
+  // SEC-04: report "turned off" only when the factor list was read and every
+  // factor was really removed (was: a failed read or removal still said "done"
+  // and logged mfa_disabled while 2-step login stayed on).
+  let removedAll = false;
   try {
-    const { data } = await supabase.auth.mfa.listFactors();
-    for (const f of data?.totp ?? []) {
-      try { await supabase.auth.mfa.unenroll({ factorId: f.id }); } catch {}
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (!error && data) {
+      removedAll = true;
+      for (const f of data.totp ?? []) {
+        try {
+          const r = await supabase.auth.mfa.unenroll({ factorId: f.id });
+          if (r?.error) removedAll = false;
+        } catch {
+          removedAll = false;
+        }
+      }
     }
   } catch {
-    return { error: "Nuk u çaktivizua dot. Provo përsëri." };
+    removedAll = false;
   }
+  if (!removedAll) return { error: "Nuk u çaktivizua dot. Provo përsëri." };
   await logAudit({ action: "mfa_disabled", userId: me.userId });
   revalidatePath("/settings");
   return { ok: true };

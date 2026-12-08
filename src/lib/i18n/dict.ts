@@ -1292,6 +1292,8 @@ export const SQ: Record<string, string> = {
   "Please sign in again.": "Të lutem kyçu përsëri.",
   "This record was not found.": "Ky regjistrim nuk u gjet.",
   "We couldn't check your access. Try again.": "S'arritëm ta kontrollojmë qasjen tënde. Provo përsëri.",
+  // SEC-04 — the 2-step login check failed at sign-in (fails closed: signed out again)
+  "We couldn't check your sign-in security. Please sign in again.": "S'arritëm ta kontrollojmë sigurinë e kyçjes. Të lutem kyçu përsëri.",
   // SEC-02 C — Team rules (PRD M1-01 AC9)
   "A business needs at least one owner.": "Biznesi duhet të ketë të paktën një pronar.",
   "Owners can't be changed or removed here.": "Pronarët nuk mund të ndryshohen ose të hiqen këtu.",

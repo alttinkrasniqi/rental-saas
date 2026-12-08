@@ -197,7 +197,7 @@ describe("QA: tenant edge cases", () => {
   });
   it("look-alike paths are not caught by the new rules; personal pages stay ungated", async () => {
     db.tables.business_memberships = [member("staff", ALL_OFF)];
-    for (const p of ["/invoicex", "/contracts", "/authorizations", "/waitlists", "/activity", "/profile"]) {
+    for (const p of ["/invoicex", "/contracts", "/authorizations", "/waitlists", "/activityx", "/profile"]) {
       db.queries = [];
       expect([p, await go(p)]).toEqual([p, null]);
     }

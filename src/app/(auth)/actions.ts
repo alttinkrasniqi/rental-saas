@@ -10,33 +10,38 @@ import { getGeo, trustCurrentDevice } from "@/lib/device-trust";
 import { notifySuspiciousLogin } from "@/lib/notify";
 import { rateLimit, clientIp, retryMessage } from "@/lib/ratelimit";
 import { logAudit } from "@/lib/audit";
+import { getT } from "@/lib/i18n/server";
+import { countryStatusFrom, deviceRowTrusted, readMfaState } from "@/lib/session-gates";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type AuthState = { error?: string };
 
 const PWNED_MSG = "Ky fjalëkalim gjendet në lista publike të rrjedhura. Zgjidh një tjetër.";
 
-// Has this user logged in from this country before? Fails open (returns true)
-// on any error so a missing table / DB hiccup never locks anyone out.
-async function isKnownCountry(
+// Has this user logged in from this country before? No country header (local /
+// self-hosted) → "known" (nothing to compare). SEC-04: a failed lookup is
+// "error", never "known" — the caller then asks for the email code.
+async function knownCountryStatus(
   supabase: SupabaseClient,
   uid: string,
   country: string
-): Promise<boolean> {
-  if (!country) return true;
+): Promise<"known" | "unknown" | "error"> {
+  if (!country) return "known";
   try {
-    const { data, error } = await supabase
+    const res = await supabase
       .from("login_locations")
       .select("country")
       .eq("user_id", uid)
       .eq("country", country)
       .maybeSingle();
-    if (error) return true;
-    return !!data;
+    return countryStatusFrom(res);
   } catch {
-    return true;
+    return "error";
   }
 }
+
+// English i18n key (dict.ts has the Albanian).
+const SIGNIN_CHECK_FAILED = "We couldn't check your sign-in security. Please sign in again.";
 
 // trustCurrentDevice / getGeo moved to src/lib/device-trust.ts (SEC-02 phase B,
 // F-1): a function exported from this "use server" file is callable from a browser.
@@ -78,20 +83,28 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   // the 6-digit code before granting access. This is the second factor and
   // replaces the email device-code challenge below. (redirect() must stay
   // outside try/catch — it works by throwing.)
-  let needsMfa = false;
-  try {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    needsMfa = !!aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2";
-  } catch {}
-  if (needsMfa) redirect("/verify-2fa");
+  // SEC-04 (known issue #4): fails CLOSED. If the check errors or answers
+  // something unexpected we do not know whether a code is needed, so the new
+  // session is ended and the person is asked to sign in again (was: treated as
+  // "no 2-step login" and let straight in).
+  const mfa = await readMfaState(supabase);
+  const uid = data.user?.id;
+  if (mfa === "unknown" || !uid) {
+    try {
+      await supabase.auth.signOut();
+    } catch {}
+    return { error: (await getT())(SIGNIN_CHECK_FAILED) };
+  }
+  if (mfa === "pending") redirect("/verify-2fa");
 
   // Security gate: challenge with an email code when the browser isn't a
   // trusted device OR the login comes from a country never used before
   // ("impossible travel" / account takeover). Opt-in via DEVICE_TOKEN_SECRET —
   // when unset, login proceeds straight to the app.
+  // SEC-04: a failed device or country lookup means "ask for the code" (was:
+  // trusted / known on error).
   const secret = process.env.DEVICE_TOKEN_SECRET;
-  const uid = data.user?.id;
-  if (secret && uid) {
+  if (secret) {
     const geo = await getGeo();
     const token = (await cookies()).get(DEVICE_COOKIE)?.value;
     let trustedDevice = false;
@@ -99,26 +112,27 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
       // Signed cookie is valid; confirm the device wasn't removed in Settings.
       try {
         const h = await sha256hex(token);
-        const { data, error } = await supabase
+        const res = await supabase
           .from("trusted_devices")
           .select("id")
           .eq("user_id", uid)
           .eq("token_hash", h)
           .limit(1)
           .maybeSingle();
-        trustedDevice = error ? true : !!data;
+        trustedDevice = deviceRowTrusted(res);
       } catch {
-        trustedDevice = true;
+        trustedDevice = false;
       }
     }
-    const knownCountry = await isKnownCountry(supabase, uid, geo.country);
+    const country = await knownCountryStatus(supabase, uid, geo.country);
 
-    if (!trustedDevice || !knownCountry) {
+    if (!trustedDevice || country !== "known") {
       try {
         await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
       } catch {}
-      // Extra alert email when the location itself is new/suspicious.
-      if (geo.country && !knownCountry) {
+      // Extra alert email only when the location is really new (not when the
+      // lookup merely failed — then only the code is asked for).
+      if (geo.country && country === "unknown") {
         try {
           await notifySuspiciousLogin({ to: email, country: geo.country, city: geo.city, ip: geo.ip });
         } catch {}
@@ -128,7 +142,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
     }
   }
 
-  await logAudit({ action: "login", userId: data.user?.id });
+  await logAudit({ action: "login", userId: uid });
   redirect("/dashboard");
 }
 

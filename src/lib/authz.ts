@@ -250,7 +250,7 @@ export function capabilityForPath(path: string): Capability | null {
   const p = requiredPermissionForPath(path);
   if (p === null) return null;
   if (p === "calendar") return "rentals";
-  return p; // "owner" or a Section
+  return p; // "owner", "manager" (SEC-06: /activity) or a Section
 }
 
 export type PathAccess =

@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { formatMoney } from "@/lib/format";
-import { getBusiness } from "@/lib/business";
+import { authorizeOrRedirect } from "@/lib/action-errors";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { getT } from "@/lib/i18n/server";
@@ -73,9 +72,14 @@ function fmt(s: string): string {
 }
 
 export default async function ActivityPage() {
+  // SEC-06 (known issue #30): owner + manager only. The proxy already sends
+  // others away (permissions.ts `/activity` → "manager"); this is the server
+  // check of the page itself (defence in depth). Fails closed: refused or
+  // unreadable → /dashboard with a "not allowed" toast; signed out → /login.
+  // Must stay outside any try/catch (redirect works by throwing).
+  const ctx = await authorizeOrRedirect("manager", "/dashboard", { action: "activityPage" });
+  const business = ctx.business;
   const t = await getT();
-  const business = await getBusiness();
-  if (!business) redirect("/onboarding");
 
   const supabase = await createClient();
   let rows: AuditRow[] = [];
