@@ -401,12 +401,15 @@ describe("updateRentalAction — rentals + money switches (QA-D-3)", () => {
 
 // ---------------------------------------------------------------------------
 describe("rentals — return, extend, handover", () => {
-  it("agent marks a rental returned; the car reset is the rental's car, not one from the form", async () => {
+  it("agent marks a rental returned; the mileage goes to the rental's car, not one from the form", async () => {
     who.role = "staff";
-    await expect(rentals.markReturned(fd({ rental_id: R, vehicle_id: CAR_FOREIGN }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=returned`);
+    await expect(rentals.markReturned(fd({ rental_id: R, vehicle_id: CAR_FOREIGN, return_mileage: "12345" }))).rejects.toThrow(`REDIRECT:/rentals/${R}?toast=returned`);
     expect(rental().status).toBe("COMPLETED");
-    expect(db.tables.vehicles.find((v) => v.id === CAR)!.status).toBe("AVAILABLE");
+    // VEH-00a (ADR-0005): the stored car status is no longer written on return.
+    expect(db.tables.vehicles.find((v) => v.id === CAR)!.status).toBe("RESERVED");
+    expect(db.tables.vehicles.find((v) => v.id === CAR)!.mileage).toBe(12345);
     expect(db.tables.vehicles.find((v) => v.id === CAR_FOREIGN)!.status).toBe("RESERVED");
+    expect(db.tables.vehicles.find((v) => v.id === CAR_FOREIGN)!.mileage).not.toBe(12345);
   });
 
   it("markReturned on another business's rental → not_found", async () => {

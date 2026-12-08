@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SubmitButton } from "@/components/submit-button";
 import { CarPhotos } from "@/components/car-photos";
-import { VEHICLE_STATUSES, VEHICLE_STATUS_META, FUEL_TYPES, TRANSMISSIONS } from "@/lib/constants";
+import { MANUAL_STATUS_OPTIONS, FUEL_TYPES, TRANSMISSIONS } from "@/lib/constants";
 import type { Vehicle } from "@/lib/types";
 import type { VehicleFormState } from "./actions";
 import { useT } from "@/lib/i18n/provider";
@@ -61,10 +61,14 @@ export function CarForm({
             <Input name="monthly_price" type="number" step="0.01" defaultValue={vehicle?.monthly_price_cents ? (vehicle.monthly_price_cents / 100).toString() : ""} placeholder={t("optional")} />
           </Field>
           <Field label={t("Status")}>
-            <Select name="status" defaultValue={vehicle?.status ?? "AVAILABLE"}>
-              {VEHICLE_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(VEHICLE_STATUS_META[s].label)}
+            {/* ADR-0005: only manual holds; Rented / Reserved are calculated from bookings. */}
+            <Select
+              name="status"
+              defaultValue={vehicle?.status === "MAINTENANCE" || vehicle?.status === "UNAVAILABLE" ? vehicle.status : "AVAILABLE"}
+            >
+              {MANUAL_STATUS_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {t(label)}
                 </option>
               ))}
             </Select>

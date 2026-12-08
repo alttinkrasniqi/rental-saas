@@ -7,6 +7,7 @@ If a term is missing or contested, the Product Manager decides and updates this 
 |---|---|---|---|
 | Vehicle | Car | Veturë / Kerr | table `vehicles`; route `/cars` |
 | Fleet | Fleet | Flota | |
+| Car status (badge) | Available / Reserved / Rented / Maintenance / Unavailable | E lirë / E rezervuar / E zënë / Mirëmbajtje / E padisponueshme | **calculated** from open rentals + maintenance blocks (ADR-0005, `calculatedStatuses`); Reserved = next pickup today or tomorrow (Europe/Tirane); only Maintenance / Unavailable are set by hand |
 | Rental / booking | Rental | Rentë / Qira | table `rentals`; a reservation is a rental in RESERVED |
 | Reservation (future rental) | Reserved | E rezervuar | `status = 'RESERVED'` |
 | Active rental (car out) | Active | Aktive | `status = 'ACTIVE'`, or RESERVED past pickup (derived, `effectiveStatus`) |

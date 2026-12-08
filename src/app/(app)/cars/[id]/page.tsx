@@ -9,7 +9,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { CarStatusActions } from "./car-status-actions";
 import { archiveVehicle } from "../actions";
 import { formatMoney, formatDate, rentalDays } from "@/lib/format";
-import { carsOutNow, carsReservedSoon, liveVehicleStatus } from "@/lib/availability";
+import { calculatedStatuses, localDay, manualHold } from "@/lib/availability";
 import type { Vehicle } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { VehicleDocuments } from "@/components/vehicle-documents";
@@ -46,10 +46,17 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
 
   const rentals = (rData ?? []) as any[];
 
-  // Live status from this car's rentals (same rule as everywhere else).
-  const outNow = carsOutNow(rentals);
-  const reservedSoon = carsReservedSoon(rentals, outNow);
-  const liveStatus = liveVehicleStatus(vehicle.status, vehicle.id, outNow, reservedSoon);
+  // Calculated status from this car's rentals and today's maintenance block
+  // (ADR-0005; same rule as everywhere else).
+  const now = new Date();
+  const today = localDay(now);
+  const { data: bData } = await supabase
+    .from("maintenance_blocks")
+    .select("vehicle_id, start_date, end_date")
+    .eq("vehicle_id", vehicle.id)
+    .lte("start_date", today)
+    .gte("end_date", today);
+  const liveStatus = calculatedStatuses([vehicle], rentals, bData ?? [], now).get(vehicle.id) ?? "AVAILABLE";
 
   const active = rentals.filter((r) => r.status !== "CANCELLED");
   const revenue = active.reduce((sum, r) => sum + (r.paid_cents ?? 0), 0);
@@ -106,9 +113,9 @@ export default async function CarDetailPage(props: { params: Promise<{ id: strin
           <CardTitle>{t("Change status")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <CarStatusActions id={vehicle.id} current={vehicle.status} />
+          <CarStatusActions id={vehicle.id} current={manualHold(vehicle.status)} />
           <p className="mt-3 text-xs text-muted-foreground">
-            {t("Rented / Available is set automatically from this car's rentals. Use this only to put it in or out of Maintenance.")}
+            {t("Available, Reserved and Rented are worked out from this car's bookings and maintenance days. It shows Reserved only when the next booking starts today or tomorrow. Use these buttons only to take the car out of service.")}
           </p>
         </CardContent>
       </Card>

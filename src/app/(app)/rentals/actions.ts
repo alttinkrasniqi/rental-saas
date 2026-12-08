@@ -23,7 +23,7 @@ import { notifyBookingConfirmed } from "@/lib/notify";
 import { extrasSum, parseExtrasField } from "@/lib/extras";
 import { decidePrice, editCalculatedPrice, normalizePromoCode, standardRentalPrice, totalForRate } from "@/lib/rental-price";
 import { loadRentalPricing, priceAddOns } from "@/lib/rental-price.server";
-import { logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
+import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
 
 export type RentalFormState = { error?: string };
@@ -150,7 +150,10 @@ export async function createRental(
     }
   }
 
-  const maint = await maintenanceBlocksFor(supabase, business.id, vehicleId, pickup.toISOString(), ret.toISOString());
+  // VEH-00a (#41): maintenance compared on the local days typed in the form.
+  const pickupDay = bookingDay(formData.get("pickup_date"), pickup);
+  const returnDay = openEnded ? pickupDay : bookingDay(formData.get("return_date"), ret);
+  const maint = await maintenanceBlocksFor(supabase, business.id, vehicleId, pickupDay, returnDay);
   if (maint.blocked) {
     return { error: (await getT())(MAINTENANCE_MSG) };
   }
@@ -304,11 +307,8 @@ export async function createRental(
     }
   }
 
-  await supabase
-    .from("vehicles")
-    .update({ status: status === "ACTIVE" ? "RENTED" : "RESERVED", updated_at: now.toISOString() })
-    .eq("id", vehicleId)
-    .eq("business_id", business.id);
+  // VEH-00a (ADR-0005): the car's badge is calculated from its rentals — no
+  // write to `vehicles.status` here.
 
   // Best-effort confirmation email to the client.
   try {
@@ -570,7 +570,7 @@ export async function moveDeposit(formData: FormData) {
 }
 
 // SEC-02 E: `rentals`; the rental must be this business's, and the car whose
-// status is reset is the RENTAL's car (from the database), never an id from the form.
+// mileage is updated is the RENTAL's car (from the database), never an id from the form.
 export async function markReturned(formData: FormData) {
   const rentalId = String(formData.get("rental_id") || "");
   const back = rentalBack(rentalId);
@@ -607,11 +607,16 @@ export async function markReturned(formData: FormData) {
   const upd = await supabase.from("rentals").update(patch).eq("id", rentalId).eq("business_id", ctx.businessId).select("id");
   if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
 
+  // VEH-00a (ADR-0005): no `vehicles.status` write — closing the rental is what
+  // frees the car. Only the odometer is copied to the rental's own car (moves
+  // into a permission-checked DB function with VEH-00b, step 3.8).
   const vehicleId = (rental as any).vehicle_id as string | null;
-  if (vehicleId) {
-    const vPatch: Record<string, unknown> = { status: "AVAILABLE", updated_at: nowIso };
-    if (mileage != null) vPatch.mileage = mileage;
-    await supabase.from("vehicles").update(vPatch).eq("id", vehicleId).eq("business_id", ctx.businessId);
+  if (vehicleId && mileage != null) {
+    await supabase
+      .from("vehicles")
+      .update({ mileage, updated_at: nowIso })
+      .eq("id", vehicleId)
+      .eq("business_id", ctx.businessId);
   }
 
   revalidatePath(`/rentals/${rentalId}`);
@@ -676,7 +681,14 @@ export async function extendRental(
       return { error: t(EXTEND_OVERLAP_MSG) };
     }
 
-    const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, rental.pickup_at, ret.toISOString());
+    // VEH-00a (#41): Europe/Tirane local days (stored pickup, typed new return).
+    const maint = await maintenanceBlocksFor(
+      supabase,
+      ctx.businessId,
+      vehicleId,
+      bookingDay(null, rental.pickup_at),
+      bookingDay(formData.get("return_date"), ret),
+    );
     if (maint.blocked) {
       return { error: t(MAINTENANCE_MSG) };
     }
@@ -789,13 +801,8 @@ export async function cancelRental(formData: FormData) {
     .select("id");
   if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
 
-  if (r.vehicle_id) {
-    await supabase
-      .from("vehicles")
-      .update({ status: "AVAILABLE", updated_at: new Date().toISOString() })
-      .eq("id", r.vehicle_id)
-      .eq("business_id", ctx.businessId);
-  }
+  // VEH-00a (ADR-0005): no `vehicles.status` write. The old reset to AVAILABLE
+  // could show a car as free while it was out with another customer.
 
   await logAudit({
     action: "rental_cancelled",

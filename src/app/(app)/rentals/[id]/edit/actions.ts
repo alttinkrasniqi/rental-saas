@@ -27,7 +27,7 @@ import { parseIsoDate, parseOptionalAmountCents, sumCents } from "@/lib/money-ru
 import { editDepositNeeds } from "@/lib/rental-edit-rules";
 import { decidePrice, editCalculatedPrice, standardRentalPrice } from "@/lib/rental-price";
 import { loadRentalPricing } from "@/lib/rental-price.server";
-import { logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
+import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { Switch } from "@/lib/permissions";
 import { getT } from "@/lib/i18n/server";
 import type { EditState } from "../edit-rental-form";
@@ -108,11 +108,14 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
   }
 
   // QA-E-3: the same maintenance check as create and extend.
-  const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, pickup.toISOString(), ret.toISOString());
+  // VEH-00a (#41): compared on the local days typed in the form (Europe/Tirane).
+  const pickupDay = bookingDay(formData.get("pickup_date"), pickup);
+  const returnDay = openEnded ? pickupDay : bookingDay(formData.get("return_date"), ret);
+  const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, pickupDay, returnDay);
   if (maint.blocked) return { error: t(MAINTENANCE_MSG) };
 
   // Current state: the agreed price (for the calculated price), the deposit
-  // rules, and the car (to sync vehicle statuses).
+  // rules, and the current car (for the calculated price).
   const [curRes, movesRes] = await Promise.all([
     supabase
       .from("rentals")
@@ -242,18 +245,8 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
   }
   await logPriceDecision(ctx, id, "edit", priced, { dailyCents: calc.dailyCents, totalCents: openEnded ? 0 : calc.totalCents }, { dailyCents: typedRate, totalCents: typedTotal });
 
-  // Keep vehicle statuses sensible when the booking is live and the car changed.
-  if (cur.status === "ACTIVE" || cur.status === "RESERVED") {
-    const now = new Date().toISOString();
-    if (cur.vehicle_id && cur.vehicle_id !== vehicleId) {
-      await supabase.from("vehicles").update({ status: "AVAILABLE", updated_at: now }).eq("id", cur.vehicle_id).eq("business_id", ctx.businessId);
-    }
-    await supabase
-      .from("vehicles")
-      .update({ status: cur.status === "ACTIVE" ? "RENTED" : "RESERVED", updated_at: now })
-      .eq("id", vehicleId)
-      .eq("business_id", ctx.businessId);
-  }
+  // VEH-00a (ADR-0005): no `vehicles.status` writes — both cars' badges are
+  // calculated from their rentals.
 
   revalidatePath(`/rentals/${id}`);
   revalidatePath("/rentals");

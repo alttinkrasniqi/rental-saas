@@ -37,6 +37,28 @@ always derived from open rentals and maintenance blocks via the single availabil
    staff need no write access to `vehicles` or `promo_codes`.
 5. Open-ended rentals as below.
 
+### M1 slice — implementation notes (PR 3.4, VEH-00a, 2026-12-08, QA pending)
+Points 1–3 are built on branch `veh00a-calculated-status`; point 4 is VEH-00b (step 3.8), point 5 is BKG-03.
+- **"Soon" window (known issue #59) — decided by the orchestrator under delegated authority:** a car
+  shows **Reserved** only when its next booking's pickup is **today or tomorrow** (Europe/Tirane local
+  days). A booking further ahead does not change today's badge; it still blocks its own dates.
+- **Calculated status, one implementation:** `calculatedStatuses()` in `src/lib/availability.ts`, used
+  by the cars list, the car page and the dashboard. Order: manual MAINTENANCE / UNAVAILABLE → **Rented**
+  (open rental whose pickup has arrived, or ACTIVE and handed over early; overdue and open-ended stay
+  Rented until returned) → **Maintenance** (a maintenance block covers today) → **Reserved** (soon
+  window) → **Available**. Stored RENTED / RESERVED values are ignored.
+- **Manual states:** the car page and car form offer only *Automatic (from bookings)* (= no hold,
+  stored as AVAILABLE), *Maintenance* and *Unavailable*; the server refuses RENTED / RESERVED from
+  the status buttons. A stale RENTED / RESERVED from an old car form is saved as "no hold". Archive
+  still stores UNAVAILABLE.
+- **Maintenance on every path:** create, edit, extend, public request and approval; days are the date
+  typed (or picked on the public site), else the Europe/Tirane day of the stored time. The public page
+  shows blocked days as taken (only car + days are sent, never the reason). Decline is not blocked.
+- **Return** still copies the odometer to the rental's own car (moves into a function with VEH-00b);
+  no other `vehicles` write remains on a booking path (static guard in `veh00a-actions.test.ts`).
+- The calendar keeps using only the manual states for its grey "blocked" rows (it already draws
+  maintenance blocks and rentals itself).
+
 ### M2 remainder (VEH-01)
 Migrate stored RESERVED/RENTED/AVAILABLE values away and restrict the column to manual states;
 decide on a database-level guard for maintenance blocks; remove remaining reads of the stored value.

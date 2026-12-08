@@ -373,7 +373,9 @@ describe("cancelRental — rentals; with money also rentals.void", () => {
     who.role = role;
     await expect(rentals.cancelRental(fd({ id: R, reason: "client called" }))).rejects.toThrow(`REDIRECT:${back}?toast=saved`);
     expect(rental().status).toBe("CANCELLED");
-    expect(db.tables.vehicles.find((v) => v.id === CAR)!.status).toBe("AVAILABLE");
+    // VEH-00a (ADR-0005): cancelling no longer writes the car's stored status;
+    // the badge is calculated from open rentals.
+    expect(db.tables.vehicles.find((v) => v.id === CAR)!.status).toBe("RESERVED");
     expect(audits("rental_cancelled")[0].metadata).toMatchObject({ had_money: false, reason: "client called", previous_status: "RESERVED" });
   });
 
