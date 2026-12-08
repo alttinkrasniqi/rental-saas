@@ -37,7 +37,7 @@ always derived from open rentals and maintenance blocks via the single availabil
    staff need no write access to `vehicles` or `promo_codes`.
 5. Open-ended rentals as below.
 
-### M1 slice — implementation notes (PR 3.4, VEH-00a, 2026-12-08, QA pending)
+### M1 slice — implementation notes (PR 3.4, VEH-00a, 2026-12-08; QA passed with known issues 2026-12-08 — [report](../../quality/qa-reports/2026-12-08-VEH-00a-calculated-status.md))
 Points 1–3 are built on branch `veh00a-calculated-status`; point 4 is VEH-00b (step 3.8), point 5 is BKG-03.
 - **"Soon" window (known issue #59) — decided by the orchestrator under delegated authority:** a car
   shows **Reserved** only when its next booking's pickup is **today or tomorrow** (Europe/Tirane local
