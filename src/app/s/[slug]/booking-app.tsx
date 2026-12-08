@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import type { PriceRule } from "@/lib/pricing";
+import { carRates, standardRentalPrice } from "@/lib/rental-price";
 import { createOnlineReservation, type BookingState } from "./actions";
 import type { SiteSettings } from "@/lib/site";
 import { useLang, dict } from "./i18n";
@@ -41,6 +43,8 @@ interface Car2 {
   seats: number | null;
   doors: number | null;
   daily_price_cents: number;
+  weekly_price_cents?: number | null;
+  monthly_price_cents?: number | null;
   status: string;
   photos: string[];
   description: string | null;
@@ -93,6 +97,7 @@ export function BookingApp({
   slug,
   cars,
   bookings,
+  priceRules = [],
   currency,
   businessName,
   phone,
@@ -102,6 +107,8 @@ export function BookingApp({
   slug: string;
   cars: Car2[];
   bookings: Booking[];
+  /** PRC-00: the business's price rules (no labels) for the estimate. */
+  priceRules?: PriceRule[];
   currency: string;
   businessName: string;
   phone: string | null;
@@ -300,7 +307,13 @@ export function BookingApp({
     const photos = c.photos || [];
     const hasPhotos = photos.length > 0;
     const booked = carBookedDates(c.id);
-    const total = datesValid ? days * c.daily_price_cents : 0;
+    // PRC-00: same calculation the server stores (week/month prices + price
+    // rule on the pickup day). A preview only — the server recalculates.
+    const est = datesValid
+      ? standardRentalPrice({ rates: carRates(c), rules: priceRules, vehicleId: c.id, pickupDate, days })
+      : null;
+    const total = est ? est.totalCents : 0;
+    const rate = est ? est.dailyCents : c.daily_price_cents;
     const bookableNow = isBookableStatus(c) && datesValid && !bookedForDates(c.id);
 
     return (
@@ -393,7 +406,7 @@ export function BookingApp({
                 <div className="mb-4 space-y-1 text-sm text-white/70">
                   <Row label={t.datesLabel} value={`${fmtD(pickupDate)} – ${fmtD(returnDate)}`} />
                   <Row label={t.durationLabel} value={daysLabel} />
-                  <Row label={t.rateLabel} value={`${formatMoney(c.daily_price_cents, currency)}${t.perDay}`} />
+                  <Row label={t.rateLabel} value={`${formatMoney(rate, currency)}${t.perDay}`} />
                   <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-base">
                     <span className="text-white/70">{t.estimatedTotal}</span>
                     <span className="font-extrabold" style={{ color: Y }}>{formatMoney(total, currency)}</span>
@@ -411,7 +424,7 @@ export function BookingApp({
                 <input name="name" required className={inputCls} placeholder={t.fullName} />
                 <input name="phone" required className={inputCls} placeholder={t.phoneWhatsapp} />
                 <input name="email" type="email" className={inputCls} placeholder={t.emailOptional} />
-                {state.error && <p className="rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-300">{state.error}</p>}
+                {state.error && <p className="rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-300">{(state.errorKey && t[state.errorKey]) || state.error}</p>}
                 <button
                   type="submit"
                   disabled={!bookableNow}

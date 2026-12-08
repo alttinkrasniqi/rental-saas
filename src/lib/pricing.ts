@@ -37,7 +37,16 @@ export function applicablePriceRule(
   m.sort((a, b) => {
     const spec = (b.vehicle_id ? 1 : 0) - (a.vehicle_id ? 1 : 0);
     if (spec) return spec;
-    return b.start_date.localeCompare(a.start_date);
+    const start = b.start_date.localeCompare(a.start_date);
+    if (start) return start;
+    // #88: same specificity and start day -> decide by content only (never by row
+    // order or id), so the public estimate and the stored price always agree:
+    // the shorter rule (earlier end) wins, then a fixed daily price over a
+    // percent, then the higher value.
+    const endA = a.end_date ?? "9999-12-31", endB = b.end_date ?? "9999-12-31";
+    if (endA !== endB) return endA.localeCompare(endB);
+    if (a.adjust_type !== b.adjust_type) return a.adjust_type === "fixed_daily" ? -1 : 1;
+    return Number(b.adjust_value) - Number(a.adjust_value);
   });
   return m[0];
 }

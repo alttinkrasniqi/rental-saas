@@ -6,10 +6,16 @@ import { rentalDays, formatDate } from "@/lib/format";
 import { notifyNewBooking } from "@/lib/notify";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { isOverlapViolation } from "@/lib/db-errors";
+import { parseIsoDate } from "@/lib/money-rules";
+import { parseExtrasField } from "@/lib/extras";
+import { normalizePromoCode } from "@/lib/rental-price";
+import { quoteRental } from "@/lib/rental-price.server";
 
 export type BookingState = {
   ok?: boolean;
   error?: string;
+  /** Key in ./i18n.ts for errors the site shows in the visitor's language (falls back to `error`). */
+  errorKey?: "priceUnavailable" | "extrasChanged";
   waPhone?: string;
   waText?: string;
   carName?: string;
@@ -47,7 +53,8 @@ export async function createOnlineReservation(
 
   const pickup = new Date(`${fromDate}T09:00`);
   const ret = new Date(`${toDate}T18:00`);
-  if (Number.isNaN(pickup.getTime()) || Number.isNaN(ret.getTime()))
+  const pickupDay = parseIsoDate(fromDate);
+  if (!pickupDay || !parseIsoDate(toDate) || Number.isNaN(pickup.getTime()) || Number.isNaN(ret.getTime()))
     return { error: "Those dates look invalid." };
   if (ret <= pickup) return { error: "The return date must be after the pickup date." };
 
@@ -60,7 +67,7 @@ export async function createOnlineReservation(
 
   const { data: veh } = await admin
     .from("vehicles")
-    .select("id, make, model, plate, daily_price_cents, business_id, archived, status")
+    .select("id, make, model, plate, business_id, archived, status")
     .eq("id", vehicleId)
     .maybeSingle();
   if (
@@ -85,6 +92,29 @@ export async function createOnlineReservation(
     return { error: JUST_BOOKED };
   }
 
+  // PRC-00 (M1-step3-plan §4.2): the price is worked out here, by the same
+  // calculation as the back office (car day/week/month prices + the price rule
+  // on the pickup day + discount code + extras from this business's catalog).
+  // Any price, total or extra amount the browser sends is ignored; only extra
+  // ids + quantities and a code are read. Done before the client row is
+  // created so a refused price leaves nothing behind.
+  const extrasField = parseExtrasField(formData.get("extras_json"));
+  if (!extrasField.ok) return { error: "The extras have changed. Please reload the page.", errorKey: "extrasChanged" };
+  const priced = await quoteRental(admin, biz.id, {
+    vehicleId,
+    pickupDate: pickupDay,
+    days: rentalDays(pickup, ret),
+    promoCode: normalizePromoCode(formData.get("promo_code")),
+    extrasRaw: extrasField.raw,
+    today: new Date().toISOString().slice(0, 10),
+  });
+  if (!priced.ok) {
+    return priced.error === "extras_changed"
+      ? { error: "The extras have changed. Please reload the page.", errorKey: "extrasChanged" }
+      : { error: "We couldn't work out the price. Please try again or contact us.", errorKey: "priceUnavailable" };
+  }
+  const quote = priced.quote;
+
   const { data: client, error: cErr } = await admin
     .from("clients")
     .insert({ business_id: biz.id, full_name: name, phone, email, notes: "Online booking" })
@@ -92,8 +122,6 @@ export async function createOnlineReservation(
     .single();
   if (cErr || !client) return { error: "Couldn't save your details. Please try again." };
 
-  const days = rentalDays(pickup, ret);
-  const totalCents = days * (veh.daily_price_cents ?? 0);
   const status = pickup <= new Date() ? "ACTIVE" : "RESERVED";
 
   const { error: rErr } = await admin.from("rentals").insert({
@@ -106,8 +134,13 @@ export async function createOnlineReservation(
     open_ended: false,
     pickup_at: pickup.toISOString(),
     return_at: ret.toISOString(),
-    daily_rate_cents: veh.daily_price_cents ?? 0,
-    total_cents: totalCents,
+    // The quote snapshot, in the rental's existing price columns (the full
+    // snapshot incl. the price rule gets its own column with BKG-01a).
+    daily_rate_cents: quote.daily_cents,
+    total_cents: quote.total_cents,
+    discount_cents: quote.discount_cents,
+    promo_code: quote.promo_code,
+    extras: quote.extras,
     deposit_cents: 0,
     paid_cents: 0,
     payment_method: null,
@@ -120,6 +153,16 @@ export async function createOnlineReservation(
     if (isOverlapViolation(rErr)) return { error: JUST_BOOKED };
     console.error("[public booking] insert failed:", rErr.code);
     return { error: "Couldn't create the reservation. Please try again." };
+  }
+
+  // Count the code's redemption (best-effort, same as the back office;
+  // the race on the counter is known issue #20, fixed with 3.8).
+  if (quote.promo_code && priced.promoRow) {
+    await admin
+      .from("promo_codes")
+      .update({ used_count: (priced.promoRow.used_count ?? 0) + 1 })
+      .eq("id", priced.promoRow.id)
+      .eq("business_id", biz.id);
   }
 
   await admin

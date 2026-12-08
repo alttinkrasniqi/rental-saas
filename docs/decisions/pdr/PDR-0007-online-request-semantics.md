@@ -1,7 +1,8 @@
 # PDR-0007: Online requests — a short hold that expires by itself
 
-- **Status:** Accepted by the team (2026-12-04, Product Manager under delegated authority) — takes
-  effect when the founder gives the M1 go-ahead
+- **Status:** Accepted by the team (2026-12-04, Product Manager under delegated authority) —
+  **confirmed by the founder 2026-12-08 (F1) with stronger anti-abuse safeguards**, see
+  "Founder addendum" below
 - **Author:** Product Manager (Arta)
 - **Source:** [founder decision pack](../founder-decisions-m1.md) §2 and §6 (D9, D10, D21, D22),
   reviewed by the Technical Lead, Backend Engineer and QA Engineer
@@ -147,6 +148,24 @@ open-ended rentals (check Q10) must be resolved before the new protection is swi
 12. *(added)* Approval keeps the price stored on the request; a different price is accepted only from a user with `pricing.override` and a reason, and is logged.
 13. *(added)* With a 6 h length and pickup two or more days away: a hold created at 20:00 local ends at 10:00 next morning; one created at 14:00 ends at 20:00. With pickup at 09:00 tomorrow, a hold created at 20:00 ends at 09:00 (never after pickup).
 14. *(added)* An open-ended rental without an expected return date blocks every later booking on that car until it is returned; one with a date blocks until that date; once overdue, the office shows a conflict warning and the public site shows the car unavailable.
+
+## Founder addendum (2026-12-08, F1): safeguards against hold abuse
+
+The founder approved the 6-hour hold, with one condition: someone must not be able to block many
+cars by sending fake requests (e.g. changing phone numbers). The per-phone limit alone does not
+stop that, so these safeguards are part of BKG-01/BKG-02 (none needs a paid service, PDR-0002):
+
+| Safeguard | Rule (default) |
+|---|---|
+| Holds per phone | **2** live holds per normalised phone (unchanged) |
+| **Holds per business at once** (new) | At most **3** cars held by web requests at the same time; owner can set 1–10. Further requests still arrive in Requests but **without** a hold — the car stays bookable |
+| Requests per device/connection (tightened) | **3 per hour, 6 per day** per IP (today: 10 per hour); refuses when the check errors |
+| **Release a hold** (new) | Owner/approver can end any hold with one tap (recorded, request stays visible) |
+| **Block a number** (new) | Owner can block a phone number: its future requests are refused politely, existing holds end. Recorded in the activity log; unblock any time |
+| Owner alert | Every web request notifies the business (existing email), so abuse is seen quickly |
+
+Phone/SMS verification codes were considered and **not** chosen for M1: they need a paid SMS
+provider (PDR-0002). Revisit if pilots show abuse beyond these limits.
 
 ## Assumptions to validate in pilots
 
