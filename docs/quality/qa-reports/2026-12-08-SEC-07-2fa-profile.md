@@ -83,3 +83,6 @@ own 2-step login and devices on `/profile`, while `/settings` stays closed to th
 another user's factors or devices; the guard is the same `self` rule as before and fails closed on every tenant
 problem tested. SEC-04's `disableTwoFactor` rule is intact. Residual risk: QA-D-1 (P3, activity log accuracy) and the
 live/UI items above.
+
+
+**Update 2026-12-08 (orchestrator):** QA-D-1 fixed — `revokeDevice` now writes the `device_removed` row only when a row was actually deleted; the pinned `it.fails` test was flipped to `it` and passes.

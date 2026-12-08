@@ -87,9 +87,10 @@ export async function revokeDevice(id: string): Promise<SecurityState> {
   if (typeof id !== "string" || !id) return { error: await tr("Couldn't remove the device.") };
   const supabase = await createClient();
 
-  const { error } = await supabase.from("trusted_devices").delete().eq("id", id).eq("user_id", user.id);
+  const { data, error } = await supabase.from("trusted_devices").delete().eq("id", id).eq("user_id", user.id).select("id");
   if (error) return { error: await tr("Couldn't remove the device.") };
-  await logAudit({ action: "device_removed", entity: "device", entityId: id, userId: user.id });
+  // QA-D-1: already gone or not yours -> ok (e.g. removed in another tab), but no activity row.
+  if (Array.isArray(data) && data.length > 0) await logAudit({ action: "device_removed", entity: "device", entityId: id, userId: user.id });
   revalidatePath("/profile");
   return { ok: true };
 }

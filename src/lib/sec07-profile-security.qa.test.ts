@@ -223,7 +223,7 @@ describe("QA SEC-07: every device query is pinned to the session user", () => {
   // did not delete (wrong id, already removed, or someone else's). No security
   // impact — nothing is deleted — but the activity log claims a removal that
   // did not happen. Flip to `it` when the delete checks that a row was removed.
-  it.fails("QA-D-1: no device_removed activity row when nothing was deleted", async () => {
+  it("QA-D-1: no device_removed activity row when nothing was deleted", async () => {
     seedMember("staff");
     await sec.revokeDevice("theirs");
     expect(db.audit.filter((a) => a.action === "device_removed")).toEqual([]);
