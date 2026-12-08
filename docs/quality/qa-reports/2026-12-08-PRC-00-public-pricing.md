@@ -93,3 +93,6 @@ P3 (#87–#89) and the unchanged day-count/time-zone issues (#13, #54). Recommen
 release go-ahead; live check of T14 columns is low risk (back-office create already writes them).
 
 QA files: `src/lib/prc00-public-pricing.qa.test.ts` (11 tests + 1 `it.fails`), `vitest.config.mts` (timeout).
+
+
+**Update 2026-12-08 (orchestrator):** #88 fixed (content-only tie-break in `applicablePriceRule`; pinned test flipped and passes). #89 fixed (public page publishes only not-ended rules for shown cars / all cars). Full suite: 40 files, 1225 passed, 7 expected fail.

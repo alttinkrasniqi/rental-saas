@@ -57,7 +57,14 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
     return_at: b.return_at,
   }));
   const settings = mergeSettings(st?.data ?? {});
-  const priceRules = sanitizePriceRules(pr ?? []).map((x, i) => ({ ...x, id: String(i), label: null }));
+  // #89: only rules that can still apply (not ended) to a car shown here or to all cars,
+  // so past pricing and archived cars' rules are not published. A day of slack
+  // covers time-zone differences; the stored price is always computed on the server.
+  const shownCarIds = new Set(cars.map((c: any) => String(c.id)));
+  const cutoff = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const priceRules = sanitizePriceRules(pr ?? [])
+    .filter((x) => (!x.end_date || x.end_date >= cutoff) && (!x.vehicle_id || shownCarIds.has(String(x.vehicle_id))))
+    .map((x, i) => ({ ...x, id: String(i), label: null }));
 
   return (
     <BookingApp

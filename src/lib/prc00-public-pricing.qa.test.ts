@@ -310,7 +310,7 @@ describe("QA PRC-00 — known P3 pinned", () => {
   // the order the rows come back (no ORDER BY on the page's or the server's query,
   // no tie-break in applicablePriceRule). Page estimate and stored price come from
   // separate queries, so in theory they could disagree. it.fails = "not fixed yet".
-  it.fails("same rules in a different row order give the same rule", () => {
+  it("same rules in a different row order give the same rule (#88 fixed)", () => {
     const a = { id: "a", vehicle_id: null, label: null, start_date: "2027-07-01", end_date: null, adjust_type: "percent" as const, adjust_value: 10 };
     const b = { ...a, id: "b", adjust_value: 30 };
     expect(applicablePriceRule([a, b], CAR, "2027-07-10")?.adjust_value).toBe(applicablePriceRule([b, a], CAR, "2027-07-10")?.adjust_value);
