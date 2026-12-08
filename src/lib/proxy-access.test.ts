@@ -190,7 +190,7 @@ describe("proxy: tenant problems fail closed without loops", () => {
   });
   it("ungated back-office pages make no membership query", async () => {
     db.tables.business_memberships = [member("staff")];
-    for (const p of ["/profile", "/activity", "/export"]) {
+    for (const p of ["/profile", "/export"]) {
       db.queries = [];
       expect(await go(p)).toBeNull();
       expect(db.queries).toEqual([]);

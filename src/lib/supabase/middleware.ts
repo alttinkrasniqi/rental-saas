@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { DEVICE_COOKIE, verifyDeviceToken, sha256hex } from "@/lib/device";
 import { loadPathAccess, type TenantQueryClient } from "@/lib/tenant";
+import { deviceRowTrusted, mfaBlocks, mfaEnrolled, readMfaState, type MfaState } from "@/lib/session-gates";
 
 // Single-domain, multi-tenant routing:
 //  • PUBLIC (no login): the customer booking sites at /s/<slug>, plus /login,
@@ -51,9 +52,15 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // SEC-04: an auth error or exception means "not signed in" (→ /login for the
+  // back office), never a crash that skips the checks below.
+  let user: { id: string } | null = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    user = !error && data?.user?.id ? data.user : null;
+  } catch {
+    user = null;
+  }
 
   // Not logged in and trying to reach a back-office page -> login.
   if (!user && !isPublic) {
@@ -69,30 +76,24 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // MFA assurance: find out whether the user has a TOTP factor enrolled and
-  // whether this session has already stepped up to AAL2. Fails open (treated as
-  // "no MFA") so an error never locks anyone out.
-  let mfaEnrolled = false;
-  let mfaSatisfied = false;
-  if (user) {
-    try {
-      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal) {
-        mfaEnrolled = aal.nextLevel === "aal2";
-        mfaSatisfied = aal.currentLevel === "aal2";
-      }
-    } catch {}
-  }
+  // MFA assurance (SEC-04, known issue #4): does the user have a TOTP factor,
+  // and has this session already entered the code (AAL2)? Fails CLOSED: an
+  // error or an unexpected answer counts as "code still needed" (was: treated
+  // as "no MFA", which skipped the 2-step login). /verify-2fa is never gated
+  // here and offers "Log out", so this cannot loop; once the check works again
+  // a user without MFA is sent on to the app.
+  const mfa: MfaState = user ? await readMfaState(supabase) : "none";
+  const mfaIsEnrolled = mfaEnrolled(mfa);
 
-  // Force the TOTP step when enrolled but not yet satisfied this session.
-  if (user && !isPublic && mfaEnrolled && !mfaSatisfied && path !== "/verify-2fa") {
+  // Force the TOTP step when enrolled but not yet satisfied — or unknown.
+  if (user && !isPublic && mfaBlocks(mfa) && path !== "/verify-2fa") {
     const url = request.nextUrl.clone();
     url.pathname = "/verify-2fa";
     url.search = "";
     return NextResponse.redirect(url);
   }
-  // Leave the 2FA screen once satisfied (or if MFA isn't enrolled after all).
-  if (user && path === "/verify-2fa" && (!mfaEnrolled || mfaSatisfied)) {
+  // Leave the 2FA screen only when we KNOW it is done or not needed.
+  if (user && path === "/verify-2fa" && (mfa === "none" || mfa === "satisfied")) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
@@ -106,28 +107,28 @@ export async function updateSession(request: NextRequest) {
   const deviceSecret = process.env.DEVICE_TOKEN_SECRET;
 
   // Trusted = valid signed cookie AND the device still has a row (so a device
-  // removed in Settings loses access). Fails open only on a DB error.
+  // removed in Settings loses access). SEC-04: fails CLOSED — a database error
+  // or exception means "not trusted" → email code (was: trusted on error).
   const deviceTrusted = async (): Promise<boolean> => {
     if (!deviceSecret || !user) return false;
     const token = request.cookies.get(DEVICE_COOKIE)?.value;
     if (!token || !(await verifyDeviceToken(token, user.id, deviceSecret))) return false;
     try {
       const h = await sha256hex(token);
-      const { data, error } = await supabase
+      const res = await supabase
         .from("trusted_devices")
         .select("id")
         .eq("user_id", user.id)
         .eq("token_hash", h)
         .limit(1)
         .maybeSingle();
-      if (error) return true;
-      return !!data;
+      return deviceRowTrusted(res);
     } catch {
-      return true;
+      return false;
     }
   };
 
-  if (deviceSecret && user && !mfaEnrolled && !isPublic && path !== "/verify-device" && path !== "/verify-2fa") {
+  if (deviceSecret && user && !mfaIsEnrolled && !isPublic && path !== "/verify-device" && path !== "/verify-2fa") {
     if (!(await deviceTrusted())) {
       const url = request.nextUrl.clone();
       url.pathname = "/verify-device";
@@ -137,7 +138,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Already trusted and sitting on the verify screen -> go to the app.
-  if (deviceSecret && user && !mfaEnrolled && path === "/verify-device") {
+  if (deviceSecret && user && !mfaIsEnrolled && path === "/verify-device") {
     if (await deviceTrusted()) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";

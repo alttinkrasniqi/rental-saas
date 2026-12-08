@@ -135,9 +135,14 @@ export function parseRoleDefaults(rows: { role: string; permissions: any }[] | n
   return map;
 }
 
-// The permission a back-office path needs ("owner" = owner-only, null = always).
-export function requiredPermissionForPath(path: string): Permission | "owner" | null {
+// The permission a back-office path needs ("owner" = owner-only, "manager" =
+// owner or manager by role — never grantable per person, null = always).
+export function requiredPermissionForPath(path: string): Permission | "owner" | "manager" | null {
   if (path.startsWith("/team")) return "owner";
+  // SEC-06 (known issue #30, PDR-0008): the activity log shows who did what,
+  // incl. refused attempts and price overrides → owner + manager only.
+  // Exact-segment match so look-alike paths are not caught.
+  if (path === "/activity" || path.startsWith("/activity/")) return "manager";
   if (path.startsWith("/reports") || path.startsWith("/invoices") || path.startsWith("/expenses") || path.startsWith("/fines")) return "finance";
   if (path.startsWith("/cars")) return "cars";
   if (path.startsWith("/marketing") || path.startsWith("/reviews") || path.startsWith("/studio") || path.startsWith("/pricing") || path.startsWith("/loyalty")) return "marketing";
