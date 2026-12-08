@@ -13,6 +13,19 @@
 #
 # No production access and no secrets of any kind: the local stack uses the CLI's built-in demo
 # credentials on localhost inside the runner.
+#
+# FND-02 phase 2 (PR 3.1) — DATABASE TESTS, in the same job after the fingerprint (one
+# `supabase db start`; the fingerprint never sees the seed or the `tests` schema):
+#   1. scripts/db/check-test-seed.mjs   — BLOCKING: the seed holds synthetic data only.
+#   2. supabase/tests-seed/*.sql         — synthetic businesses test-a / test-b (guarded: refuses
+#                                          to run on a database with real-looking data).
+#   3. `supabase test db` (pgTAP, supabase/tests/database/*.test.sql) — tenant isolation under the
+#      current policies, P0-1 characterisation (KNOWN ISSUE lines), regressions.
+# Steps 2-3 are REPORT-ONLY (continue-on-error) until 3 consecutive green runs on main incl. one
+# nightly; PR 3.2 makes them blocking, and they must be blocking before the first step-3
+# migration PR (3.7) merges (docs/engineering/plans/M1-step3-plan.md §2.6). Their pass/fail is in
+# the job summary — a green job does NOT mean the DB tests passed while they are report-only.
+# Run locally: `npm run db:test` (needs Docker + Supabase CLI).
 name: DB baseline
 
 on:
@@ -90,6 +103,72 @@ jobs:
             --actual fingerprint-local \
             --allow supabase/checks/fingerprint-allowlist.json
 
+      # ---- FND-02 phase 2: database tests (supabase/** already covers tests/ and tests-seed/) ----
+      # BLOCKING from day one: guards against personal data in the seed/tests.
+      - name: Test seed — synthetic data only (blocking)
+        if: ${{ !cancelled() }}
+        run: node scripts/db/check-test-seed.mjs
+
+      # REPORT-ONLY (PR 3.1): see header. Guard file 00 stops on any non-test business/user.
+      - name: Apply test seed (report-only)
+        id: seed
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          psql "$LOCAL_DB_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f supabase/tests-seed/00_guard.sql \
+            -f supabase/tests-seed/10_helpers.sql \
+            -f supabase/tests-seed/20_users.sql \
+            -f supabase/tests-seed/30_data.sql 2>&1 | tee db-seed.log
+
+      # REPORT-ONLY (PR 3.1): see header. Every test file runs in a transaction and rolls back.
+      - name: pgTAP database tests (report-only)
+        id: dbtests
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          supabase --version
+          supabase test db 2>&1 | tee db-tests.log
+
+      - name: Database tests summary
+        if: ${{ always() }}
+        run: |
+          log=db-tests.log
+          [ -f "$log" ] || : > "$log"
+          result=$(grep -E "^Result: " "$log" | tail -1)
+          files=$(grep -E "^Files=" "$log" | tail -1)
+          # pg_prove (non-verbose) prints "# Failed test N: ..." for failures; verbose prints "not ok".
+          failed=$(grep -cE "^\s*(not ok |# +Failed test )" "$log" || true)
+          known=$(cat supabase/tests/database/*.sql | grep -c "KNOWN ISSUE" || true)
+          if [ "${{ steps.dbtests.outcome }}" = "success" ] && [ "$result" = "Result: PASS" ]; then
+            verdict="PASS"
+          elif [ "${{ steps.dbtests.outcome }}" = "skipped" ] || [ -z "${{ steps.dbtests.outcome }}" ]; then
+            verdict="NOT RUN (seed or database start failed)"
+          else
+            verdict="FAIL"
+          fi
+          {
+            echo "### Database tests (pgTAP) — REPORT-ONLY until PR 3.2: **${verdict}**"
+            echo ""
+            echo "- Seed scan (blocking): see step 'Test seed — synthetic data only'"
+            echo "- Seed applied: ${{ steps.seed.outcome }}"
+            echo "- supabase test db: ${{ steps.dbtests.outcome }} — ${result:-no Result line} — ${files:-no Files= line}"
+            echo "- Failed assertions: ${failed}"
+            echo "- KNOWN ISSUE lines in the tests (today's gaps pinned on purpose; they PASS while the gap exists): ${known}"
+            echo ""
+            echo "<details><summary>Per-file results and first 60 failures</summary>"
+            echo ""
+            echo '```'
+            grep -E "\.sql \.\." "$log" || echo "(no per-file lines)"
+            grep -E "^\s*not ok |^\s*# " "$log" | head -60 || true
+            grep -E "TEST SEED REFUSED|ERROR" db-seed.log 2>/dev/null | head -20 || true
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "DB TESTS (report-only): ${verdict} | ${result:-no result} | ${files:-} | failed: ${failed}"
+
       # Catalog listings only (no data, no credentials) — kept for review of any difference.
       - name: Upload local fingerprint
         if: ${{ always() }}
@@ -99,6 +178,8 @@ jobs:
           path: |
             fingerprint-local/
             db-start.log
+            db-seed.log
+            db-tests.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -106,10 +187,11 @@ jobs:
         if: ${{ always() }}
         run: |
           {
-            echo "### DB baseline (report-only)"
+            echo "### DB baseline (fingerprint: blocking)"
             echo ""
             echo "- Start + migrations: ${{ steps.start.outcome }}"
             echo "- Fingerprint comparison: ${{ steps.compare.outcome }}"
+            echo "- Database tests (report-only): seed ${{ steps.seed.outcome }}, pgTAP ${{ steps.dbtests.outcome }} — details in the section above"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stop local database
