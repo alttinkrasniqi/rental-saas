@@ -1,10 +1,11 @@
 # Testing strategy
 
-**Current state (2026-12-06):** Vitest unit tests for `src/lib` and repository guards run in
+**Current state (2026-12-08):** Vitest unit tests for `src/lib` and repository guards run in
 `.github/workflows/ci.yml` (FND-02 phase 1). `.github/workflows/db.yml` rebuilds the schema from
 `supabase/migrations/` and compares it with production (FND-01, blocking), then runs the **database
-tests** below (FND-02 phase 2, PR 3.1 — **report-only** until 3 green runs; PR 3.2 makes them
-blocking). No end-to-end tests yet. (History: on 2026-12-03 there were no tests and no CI.)
+tests** below (FND-02 phase 2, PR 3.1), and a second job `rls-api` runs the **real-login tests**
+(PR 3.2). Both are **blocking** since PR 3.2 (pgTAP was report-only in 3.1). No end-to-end tests
+yet. (History: on 2026-12-03 there were no tests and no CI.)
 
 ## Database tests (FND-02 phase 2) — how they work
 
@@ -24,6 +25,27 @@ blocking). No end-to-end tests yet. (History: on 2026-12-03 there were no tests 
 - **Run locally** (Docker + Supabase CLI): `supabase db start` then `npm run db:test`.
 - **Finding pinned in `010`:** foreign-key checks ignore RLS, so a member of A who knows an id of B's
   car/client/rental can attach A's rows to it today (known issue #17; flips with 3.18 composite FKs).
+
+## Real-login tests (FND-02 phase 2b, PR 3.2)
+
+pgTAP simulates a signed-in user with `set_config`; these tests use the **real path**: password
+sign-in through Auth → access token → PostgREST with the anon key → `auth.uid()` → RLS.
+
+- **Users** `scripts/db/seed-auth-users.mjs` creates the same 7 `@example.test` users (fixed UUIDs of
+  `tests.fixed_uid`) through the local Auth admin API, with a random password generated per CI run
+  (masked, never printed or stored). Refuses any non-localhost URL. Run it **before** the seed SQL.
+- **Tests** `tests/db/rls-api.test.ts` (Vitest, own config `vitest.db.config.mts`; `npm test` does not
+  pick them up): owner-a / owner-b see only their own rentals and clients (positive control) and
+  nothing of the other business, even by id; outsider and a signed-out client read 0 rows in every
+  business table; agent-a records a payment (stays allowed) and deletes it — **`KNOWN ISSUE P0-1 (#1)`,
+  flipped by SEC-01**, same label as pgTAP `020`; agent-a cannot write a payment into B (42501);
+  expired, garbage, wrong-secret and tampered tokens get 401 (with positive controls).
+- **CI** job `rls-api` in `db.yml`: `supabase start` with only db + auth + rest (+ gateway, storage);
+  the `-x` names are taken from the CLI's own `--help`. Blocking.
+- **Run locally** (Docker + Supabase CLI): `supabase start`; set `SUPABASE_API_URL`,
+  `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `SUPABASE_JWT_SECRET` from `supabase status` (local demo
+  values) and any `TEST_USER_PASSWORD` (12+ chars); `node scripts/db/seed-auth-users.mjs`; apply
+  `supabase/tests-seed/*.sql` with psql (as in `npm run db:test`); `npm run test:db-api`.
 
 ## Pyramid (proposed by QA, accepted as direction; ADR-0008 pending)
 
@@ -82,4 +104,4 @@ generated from the reproducible schema; lint passing or baselined; CI blocking o
 Only executed checks count. QA reports (`docs/quality/qa-reports/`) list what was run, output,
 and what was **not verified** (no DB, no running app) — never "passed" by inspection.
 
-_Owner: QA Engineer · Last reviewed: 2026-12-06_
+_Owner: QA Engineer · Last reviewed: 2026-12-08_

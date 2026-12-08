@@ -2,8 +2,8 @@
 // Test-seed personal-data guard — FND-02 phase 2 (PR 3.1), plan
 // docs/engineering/plans/M1-step3-plan.md §2.1/§2.6. BLOCKING in .github/workflows/db.yml.
 //
-// The database test seed (supabase/tests-seed/) and the pgTAP tests (supabase/tests/)
-// must contain synthetic data only (CLAUDE.md §5: no personal data in fixtures).
+// The database test seed (supabase/tests-seed/), the pgTAP tests (supabase/tests/) and the
+// real-login tests (tests/db/, PR 3.2) must contain synthetic data only (CLAUDE.md §5: no personal data in fixtures).
 // Fails (exit 1) when any of these files contains:
 //   - an email address that does not end in @example.test
 //   - a webmail domain (gmail, hotmail, yahoo, outlook, icloud, live, msn, aol, proton)
@@ -12,7 +12,7 @@
 //   - a JWT-looking token ("eyJ...")
 //
 // Read-only. Usage:
-//   node scripts/db/check-test-seed.mjs              (scans ./supabase/tests-seed and ./supabase/tests)
+//   node scripts/db/check-test-seed.mjs              (scans ./supabase/tests-seed, ./supabase/tests and ./tests/db)
 //   node scripts/db/check-test-seed.mjs --root <dir> (scans the same folders under <dir>; used by its test)
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -21,7 +21,7 @@ import { join, relative, resolve } from "node:path";
 const args = process.argv.slice(2);
 const rootArg = args.indexOf("--root");
 const ROOT = resolve(rootArg >= 0 ? args[rootArg + 1] : process.cwd());
-const DIRS = ["supabase/tests-seed", "supabase/tests"];
+const DIRS = ["supabase/tests-seed", "supabase/tests", "tests/db"];
 
 const RULES = [
   {
