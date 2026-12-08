@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEC-09 · Ekipi dhe lejet — mockup interaktiv (MenaxhoRentin)</title>
+<style>
+:root{
+ --background:210 20% 98%;--foreground:222 47% 11%;--card:0 0% 100%;
+ --primary:356 62% 43%;--primary-foreground:0 0% 100%;
+ --muted:210 40% 96%;--muted-foreground:215 16% 47%;
+ --border:214 32% 91%;--input:214 32% 91%;--destructive:0 72% 51%;
+ --ok-bg:149 80% 90%;--ok-fg:163 94% 24%;
+ --info-bg:204 94% 94%;--info-fg:201 96% 32%;
+ --warn-bg:48 96% 89%;--warn-fg:26 90% 32%;
+ --err-bg:356 100% 95%;--err-fg:345 83% 41%;
+ --doc:220 14% 93%;--note-bg:250 100% 97%;--note-fg:250 45% 32%;--note-bd:250 60% 65%;
+}
+.dark{
+ --background:222 24% 9%;--foreground:210 20% 96%;--card:222 22% 12%;
+ --primary:356 72% 56%;--muted:217 20% 16%;--muted-foreground:215 18% 66%;
+ --border:217 18% 22%;--input:217 18% 24%;--destructive:0 70% 56%;
+ --ok-bg:160 60% 16%;--ok-fg:152 70% 68%;
+ --info-bg:201 70% 18%;--info-fg:199 90% 74%;
+ --warn-bg:35 70% 16%;--warn-fg:45 95% 68%;
+ --err-bg:345 55% 18%;--err-fg:351 95% 78%;
+ --doc:222 26% 6%;--note-bg:250 30% 16%;--note-fg:250 80% 85%;--note-bd:250 50% 55%;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45;background:hsl(var(--doc));color:hsl(var(--foreground))}
+h1,h2,h3,h4,p{margin:0}
+button,input{font:inherit;color:inherit}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.i5{width:20px;height:20px}.i6{width:26px;height:26px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .9s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+/* ---------- document chrome (not product UI) ---------- */
+.bar{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.bar .ttl{font-weight:700;margin-right:auto}
+.tg{display:inline-flex;background:hsl(var(--muted));border-radius:12px;padding:3px;gap:3px}
+.tg button{border:0;background:transparent;min-height:36px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));cursor:pointer}
+.tg button.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid hsl(var(--border));cursor:pointer}
+.ck input{accent-color:hsl(var(--primary));width:16px;height:16px}
+.wrap{max-width:1360px;margin:0 auto;padding:24px}
+.intro{max-width:940px}
+.intro h1{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.intro p{margin-top:8px;color:hsl(var(--muted-foreground))}
+section.grp{margin-top:40px}
+section.grp>h2{font-size:20px;font-weight:700}
+section.grp>p{color:hsl(var(--muted-foreground));margin-top:4px;max-width:940px}
+.frames{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:18px}
+.shot{margin:0}
+.shot>h3{font-size:13px;font-weight:700;margin:0 0 10px;color:hsl(var(--muted-foreground))}
+.phone{width:380px;border-radius:44px;padding:10px;background:#0b0d12;box-shadow:0 24px 50px -24px rgba(0,0,0,.5)}
+.phone .app{height:780px;border-radius:34px}
+.deskwrap{width:100%;overflow-x:auto;padding-bottom:6px}
+.desk{min-width:1180px;border-radius:16px;overflow:hidden;border:1px solid hsl(var(--border));box-shadow:0 24px 50px -30px rgba(0,0,0,.5)}
+.desk .app{height:800px}
+.chrome{height:34px;background:hsl(var(--muted));display:flex;align-items:center;gap:6px;padding:0 14px;border-bottom:1px solid hsl(var(--border))}
+.chrome i{width:10px;height:10px;border-radius:50%;background:hsl(var(--border));display:block}
+.chrome span{margin-left:12px;font-size:12px;color:hsl(var(--muted-foreground))}
+.note{margin-top:12px;border:1px dashed hsl(var(--note-bd));background:hsl(var(--note-bg));color:hsl(var(--note-fg));border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;max-width:940px}
+.note ul{margin:4px 0 0;padding-left:16px}
+body.hide-notes .note{display:none}
+.howto{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.howto span{font-size:12px;padding:4px 10px;border-radius:999px;background:hsl(var(--card));border:1px solid hsl(var(--border))}
+.dd{margin-top:20px;border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));overflow:hidden}
+.dd h2{font-size:16px;font-weight:700;padding:14px 18px;border-bottom:1px solid hsl(var(--border))}
+.dd table{width:100%;border-collapse:collapse;font-size:13px}
+.dd td,.dd th{padding:9px 18px;border-bottom:1px solid hsl(var(--border)/.7);text-align:left;vertical-align:top}
+.dd th{font-size:12px;color:hsl(var(--muted-foreground));font-weight:600}
+.dd tr:last-child td{border-bottom:0}
+.dd td:first-child{font-weight:700;white-space:nowrap;color:hsl(var(--muted-foreground))}
+.dd .scrollt{max-height:520px;overflow:auto}
+
+/* ---------- product UI (inside .app) ---------- */
+.app{container:app/inline-size;position:relative;overflow:hidden;background:hsl(var(--background));color:hsl(var(--foreground))}
+.shell{display:flex;flex-direction:column;height:100%}
+.colm{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.main{flex:1;min-height:0;overflow:auto}
+.content{padding:16px;display:flex;flex-direction:column;gap:14px}
+.sb{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:12px;font-weight:700}
+.ptop{display:flex;align-items:center;gap:6px;min-height:56px;flex:none;padding:0 10px 0 4px;background:hsl(var(--card));border-bottom:1px solid hsl(var(--border))}
+.ptop .t{font-size:16px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side,.dhead{display:none}
+.bnav{display:flex;flex:none;background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:6px 4px 12px}
+.bnav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:hsl(var(--muted-foreground));min-height:44px;justify-content:center}
+.bnav span.on{color:hsl(var(--primary))}
+.card{border-radius:16px;border:1px solid hsl(var(--border));background:hsl(var(--card));box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.cb{padding:20px}.cb.tight{padding:16px}
+.bt{border-top:1px solid hsl(var(--border)/.6)}
+.ch{display:flex;align-items:flex-start;gap:12px;padding:16px}
+.ct{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.chip{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none;background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.chip.sm{width:32px;height:32px;border-radius:10px}
+.chip.mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.sub{font-size:12px;color:hsl(var(--muted-foreground))}
+.mut{color:hsl(var(--muted-foreground))}
+.lbl{display:block;font-size:12px;font-weight:600;margin-bottom:6px}
+.help{font-size:12px;color:hsl(var(--muted-foreground));margin-top:8px}
+.blk{display:block}
+.flex{display:flex}.ac{align-items:center}.g8{gap:8px}.g12{gap:12px}.f1{flex:1;min-width:0}
+.mt6{margin-top:6px}.mt12{margin-top:12px}
+.t13{font-size:13px}.t16{font-size:16px}.t22{font-size:22px}.w6{font-weight:600}.w7{font-weight:700}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge .i{width:12px;height:12px}
+.b-ok{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.b-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.b-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.b-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground));box-shadow:inset 0 0 0 1px hsl(var(--border))}
+.b-p{background:hsl(var(--primary)/.1);color:hsl(var(--primary))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;font-size:14px;border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn[disabled]{opacity:.7;cursor:progress}
+.btn-p{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.btn-s{background:hsl(var(--card));border-color:hsl(var(--border))}
+.btn-g{background:transparent;color:hsl(var(--muted-foreground))}
+.btn-d{background:hsl(var(--card));border-color:hsl(var(--err-fg)/.35);color:hsl(var(--err-fg))}
+.btn-dp{background:hsl(var(--destructive));color:#fff}
+.btn-blk{width:100%}
+.btn.sm{padding:0 12px}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:0;background:transparent;cursor:pointer;flex:none}
+.alert{display:flex;gap:10px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.45}
+.alert>.i{margin-top:2px}
+.a-warn{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.a-err{background:hsl(var(--err-bg));color:hsl(var(--err-fg))}
+.a-info{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.a-mu{background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.prot{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:hsl(var(--muted-foreground));padding:10px 12px;border-radius:12px;border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.prot .i{color:hsl(var(--ok-fg));margin-top:1px}
+.seg{display:flex;background:hsl(var(--muted)/.8);border-radius:16px;padding:4px;gap:4px}
+.seg>button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:transparent;border-radius:12px;font-size:13px;font-weight:600;color:hsl(var(--muted-foreground));padding:0 8px;cursor:pointer}
+.seg>button.on{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.04)}
+.rows>*+*{margin-top:8px}
+.av{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;font-size:13px;font-weight:800;flex:none}
+.av.t0{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.av.t1{background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.av.t2{background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.av.t3{background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:12px 14px;border-radius:12px;border:1px solid hsl(var(--border)/.8);background:hsl(var(--card));text-align:left;cursor:pointer}
+.mrow:hover{background:hsl(var(--muted)/.4)}
+.tx .nm{display:block;font-weight:600}
+.tx .ds{display:block;font-size:12px;color:hsl(var(--muted-foreground));margin-top:1px}
+.meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+/* permission rows */
+.secthead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:hsl(var(--muted-foreground));padding:14px 16px 6px}
+.sr{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 16px;border:0;border-top:1px solid hsl(var(--border)/.6);background:transparent;text-align:left;cursor:pointer}
+.sr:hover{background:hsl(var(--muted)/.35)}
+.sr.dis{cursor:not-allowed}
+.sr.dis .tx,.sr.dis .sw{opacity:.5}
+.sr.dis:hover{background:transparent}
+.sw{width:44px;height:26px;border-radius:999px;background:hsl(var(--border));position:relative;flex:none;display:block}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.sw.on{background:hsl(var(--primary))}.sw.on::after{left:21px}
+.dis .sw{background:hsl(var(--muted));box-shadow:inset 0 0 0 1px hsl(var(--border))}
+.chg{display:inline-flex;align-items:center;gap:5px;margin-top:3px;font-size:11px;font-weight:700;color:hsl(var(--warn-fg));background:hsl(var(--warn-bg));border-radius:999px;padding:1px 8px}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.warnline{display:flex;gap:6px;align-items:flex-start;margin-top:4px;font-size:12px;color:hsl(var(--warn-fg))}
+.warnline .i{width:14px;height:14px;margin-top:1px}
+.kids{margin:0 12px 10px 31px;border-left:2px solid hsl(var(--primary)/.25);border-radius:0 0 0 10px}
+.kids.off{border-left-style:dashed;border-left-color:hsl(var(--border))}
+.kids .sr{padding-left:14px;min-height:56px;border-top-color:hsl(var(--border)/.45)}
+.kh{display:flex;align-items:center;gap:6px;padding:8px 14px 4px;font-size:12px;font-weight:700;color:hsl(var(--muted-foreground))}
+.kh .i{width:14px;height:14px}
+.kwarn{display:flex;gap:8px;align-items:flex-start;margin:4px 0 4px 14px;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:600;background:hsl(var(--muted));color:hsl(var(--foreground))}
+.kwarn .i{width:14px;height:14px;margin-top:2px;color:hsl(var(--muted-foreground))}
+.finnote{display:flex;gap:8px;margin:0 16px 12px 60px;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.45;background:hsl(var(--info-bg));color:hsl(var(--info-fg))}
+.finnote .i{width:14px;height:14px;margin-top:2px}
+/* summary */
+.lh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.lh.ok{color:hsl(var(--ok-fg))}.lh.no{color:hsl(var(--muted-foreground))}
+.sl{margin:6px 0 0;padding-left:18px;font-size:13px}
+.sl li+li{margin-top:4px}
+.prefoot{display:flex;gap:8px;margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12px;background:hsl(var(--warn-bg));color:hsl(var(--warn-fg))}
+.prefoot .i{width:14px;height:14px;margin-top:2px}
+.oo div{display:flex;gap:8px;align-items:center;font-size:13px}
+.oo div+div{margin-top:8px}
+.empty{text-align:center}
+.ebox{width:48px;height:48px;border-radius:16px;background:hsl(var(--muted));color:hsl(var(--muted-foreground));display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+/* save bar */
+.savebar{flex:none;background:hsl(var(--card));border-top:1px solid hsl(var(--border));padding:10px 12px;box-shadow:0 -6px 18px rgba(15,23,42,.06)}
+.savebar .alert{margin-bottom:10px}
+.savebar .rw{display:flex;align-items:center;gap:8px}
+/* toast */
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:140px;z-index:30;max-width:calc(100% - 32px);pointer-events:none}
+.toast>div{display:flex;gap:8px;align-items:center;padding:10px 14px;border-radius:12px;background:hsl(var(--foreground));color:hsl(var(--background));font-size:13px;font-weight:600;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+/* dialog / sheet */
+.ov{position:absolute;inset:0;z-index:40}
+.scrim{position:absolute;inset:0;background:rgba(15,23,42,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow:auto;background:hsl(var(--card));border-radius:24px 24px 0 0;padding:8px 20px 22px;box-shadow:0 -12px 32px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:14px}
+.grab{width:40px;height:4px;border-radius:4px;background:hsl(var(--border));margin:4px auto 0;flex:none}
+.sh-t{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.inp{display:block;min-height:44px;width:100%;padding:0 12px;border-radius:10px;border:1px solid hsl(var(--input));background:hsl(var(--card));font-size:14px}
+.inp:focus{outline:none;border-color:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.18)}
+.inp.bad{border-color:hsl(var(--err-fg))}
+.ferr{font-size:12px;color:hsl(var(--err-fg));margin-top:6px;font-weight:600}
+.fs{border:0;margin:0;padding:0}
+.opt{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:12px 14px;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--card));cursor:pointer}
+.opt+.opt{margin-top:8px}
+.opt input{accent-color:hsl(var(--primary));width:20px;height:20px;margin:1px 0 0;flex:none}
+.opt:has(input:checked){border-color:hsl(var(--primary));background:hsl(var(--primary)/.05);box-shadow:inset 0 0 0 1px hsl(var(--primary))}
+.boxm{border-radius:12px;border:1px solid hsl(var(--border));background:hsl(var(--muted)/.5);padding:12px 14px}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.kv+.kv{margin-top:8px}
+.kv code{padding:3px 8px;border-radius:6px;border:1px solid hsl(var(--border));background:hsl(var(--card))}
+.okbig{width:52px;height:52px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;background:hsl(var(--ok-bg));color:hsl(var(--ok-fg))}
+.center{text-align:center}
+/* role matrix (desktop) */
+.roles-matrix{display:none}
+.mx{width:100%;border-collapse:collapse;font-size:13px}
+.mx th{font-size:12px;font-weight:700;color:hsl(var(--muted-foreground));text-align:left;padding:12px 16px;border-bottom:1px solid hsl(var(--border));vertical-align:bottom}
+.mx td{padding:10px 16px;border-top:1px solid hsl(var(--border)/.6);vertical-align:middle}
+.mx .c{text-align:center;width:150px}
+.mx tr.kid td:first-child{padding-left:44px;position:relative}
+.mx tr.kid td:first-child>.i{position:absolute;left:18px;top:13px}
+.mx tr.khr td{padding:8px 16px 4px 44px;font-size:12px;font-weight:700;color:hsl(var(--muted-foreground));border-top:0;background:hsl(var(--muted)/.35)}
+.mx tr.kid td{background:hsl(var(--muted)/.35)}
+.mx tr.grp td{background:hsl(var(--muted)/.6)}
+.mx .finnote{margin:8px 0 0}
+.cs{display:inline-flex;align-items:center;justify-content:center;width:56px;height:44px;border:0;background:transparent;border-radius:10px;cursor:pointer}
+.cs.dis{cursor:not-allowed}.cs.dis .sw{opacity:.5}
+.needs{display:block;font-size:11px;color:hsl(var(--muted-foreground));margin-top:2px}
+.okc{color:hsl(var(--ok-fg))}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.mgrid .pane-person{display:none}
+.shell[data-view=person] .pane-list{display:none}
+.shell[data-view=person] .pane-person{display:flex}
+.pane-person{flex-direction:column;gap:14px}
+.roles-phone{display:flex;flex-direction:column;gap:14px}
+.rollout{display:flex;gap:12px;padding:16px;border-color:hsl(var(--primary)/.35)}
+.shell[data-view=person] .tabs,.shell[data-view=person] .rollout{display:none}
+
+@container app (min-width:880px){
+ .shell{flex-direction:row}
+ .side{display:block;width:224px;flex:none;border-right:1px solid hsl(var(--border));background:hsl(var(--card));padding:16px 12px;overflow:auto}
+ .side .brand{font-weight:800;font-size:15px;padding:4px 12px 14px;color:hsl(var(--primary))}
+ .side a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;color:hsl(var(--muted-foreground));font-weight:500;font-size:13px}
+ .side a.on{background:hsl(var(--primary)/.1);color:hsl(var(--primary));font-weight:600}
+ .sb,.ptop,.bnav{display:none}
+ .dhead{display:flex;align-items:flex-end;gap:16px}
+ .content{padding:24px 32px 32px}
+ .tabs{max-width:340px}
+ .mgrid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+ .mgrid .pane-list{display:block!important;position:sticky;top:0}
+ .mgrid .pane-person{display:flex!important}
+ .shell[data-view=person] .tabs{display:flex}
+ .shell[data-view=person] .rollout{display:flex}
+ .mrow.sel{border-color:hsl(var(--primary));box-shadow:inset 0 0 0 1px hsl(var(--primary));background:hsl(var(--primary)/.04)}
+ .roles-phone{display:none}
+ .roles-matrix{display:block}
+ .sheet{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:480px;border-radius:16px;padding:22px 24px}
+ .grab{display:none}
+ .toast{bottom:90px}
+ .savebar{padding:12px 32px}
+ .savebar .rw{justify-content:flex-end}
+ .savebar .rw .f1{flex:1}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="xc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></symbol>
+  <symbol id="userminus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+  <symbol id="mega" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="shieldalert" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="corner" viewBox="0 0 24 24"><path d="m15 10 5 5-5 5"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+ </defs>
+</svg>
+
+<div class="bar">
+ <span class="ttl">MenaxhoRentin · SEC-09 Ekipi dhe lejet</span>
+ <div class="tg" role="group" aria-label="Gjuha / Language"><button type="button" data-g="lang:sq" class="on">SQ</button><button type="button" data-g="lang:en">EN</button></div>
+ <div class="tg" role="group" aria-label="Protection state"><button type="button" data-g="lock:1" class="on">Mbrojtja aktive (pas SEC-01c)</button><button type="button" data-g="lock:0">Ende jo (para SEC-01c)</button></div>
+ <label class="ck"><input type="checkbox" id="cFail"> Ruajtja dështon</label>
+ <label class="ck"><input type="checkbox" id="cEmpty"> Ekip bosh</label>
+ <button class="btn btn-s" id="tReset" type="button">Rifillo</button>
+ <button class="btn btn-s" id="tDark" type="button"><svg class="i"><use href="#moon"/></svg> Light / Dark</button>
+ <button class="btn btn-s" id="tNotes" type="button"><svg class="i"><use href="#note"/></svg> EN notes</button>
+</div>
+
+<div class="wrap">
+ <div class="intro">
+  <h1>SEC-09 · Team screen: who can do what</h1>
+  <p>Interactive mockup for PR 3.17 (founder decision F7), PDR-0008 and PRD M1-01 §E. It builds on the reviewed M1-01 mockup (<code>M1-01-roles-and-permissions.html</code>: tabs Anëtarët/Rolet, explicit save, "Vetëm pronari" block, role-change confirm, "Ndryshuar" marker) and adds what SEC-09 needs: special switches nested under their parent area, a plain-words summary, honest protection states, and the save/error/invite flows. <b>The phone (360 px) and the desktop below are the same live prototype</b> — change something in one and the other follows. Product Designer (Elira), 2026-12-08. Names and emails are fictional.</p>
+  <div class="howto"><span>Tap Blerim → turn "Rentat dhe kalendari" off → watch the 5 special switches go inactive</span><span>Toolbar "Ruajtja dështon" → Save → error state</span><span>Toolbar "Ende jo" → the pre-lock wording</span><span>"Shto" → invite flow</span><span>Rolet → role defaults (desktop: matrix)</span><span>SQ / EN copy toggle</span></div>
+ </div>
+
+ <section class="grp">
+  <h2>Live prototype</h2>
+  <div class="frames">
+   <figure class="shot">
+    <h3>Phone · 360 px</h3>
+    <div class="phone"><div class="app" id="ph"></div></div>
+    <div class="note" style="max-width:380px"><ul><li>Whole row is the tap target (≥ 56 px) with <code>role="switch"</code>; the label is the row text.</li><li>List → person is a push screen; back arrow returns. Save bar sits above the bottom nav.</li><li>Dialogs are bottom sheets on phone, centred dialogs on desktop. Escape closes.</li></ul></div>
+   </figure>
+  </div>
+  <figure class="shot" style="margin-top:28px">
+   <h3>Desktop · ≥ 880 px container (same state)</h3>
+   <div class="deskwrap"><div class="desk"><div class="chrome"><i></i><i></i><i></i><span>app.menaxhorentin.com/team</span></div><div class="app" id="dk"></div></div></div>
+   <div class="note">Desktop shows the list and the selected person side by side. The Rolet tab becomes a matrix (owner column locked, one switch per role, special switches indented under their parent) with both role summaries below. Same sticky save bar.</div>
+  </figure>
+ </section>
+
+ <div class="dd">
+  <h2>Design decisions (each with a one-line reason)</h2>
+  <table>
+   <tr><th>#</th><th>Decision</th><th>Reason</th></tr>
+   <tr><td>T1</td><td>Keep M1-01's structure: tabs <b>Anëtarët / Rolet</b>, explicit sticky <b>"Ruaj ndryshimet"</b>, read-only <b>"Vetëm pronari"</b> block, confirm on role change (personal changes reset), <b>"Ndryshuar"</b> badge.</td><td>Already reviewed against PRD M1-01; consistency beats novelty. Explicit save = one activity-log entry per save with before → after.</td></tr>
+   <tr><td>T2</td><td>The six special switches are <b>nested inside their parent area</b> (5 under "Rentat dhe kalendari", 1 under "Financat") with a tree line. When the parent is off they stay visible but greyed, show "Këto vlejnë vetëm kur „…“ është ndezur", and read as off; the saved value comes back when the parent is turned on.</td><td>The dependency is shown by the layout itself, not by a footnote. Replaces M1-01 D7 (separate "Leje të veçanta" card with "Kërkon: …").</td></tr>
+   <tr><td>T3</td><td><b>"Me pak fjalë"</b> card under every person and role: plain sentences in two lists, <b>Lejohet</b> / <b>Nuk lejohet</b>, generated from what actually works (a switch under an off area counts as off). Includes the honest handover sentence when Finances are off.</td><td>Owners think "can Blerim give refunds?", not in switches. It also catches mistakes before saving.</td></tr>
+   <tr><td>T4</td><td><b>Protection state is always stated.</b> After SEC-01c: a quiet line "Mbrojtja aktive" + the one-time card "Ekipi tani mbrohet vërtet". Before: an amber banner "Mbrojtja e plotë ende s'është aktive …", the summary header becomes "Nuk i shfaqet në aplikacion" with a footnote, and the rollout card does not exist.</td><td>The screen must never promise protection that isn't live. Recommendation: release only with/after 01c (plan 3.17); the "before" copy is a safety net if the order slips.</td></tr>
+   <tr><td>T5</td><td>Overrides: each changed row shows "ndryshuar · roli: Jo/Po" (what the role would give), plus a count banner and one "Kthe në parazgjedhjet e rolit" button. Turning a row back to the role value removes the override.</td><td>The owner sees who differs from the role and in which direction.</td></tr>
+   <tr><td>T6</td><td>A money switch (refund, price change, cancel with payments, finance edits) turned on for a <b>Rental agent</b> shows an amber line "Veprim me para. Jepja vetëm dikujt që i beson." No extra confirm.</td><td>PDR-0008 trade-offs 3 and 5: allowed per person, but the owner should notice. A confirm would slow the normal case.</td></tr>
+   <tr><td>T7</td><td>"Cilësimet" stays as the 7th area (code: <code>SECTIONS</code>) with an honest description (extras, fees, review link; IBAN/currency/time zone stay owner-only).</td><td>M1-01 D3 (retire it) is not yet decided; see notes. If retired, the row simply disappears.</td></tr>
+   <tr><td>T8</td><td>Saving: all switches disabled, spinner on the button, "Duke ruajtur…". Failure: rose alert in the save bar, <b>changes kept</b>, button becomes "Provo përsëri". Success: toast "U ruajt. Ndryshimi u shënua te Aktiviteti."</td><td>A lost edit on a phone is the worst outcome; the toast confirms the audit trail (SEC-09 includes the log entry).</td></tr>
+   <tr><td>T9</td><td>Invite keeps today's flow (login + temporary password) with role cards that explain each role, starts from the role defaults, and ends with "Shiko lejet" straight to the person.</td><td>No new paid dependency; the last step is where owners fine-tune.</td></tr>
+   <tr><td>T10</td><td>Remove from team = immediate action with a confirm saying history stays under their name. Owner row: no role switch, no remove.</td><td>Removing is not a draft edit; "history stays" removes the fear of losing records.</td></tr>
+   <tr><td>T11</td><td>The screen does <b>not</b> say "nobody can delete money history" yet.</td><td>That is true only after DAT-01 in the database (F6); add the line then.</td></tr>
+   <tr><td>T12</td><td>Admin uses tokens only (cards, cherry primary, emerald/sky/amber/rose status); status is never colour-only (icon + text).</td><td>Design system §2, §7; dark mode works via tokens.</td></tr>
+  </table>
+ </div>
+
+ <div class="dd">
+  <h2>Copy (SQ → EN key) — generated from the prototype's strings</h2>
+  <div class="scrollt"><table id="copyT"></table></div>
+ </div>
+ <p class="sub" style="margin:40px 0 24px">Self-contained file, no network calls. All names, emails and passwords are fictional.</p>
+</div>
+
+<script>
+(function(){
+/* ---------- model (mirrors src/lib/permissions.ts) ---------- */
+var SEC=['rentals','clients','cars','marketing','finance','website','settings'];
+var SW=['payments.record','payments.refund','pricing.override','rentals.void','requests.decide','finance.write'];
+var PARENT={'payments.record':'rentals','payments.refund':'rentals','pricing.override':'rentals','rentals.void':'rentals','requests.decide':'rentals','finance.write':'finance'};
+var KIDS={rentals:SW.slice(0,5),finance:['finance.write']};
+var ICON={rentals:'clip',clients:'users',cars:'car',marketing:'mega',finance:'wallet',website:'globe',settings:'sliders'};
+var RISKY=['payments.refund','pricing.override','rentals.void','finance.write'];
+var ALL=SEC.concat(SW);
+function mk(list){var o={};ALL.forEach(function(k){o[k]=list.indexOf(k)>=0});return o}
+var BUILTIN={manager:mk(ALL),staff:mk(['rentals','clients','payments.record','requests.decide'])};
+var MEMBERS0=[
+ {id:'m1',name:'Arben Gashi',email:'arben@shembull.com',role:'owner',active:true,last:'l_2m',self:true,ov:{}},
+ {id:'m2',name:'Arta Krasniqi',email:'arta@shembull.com',role:'manager',active:true,last:'l_1h',ov:{}},
+ {id:'m3',name:'Blerim Hoxha',email:'blerim@shembull.com',role:'staff',active:true,last:'l_2h',ov:{'payments.refund':true}},
+ {id:'m4',name:'Drita Berisha',email:'drita@shembull.com',role:'staff',active:false,ov:{}}
+];
+
+/* ---------- copy: key -> [SQ, EN] ---------- */
+var L={
+ team:['Ekipi','Team'],
+ team_sub:['Kush punon me ty dhe çka mund të bëjë secili.','Who works with you and what each person can do.'],
+ tab_members:['Anëtarët','Members'],tab_roles:['Rolet','Roles'],
+ add:['Shto','Add'],add_member:['Shto anëtar','Add member'],
+ owner:['Pronar','Owner'],manager:['Menaxher','Manager'],staff:['Agjent qiraje','Rental agent'],
+ you:['ti','you'],notyet:['Ende s’është kyçur','Not signed in yet'],
+ l_2m:['Kyçur para 2 minutash','Signed in 2 minutes ago'],l_1h:['Kyçur para 1 ore','Signed in 1 hour ago'],l_2h:['Kyçur para 2 orësh','Signed in 2 hours ago'],l_new:['Shtuar sot · ende s’është kyçur','Added today · not signed in yet'],
+ changed:['Ndryshuar','Changed'],
+ role:['Roli','Role'],
+ role_owner_d:['Sheh dhe bën gjithçka. I vetmi që menaxhon ekipin.','Sees and does everything. The only one who manages the team.'],
+ role_manager_d:['Drejton punën e përditshme: veturat, çmimet, financat. Nuk menaxhon ekipin.','Runs daily work: cars, prices, finances. Doesn’t manage the team.'],
+ role_staff_d:['Punon në sportel: rezervime, dorëzime, kthime dhe pagesa.','Works the counter: bookings, handovers, returns and payments.'],
+ perms_title:['Çka mund të bëjë','What they can do'],
+ perms_person_sub:['Fillon nga roli. Çdo ndryshim këtu vlen vetëm për këtë person.','Starts from the role. A change here applies only to this person.'],
+ perms_role_sub:['Vlen për {n}, përveç kur ia ndryshon dikujt veç.','Applies to {n}, unless you change it for one person.'],
+ people1:['1 person','1 person'],peoplen:['{n} persona','{n} people'],
+ special:['Leje të veçanta','Special permissions'],
+ needs_parent:['Këto vlejnë vetëm kur „{p}“ është ndezur.','These only work when “{p}” is on.'],
+ needs_short:['Kërkon: {p}','Needs: {p}'],
+ s_rentals:['Rentat dhe kalendari','Rentals and calendar'],d_rentals:['Rezervime, dorëzime, kthime. Sheh edhe veturat.','Bookings, handovers, returns. Also sees the cars.'],
+ s_clients:['Klientët','Clients'],d_clients:['Ndryshon të dhënat e klientëve, sheh listën e pritjes.','Edits client details, sees the waitlist.'],
+ s_cars:['Veturat','Cars'],d_cars:['Shton e ndryshon vetura, çmimet bazë dhe mirëmbajtjen.','Adds and edits cars, base prices and maintenance.'],
+ d_cars_off:['Pa këtë, i sheh veturat, por s’i ndryshon.','Without this, they see the cars but can’t change them.'],
+ s_marketing:['Marketingu dhe çmimet','Marketing and prices'],d_marketing:['Rregullat e çmimeve, kodet e zbritjes, besnikëria, postimet.','Price rules, discount codes, loyalty, posts.'],
+ s_finance:['Financat','Finances'],d_finance:['Të hyrat, raportet, shpenzimet, gjobat dhe faturat.','Revenue, reports, expenses, fines and invoices.'],
+ fin_note:['Pa Financat nuk sheh të hyrat, raportet, shpenzimet dhe gjobat. Sheh megjithatë çmimin dhe borxhin e rentës që po e dorëzon — i duhen për dorëzim.','Without Finances they don’t see revenue, reports, expenses or fines. They still see the price and balance of the rental they’re handing over — they need them at handover.'],
+ s_website:['Faqja online','Website'],d_website:['Faqja publike e rezervimeve dhe cilësimet e saj.','The public booking site and its settings.'],
+ s_settings:['Cilësimet','Settings'],d_settings:['Shtesat, tarifat dhe linku i vlerësimeve. IBAN-i, valuta dhe zona kohore mbeten vetëm të pronarit.','Extras, fees and the review link. IBAN, currency and time zone stay owner-only.'],
+ sh_rentals:['Rentat','Rentals'],sh_clients:['Klientët','Clients'],sh_cars:['Veturat','Cars'],sh_marketing:['Marketingu','Marketing'],sh_finance:['Financat','Finances'],sh_website:['Faqja','Website'],sh_settings:['Cilësimet','Settings'],
+ 'w_payments.record':['Regjistron pagesa dhe merr depozita','Record payments and take deposits'],'wd_payments.record':['Në dorëzim dhe në kthim.','At handover and return.'],
+ 'w_payments.refund':['Rimburson dhe kthen depozita','Refunds and returning deposits'],'wd_payments.refund':['Deri në shumën që është paguar.','Up to the amount that was paid.'],
+ 'w_pricing.override':['Ndryshon çmimin ose jep zbritje','Change the price or give a discount'],'wd_pricing.override':['Me arsye, që e sheh ti.','With a reason you can see.'],
+ 'w_rentals.void':['Anulon rezervime që kanë pagesa','Cancel bookings that already have payments'],'wd_rentals.void':['Pa këtë, anulon vetëm ato pa pagesa.','Without this, only bookings with no payment.'],
+ 'w_requests.decide':['Aprovon ose refuzon kërkesat online','Approve or decline online requests'],'wd_requests.decide':['Kërkesat që vijnë nga faqja jote.','Requests from your website.'],
+ 'w_finance.write':['Shton dhe ndryshon shpenzime, gjoba dhe fatura','Add and edit expenses, fines and invoices'],'wd_finance.write':['Pa këtë, Financat vetëm shihen.','Without this, Finances are view-only.'],
+ chg_role:['ndryshuar · roli: {v}','changed · role: {v}'],yes:['Po','Yes'],no:['Jo','No'],
+ risky:['Veprim me para. Jepja vetëm dikujt që i beson.','Money action. Give it only to someone you trust.'],
+ has_ov1:['1 ndryshim personal ndaj rolit {r}.','1 personal change from the {r} role.'],has_ovn:['{n} ndryshime personale ndaj rolit {r}.','{n} personal changes from the {r} role.'],
+ reset:['Kthe në parazgjedhjet e rolit','Reset to role defaults'],
+ sum_title:['Me pak fjalë','In short'],
+ allowed:['Lejohet','Allowed'],notallowed:['Nuk lejohet','Not allowed'],hidden_pre:['Nuk i shfaqet në aplikacion','Hidden in the app'],
+ pre_foot:['Tani për tani këto kryesisht fshihen nga ekrani. Bllokimi i plotë vjen me përditësimin e mbrojtjes.','For now these are mostly hidden from the screen. Full blocking comes with the protection update.'],
+ sum_rentals:['Bën rezervime, dorëzime dhe kthime; sheh kalendarin dhe veturat.','Makes bookings, handovers and returns; sees the calendar and cars.'],
+ sum_no_rentals:['Nuk bën rezervime dhe nuk sheh kalendarin.','Doesn’t make bookings or see the calendar.'],
+ sum_pay:['Merr pagesa dhe depozita.','Takes payments and deposits.'],sum_no_pay:['Nuk regjistron pagesa.','Doesn’t record payments.'],
+ sum_req:['Aprovon ose refuzon kërkesat online.','Approves or declines online requests.'],sum_no_req:['Nuk vendos për kërkesat online.','Doesn’t decide on online requests.'],
+ sum_refund:['Bën rimbursime dhe kthen depozita, deri në shumën e paguar.','Gives refunds and returns deposits, up to what was paid.'],sum_no_refund:['Nuk bën rimbursime dhe nuk kthen depozita.','Doesn’t refund or return deposits.'],
+ sum_price:['Ndryshon çmimin ose jep zbritje, me arsye.','Changes the price or gives discounts, with a reason.'],sum_no_price:['Nuk e ndryshon çmimin: e sheh, por s’e prek.','Doesn’t change the price: sees it, can’t touch it.'],
+ sum_void:['Anulon edhe rezervime që kanë pagesa.','Also cancels bookings that have payments.'],sum_no_void:['Nuk anulon rezervime që kanë pagesa.','Doesn’t cancel bookings that have payments.'],
+ sum_clients:['Ndryshon të dhënat e klientëve.','Edits client details.'],sum_no_clients:['Nuk ndryshon të dhënat e klientëve (shton vetëm klient të ri për rezervim).','Doesn’t edit client details (only adds a new client to book).'],
+ sum_cars:['Shton dhe ndryshon vetura dhe mirëmbajtjen.','Adds and edits cars and maintenance.'],sum_no_cars_view:['I sheh veturat, por nuk i ndryshon.','Sees the cars but doesn’t change them.'],sum_no_cars:['Nuk i ndryshon veturat.','Doesn’t change cars.'],
+ sum_mkt:['Ndryshon rregullat e çmimeve, kodet e zbritjes dhe marketingun.','Edits price rules, discount codes and marketing.'],sum_no_mkt:['Nuk ndryshon çmimet, kodet e zbritjes dhe marketingun.','Doesn’t edit prices, discount codes or marketing.'],
+ sum_fin:['Sheh të hyrat, raportet, shpenzimet dhe gjobat.','Sees revenue, reports, expenses and fines.'],sum_no_fin:['Nuk sheh të hyrat, raportet, shpenzimet dhe gjobat.','Doesn’t see revenue, reports, expenses or fines.'],
+ sum_finw:['Shton dhe ndryshon shpenzime, gjoba dhe fatura.','Adds and edits expenses, fines and invoices.'],sum_no_finw:['Nuk shton shpenzime, gjoba dhe fatura.','Doesn’t add expenses, fines or invoices.'],
+ sum_web:['Ndryshon faqen online.','Edits the website.'],sum_no_web:['Nuk ndryshon faqen online.','Doesn’t edit the website.'],
+ sum_set:['Ndryshon shtesat, tarifat dhe linkun e vlerësimeve.','Edits extras, fees and the review link.'],sum_no_set:['Nuk i hap cilësimet.','Doesn’t open settings.'],
+ sum_owneronly:['Nuk menaxhon ekipin, nuk eksporton të gjitha të dhënat dhe nuk ndryshon IBAN-in, valutën apo abonimin — këto janë vetëm të pronarit.','Doesn’t manage the team, export all data or change the IBAN, currency or subscription — these are owner-only.'],
+ sum_finnote:['Çmimin dhe borxhin e rentës që po e dorëzon i sheh gjithsesi — i duhen për dorëzim.','Still sees the price and balance of the rental being handed over — needed at handover.'],
+ owner_only:['Vetëm pronari','Owner only'],owner_only_sub:['Nuk mund t’i jepen askujt.','Can’t be given to anyone.'],
+ oo1:['Ekipi dhe lejet','Team and permissions'],oo2:['Eksporti i plotë i të dhënave','Full data export'],oo3:['IBAN-i, numri fiskal, valuta, zona kohore','IBAN, fiscal number, currency, time zone'],oo4:['Abonimi dhe mbyllja e biznesit','Subscription and closing the business'],
+ owner_card:['Ti je pronari. Sheh dhe bën gjithçka; lejet e tua nuk ndryshohen këtu.','You’re the owner. You see and do everything; your access isn’t changed here.'],
+ roles_owner_note:['Pronari ka gjithmonë gjithçka dhe kjo nuk ndryshohet.','The owner always has everything; this can’t be changed.'],
+ always:['Gjithmonë','Always'],what_allowed:['Çka lejohet','What’s allowed'],
+ list_all:['Gjithçka, përveç pjesëve të pronarit','Everything except owner-only parts'],list_owner:['Gjithçka','Everything'],
+ list_sw0:['pa leje të veçanta','no special permissions'],list_sw1:['1 leje e veçantë','1 special permission'],list_swn:['{n} leje të veçanta','{n} special permissions'],
+ pick:['Zgjidh një person për t’i parë lejet.','Pick a person to see their access.'],
+ remove:['Hiqe nga ekipi','Remove from team'],
+ unsaved1:['1 ndryshim pa u ruajtur','1 unsaved change'],unsavedn:['{n} ndryshime pa u ruajtur','{n} unsaved changes'],
+ discard:['Hidh','Discard'],save:['Ruaj ndryshimet','Save changes'],saving:['Duke ruajtur…','Saving…'],retry:['Provo përsëri','Try again'],
+ save_err:['Ndryshimet nuk u ruajtën. Janë ende këtu — kontrollo internetin dhe provo përsëri.','Your changes weren’t saved. They’re still here — check your connection and try again.'],
+ saved_toast:['U ruajt. Ndryshimi u shënua te Aktiviteti.','Saved. The change was written to the Activity log.'],
+ prot_ok_b:['Mbrojtja aktive.','Protection is on.'],prot_ok:['Çdo veprim kontrollohet sipas këtyre lejeve para se të ruhet.','Every action is checked against these permissions before it’s saved.'],
+ prot_pre_b:['Mbrojtja e plotë ende s’është aktive.','Full protection isn’t on yet.'],
+ prot_pre:['Tani për tani këto leje kryesisht fshehin faqet dhe butonat. Mos u mbështet ende te to për para apo të dhëna të ndjeshme. Do të të lajmërojmë kur të aktivizohet.','For now these permissions mostly hide pages and buttons. Don’t rely on them yet for money or sensitive data. We’ll tell you when it’s switched on.'],
+ roll_t:['Ekipi tani mbrohet vërtet.','Your team is now really protected.'],
+ roll_b:['Secili person sheh dhe bën vetëm atë që ia lejon ti. Agjentët e qirasë nuk i shohin më të hyrat, nuk eksportojnë të dhënat dhe nuk bëjnë rimbursime — përveç nëse ua lejon ti këtu.','Each person sees and does only what you allow. Rental agents no longer see revenue, export data or give refunds — unless you allow it here.'],
+ gotit:['E kuptova','Got it'],
+ empty_t:['Ende je vetëm ti','It’s just you so far'],
+ empty_b:['Shto agjentin ose menaxherin e parë. Secili kyçet me llogarinë e vet, dhe ti vendos çka sheh e çka bën.','Add your first agent or manager. Each signs in with their own account, and you decide what they see and do.'],
+ empty_cta:['Shto anëtarin e parë','Add your first member'],
+ rc_t:['Ta bësh {name} {role}?','Make {name} a {role}?'],
+ rc_b:['Ndryshimet personale të këtij personi hiqen dhe merr lejet e rolit {role}. Vlen pasi ta ruash.','This person’s personal changes are cleared and they get the {role} defaults. Takes effect when you save.'],
+ rc_yes:['Po, ndrysho rolin','Yes, change role'],goback:['Jo, kthehu','No, go back'],
+ rm_t:['Ta heqësh {name} nga ekipi?','Remove {name} from the team?'],
+ rm_b:['Nuk do të mund të kyçet më. Rentat dhe pagesat që ka regjistruar mbeten në histori me emrin e tij ose të saj.','They won’t be able to sign in. Rentals and payments they recorded stay in history under their name.'],
+ rm_yes:['Po, hiqe','Yes, remove'],rm_toast:['{name} u hoq nga ekipi. Historiku mbetet.','{name} was removed. Their history stays.'],cancel:['Anulo','Cancel'],
+ inv_t:['Shto anëtar në ekip','Add a team member'],inv_s:['Krijo llogarinë dhe zgjidh rolin. Lejet mund t’i rregullosh menjëherë pas.','Create their login and choose a role. You can fine-tune access right after.'],
+ f_name:['Emri dhe mbiemri','Full name'],f_email:['Email-i','Email'],f_phone:['Telefoni','Phone'],opt:['opsional','optional'],
+ inv_info:['Merr një fjalëkalim të përkohshëm, që e ndryshon në kyçjen e parë.','They get a temporary password to change at first sign-in.'],
+ inv_go:['Shto anëtarin','Add member'],inv_adding:['Duke krijuar…','Creating…'],
+ inv_err_email:['Shkruaj email-in e personit.','Enter the person’s email.'],inv_err:['Llogaria nuk u krijua. Provo përsëri pas pak.','The account wasn’t created. Try again in a moment.'],
+ inv_done:['Llogaria është gati','The account is ready'],inv_done_s:['Jepja këto të dhëna personalisht. Fjalëkalimi ndryshohet në kyçjen e parë.','Give these details in person. The password changes at first sign-in.'],
+ tmp_pw:['Fjalëkalimi i përkohshëm','Temporary password'],copy:['Kopjo të dhënat','Copy details'],copied:['U kopjua','Copied'],
+ inv_default:['Fillon me lejet e rolit {role}. Shikoji dhe ndryshoji te personi.','Starts with the {role} access. Review and change it on their page.'],
+ see_perms:['Shiko lejet','Review access'],
+ back_aria:['Kthehu','Back'],menu:['Menyja','Menu'],close:['Mbyll','Close'],
+ n_dash:['Paneli','Dashboard'],n_rent:['Rentat','Rentals'],n_cal:['Kalendari','Calendar'],n_cars:['Veturat','Cars'],n_cli:['Klientët','Clients'],n_fin:['Financat','Finances'],n_mkt:['Marketingu','Marketing'],n_web:['Faqja online','Website'],n_team:['Ekipi','Team'],n_set:['Cilësimet','Settings'],n_more:['Më shumë','More']
+};
+
+/* ---------- state ---------- */
+function clone(o){return JSON.parse(JSON.stringify(o))}
+var S;
+function init(){S={lang:S?S.lang:'sq',locked:S?S.locked:true,fail:false,empty:false,tab:'members',view:'list',sel:'m3',roleTab:'staff',
+ saved:{roles:clone(BUILTIN),members:clone(MEMBERS0)},draft:null,saving:false,error:false,toast:'',modal:null,rollout:true,resetScroll:true,modalFocus:null};
+ S.draft=clone(S.saved);}
+init();
+var toastT=null;
+
+/* ---------- helpers ---------- */
+function t(k,v){var e=L[k];var s=e?e[S.lang==='en'?1:0]:k;if(v)for(var x in v)s=s.split('{'+x+'}').join(v[x]);return s}
+function plural(n,k1,kn,v){var o={n:n};if(v)for(var x in v)o[x]=v[x];return t(n===1?k1:kn,o)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ic(id,cls){return '<svg class="i '+(cls||'')+'" aria-hidden="true"><use href="#'+id+'"/></svg>'}
+function spin(){return ic('loader','spin')}
+function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function members(){return S.empty?S.draft.members.filter(function(m){return m.role==='owner'}):S.draft.members}
+function mem(id){for(var i=0;i<S.draft.members.length;i++)if(S.draft.members[i].id===id)return S.draft.members[i];return null}
+function roleVal(r,k){return r==='owner'?true:!!S.draft.roles[r][k]}
+function raw(m,k){if(m.role==='owner')return true;return has(m.ov,k)?!!m.ov[k]:roleVal(m.role,k)}
+function subjM(m){return{kind:'m',role:m.role,raw:function(k){return raw(m,k)},def:function(k){return roleVal(m.role,k)},ov:function(k){return m.role!=='owner'&&has(m.ov,k)},act:function(k){return 'tog:'+k}}}
+function subjR(r){return{kind:'r',role:r,raw:function(k){return roleVal(r,k)},def:function(k){return roleVal(r,k)},ov:function(){return false},act:function(k){return 'rtog:'+r+':'+k}}}
+function effOf(sj,k){var v=sj.raw(k);return PARENT[k]?(v&&sj.raw(PARENT[k])):v}
+function countRole(r){return members().filter(function(m){return m.role===r}).length}
+function dirty(){var n=0,a=S.saved,b=S.draft;
+ ['manager','staff'].forEach(function(r){ALL.forEach(function(k){if(!!a.roles[r][k]!==!!b.roles[r][k])n++})});
+ b.members.forEach(function(m){var o=null;a.members.forEach(function(x){if(x.id===m.id)o=x});if(!o)return;if(o.role!==m.role)n++;
+  var keys={};Object.keys(o.ov).concat(Object.keys(m.ov)).forEach(function(k){keys[k]=1});
+  Object.keys(keys).forEach(function(k){if(o.ov[k]!==m.ov[k])n++})});
+ return n}
+
+/* ---------- pieces ---------- */
+function avatar(m){var i=0;S.draft.members.forEach(function(x,j){if(x.id===m.id)i=j});var p=m.name.split(' ');return '<span class="av t'+(i%4)+'" aria-hidden="true">'+(p[0][0]+(p[1]?p[1][0]:'')).toUpperCase()+'</span>'}
+function roleBadge(r){if(r==='owner')return '<span class="badge b-p">'+ic('crown')+t('owner')+'</span>';if(r==='manager')return '<span class="badge b-info">'+t('manager')+'</span>';return '<span class="badge b-mu">'+t('staff')+'</span>'}
+function statusLine(m){return m.active?t(m.last):(m.last==='l_new'?t('l_new'):t('notyet'))}
+function listLine(m){if(m.role==='owner')return t('list_owner');var secs=SEC.filter(function(s){return raw(m,s)});var sw=SW.filter(function(k){return raw(m,k)&&raw(m,PARENT[k])}).length;
+ if(secs.length===SEC.length&&sw===SW.length)return t('list_all');
+ return secs.map(function(s){return t('sh_'+s)}).join(', ')+' · '+(sw===0?t('list_sw0'):plural(sw,'list_sw1','list_swn'))}
+
+function row(sj,k,kid,pOn){
+ var v=sj.raw(k),blocked=kid&&!pOn,dis=blocked||S.saving,on=blocked?false:v;
+ var lbl=kid?t('w_'+k):t('s_'+k);
+ var ds=kid?t('wd_'+k):t('d_'+k);
+ if(k==='cars'&&!v&&sj.raw('rentals'))ds=t('d_cars_off');
+ var chg=sj.ov(k)?'<span class="chg"><span class="dot"></span>'+t('chg_role',{v:t(sj.def(k)?'yes':'no')})+'</span>':'';
+ var risky=(sj.kind==='m'&&sj.role==='staff'&&RISKY.indexOf(k)>=0&&on)?'<span class="warnline">'+ic('warn')+'<span>'+t('risky')+'</span></span>':'';
+ return '<button type="button" class="sr'+(kid?' kid':'')+(dis?' dis':'')+'" role="switch" aria-checked="'+on+'"'+(dis?' aria-disabled="true"':'')+' data-a="'+sj.act(k)+'" data-fid="'+sj.act(k)+'">'+
+  (kid?'':'<span class="chip sm">'+ic(ICON[k])+'</span>')+
+  '<span class="f1 tx"><span class="nm">'+lbl+'</span>'+chg+'<span class="ds">'+ds+'</span>'+risky+'</span>'+
+  '<span class="sw'+(on?' on':'')+'" aria-hidden="true"></span></button>';
+}
+function editor(sj){var h='';
+ SEC.forEach(function(s){h+=row(sj,s,false);
+  if(s==='finance')h+='<p class="finnote">'+ic('info')+'<span>'+t('fin_note')+'</span></p>';
+  if(KIDS[s]){var pOn=sj.raw(s);
+   h+='<div class="kids'+(pOn?'':' off')+'" role="group" aria-label="'+esc(t('special')+' · '+t('s_'+s))+'"><p class="kh">'+ic('corner')+t('special')+'</p>'+
+    (pOn?'':'<p class="kwarn">'+ic('lock')+'<span>'+t('needs_parent',{p:t('s_'+s)})+'</span></p>')+
+    KIDS[s].map(function(k){return row(sj,k,true,pOn)}).join('')+'</div>';}
+ });return h}
+function editorCard(sj,sub,footer){return '<div class="card"><div class="ch"><span class="chip">'+ic('shield')+'</span><div class="f1"><p class="ct">'+t('perms_title')+'</p><p class="sub">'+sub+'</p></div></div><div>'+editor(sj)+'</div>'+(footer||'')+'</div>'}
+function summary(g){var can=[],no=[];
+ function add(c,y,n){if(c)can.push(y);else if(n)no.push(n)}
+ add(g('rentals'),'sum_rentals','sum_no_rentals');
+ if(g('rentals')){add(g('payments.record'),'sum_pay','sum_no_pay');add(g('requests.decide'),'sum_req','sum_no_req');add(g('payments.refund'),'sum_refund','sum_no_refund');add(g('pricing.override'),'sum_price','sum_no_price');add(g('rentals.void'),'sum_void','sum_no_void')}
+ add(g('clients'),'sum_clients','sum_no_clients');
+ add(g('cars'),'sum_cars',g('rentals')?'sum_no_cars_view':'sum_no_cars');
+ add(g('marketing'),'sum_mkt','sum_no_mkt');
+ add(g('finance'),'sum_fin','sum_no_fin');
+ if(g('finance'))add(g('finance.write'),'sum_finw','sum_no_finw');
+ add(g('website'),'sum_web','sum_no_web');
+ add(g('settings'),'sum_set','sum_no_set');
+ no.push('sum_owneronly');
+ return{can:can,no:no,fin:g('rentals')&&!g('finance')}}
+function summaryCard(sj,title){var s=summary(function(k){return effOf(sj,k)});
+ function li(a){return a.length?a.map(function(k){return '<li>'+t(k)+'</li>'}).join(''):'<li class="mut">—</li>'}
+ return '<div class="card"><div class="ch"><span class="chip mu">'+ic('user')+'</span><div class="f1"><p class="ct">'+t('sum_title')+'</p><p class="sub">'+esc(title)+'</p></div></div><div class="cb tight bt">'+
+  '<p class="lh ok">'+ic('check')+t('allowed')+'</p><ul class="sl">'+li(s.can)+'</ul>'+(s.fin?'<p class="sub mt6">'+t('sum_finnote')+'</p>':'')+
+  '<p class="lh no mt12">'+ic('x')+t(S.locked?'notallowed':'hidden_pre')+'</p><ul class="sl">'+li(s.no)+'</ul>'+
+  (S.locked?'':'<p class="prefoot">'+ic('warn')+'<span>'+t('pre_foot')+'</span></p>')+'</div></div>'}
+function ownerOnly(){return '<div class="card"><div class="ch"><span class="chip mu">'+ic('lock')+'</span><div class="f1"><p class="ct">'+t('owner_only')+'</p><p class="sub">'+t('owner_only_sub')+'</p></div></div><div class="cb tight bt oo">'+
+ ['oo1','oo2','oo3','oo4'].map(function(k){return '<div>'+ic('lock','mut')+'<span>'+t(k)+'</span></div>'}).join('')+'</div></div>'}
+function protection(){if(S.locked)return '<div class="prot" role="status">'+ic('shield')+'<span><b class="w6" style="color:hsl(var(--foreground))">'+t('prot_ok_b')+'</b> '+t('prot_ok')+'</span></div>';
+ return '<div class="alert a-warn" role="status">'+ic('shieldalert')+'<span><b>'+t('prot_pre_b')+'</b> '+t('prot_pre')+'</span></div>'}
+function rollout(){if(!S.locked||!S.rollout)return '';
+ return '<div class="card rollout"><span class="chip">'+ic('shield','i5')+'</span><div class="f1"><p class="ct">'+t('roll_t')+'</p><p class="sub mt6">'+t('roll_b')+'</p><button type="button" class="btn btn-s mt12" data-a="gotit" data-fid="gotit">'+t('gotit')+'</button></div></div>'}
+function tabs(){return '<div class="seg tabs" role="tablist" aria-label="'+t('team')+'">'+['members','roles'].map(function(x){var on=S.tab===x;return '<button type="button" role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" data-a="tab:'+x+'" data-fid="tab:'+x+'">'+(x==='members'?t('tab_members')+' ('+members().length+')':t('tab_roles'))+'</button>'}).join('')+'</div>'}
+
+function memberRow(m){var sel=S.sel===m.id,n=Object.keys(m.ov).length;
+ return '<button type="button" class="mrow'+(sel?' sel':'')+'" data-a="open:'+m.id+'" data-fid="open:'+m.id+'"'+(sel?' aria-current="true"':'')+'>'+avatar(m)+
+  '<span class="f1 tx"><span class="nm">'+esc(m.name)+(m.self?' <span class="mut">('+t('you')+')</span>':'')+'</span><span class="ds">'+listLine(m)+'</span>'+
+  '<span class="meta">'+roleBadge(m.role)+(n?'<span class="badge b-warn"><span class="dot"></span>'+t('changed')+'</span>':'')+(m.active?'':'<span class="badge b-mu">'+ic('clock')+t('notyet')+'</span>')+'</span></span>'+ic('right','mut')+'</button>'}
+
+function personPane(m){
+ if(!m)return '<div class="card cb empty"><div class="ebox">'+ic('users','i5')+'</div><p class="sub">'+t('pick')+'</p></div>';
+ var head='<div class="card cb tight"><div class="flex ac g12">'+avatar(m)+'<div class="f1"><p class="w7 t16">'+esc(m.name)+'</p><p class="sub">'+esc(m.email)+'</p><p class="sub">'+statusLine(m)+'</p></div>'+roleBadge(m.role)+'</div></div>';
+ if(m.role==='owner')return head+'<div class="alert a-info">'+ic('crown')+'<span>'+t('owner_card')+'</span></div>'+ownerOnly();
+ var sj=subjM(m),n=Object.keys(m.ov).length;
+ var roleSel='<div class="card cb tight"><p class="lbl">'+t('role')+'</p><div class="seg" role="radiogroup" aria-label="'+t('role')+'">'+['manager','staff'].map(function(r){var on=m.role===r;return '<button type="button" role="radio" aria-checked="'+on+'" class="'+(on?'on':'')+'" data-a="rolechg:'+r+'" data-fid="rolechg:'+r+'"'+(S.saving?' aria-disabled="true"':'')+'>'+t(r)+'</button>'}).join('')+'</div><p class="help">'+t('role_'+m.role+'_d')+'</p></div>';
+ var ovl=n?'<div class="alert a-warn">'+ic('info')+'<span class="f1">'+plural(n,'has_ov1','has_ovn',{r:t(m.role)})+'</span></div>':'';
+ var foot=n?'<div class="cb tight bt"><button type="button" class="btn btn-s btn-blk" data-a="reset" data-fid="reset"'+(S.saving?' aria-disabled="true"':'')+'>'+ic('restore')+t('reset')+'</button></div>':'';
+ return head+roleSel+ovl+editorCard(sj,t('perms_person_sub'),foot)+summaryCard(sj,m.name+' · '+t(m.role))+ownerOnly()+
+  '<button type="button" class="btn btn-d btn-blk" data-a="remove" data-fid="remove">'+ic('userminus')+t('remove')+'</button>'}
+
+function membersTab(){var ms=members();
+ if(S.empty||ms.length<=1){return '<div class="rows" style="max-width:640px">'+ms.map(memberRow).join('')+'</div><div class="card cb empty" style="max-width:640px"><div class="ebox">'+ic('users','i5')+'</div><p class="ct">'+t('empty_t')+'</p><p class="sub mt6">'+t('empty_b')+'</p><button type="button" class="btn btn-p mt12" data-a="invite" data-fid="invite-empty">'+ic('userplus')+t('empty_cta')+'</button></div>'}
+ var m=S.sel?mem(S.sel):null;
+ return '<div class="mgrid"><div class="pane-list"><div class="rows">'+ms.map(memberRow).join('')+'</div></div><div class="pane-person">'+personPane(m)+'</div></div>'}
+
+function mxRow(k,kid){var lbl=kid?t('w_'+k):t('s_'+k),ds=kid?t('wd_'+k):t('d_'+k);
+ function cell(r){var pOn=!kid||roleVal(r,PARENT[k]),on=pOn&&roleVal(r,k),dis=!pOn||S.saving;
+  return '<td class="c"><button type="button" class="cs'+(dis?' dis':'')+'" role="switch" aria-checked="'+on+'"'+(dis?' aria-disabled="true"':'')+' aria-label="'+esc(lbl+' — '+t(r))+'" data-a="rtog:'+r+':'+k+'" data-fid="mx:'+r+':'+k+'"><span class="sw'+(on?' on':'')+'" aria-hidden="true"></span></button>'+(pOn?'':'<span class="needs">'+t('needs_short',{p:t('sh_'+PARENT[k])})+'</span>')+'</td>'}
+ return '<tr class="'+(kid?'kid':'')+'"><td>'+(kid?ic('corner','mut'):'')+'<b>'+lbl+'</b><br><span class="sub">'+ds+'</span>'+(k==='finance'?'<div class="finnote">'+ic('info')+'<span>'+t('fin_note')+'</span></div>':'')+'</td><td class="c">'+ic('lock','mut')+'<span class="sr-only">'+t('always')+'</span></td>'+cell('manager')+cell('staff')+'</tr>'}
+function matrix(){var rows='';
+ SEC.forEach(function(s){rows+=mxRow(s,false);if(KIDS[s]){rows+='<tr class="khr"><td colspan="4">'+t('special')+' · '+t('s_'+s)+'</td></tr>';KIDS[s].forEach(function(k){rows+=mxRow(k,true)})}});
+ rows+='<tr class="grp"><td><b>'+t('owner_only')+'</b><br><span class="sub">'+['oo1','oo2','oo3','oo4'].map(function(k){return t(k)}).join(' · ')+'</span></td><td class="c">'+ic('check','okc')+'</td><td class="c">'+ic('lock','mut')+'<span class="sr-only">'+t('no')+'</span></td><td class="c">'+ic('lock','mut')+'<span class="sr-only">'+t('no')+'</span></td></tr>';
+ return '<div class="roles-matrix"><div class="card" style="overflow:hidden"><table class="mx"><thead><tr><th>'+t('what_allowed')+'</th><th class="c">'+roleBadge('owner')+'<span class="needs">'+t('always')+'</span></th><th class="c">'+t('manager')+'<span class="needs">'+plural(countRole('manager'),'people1','peoplen')+'</span></th><th class="c">'+t('staff')+'<span class="needs">'+plural(countRole('staff'),'people1','peoplen')+'</span></th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<div class="g2">'+summaryCard(subjR('manager'),t('manager'))+summaryCard(subjR('staff'),t('staff'))+'</div></div>'}
+function rolesTab(){var r=S.roleTab;
+ var phone='<div class="roles-phone"><div class="seg" role="tablist" aria-label="'+t('role')+'">'+['manager','staff'].map(function(x){var on=r===x;return '<button type="button" role="tab" aria-selected="'+on+'" class="'+(on?'on':'')+'" data-a="roletab:'+x+'" data-fid="roletab:'+x+'">'+t(x)+'</button>'}).join('')+'</div>'+
+  '<p class="sub">'+t('role_'+r+'_d')+'</p>'+editorCard(subjR(r),t('perms_role_sub',{n:plural(countRole(r),'people1','peoplen')}))+summaryCard(subjR(r),t(r))+
+  '<div class="alert a-mu">'+ic('crown')+'<span>'+t('roles_owner_note')+'</span></div>'+ownerOnly()+'</div>';
+ return phone+matrix()}
+
+function side(){return '<nav class="side" aria-label="'+t('menu')+'"><p class="brand">MenaxhoRentin</p>'+[['dash','n_dash'],['clip','n_rent'],['cal','n_cal'],['car','n_cars'],['users','n_cli'],['wallet','n_fin'],['mega','n_mkt'],['globe','n_web'],['shield','n_team',1],['sliders','n_set']].map(function(x){return '<a'+(x[2]?' class="on" aria-current="page"':'')+'>'+ic(x[0])+t(x[1])+'</a>'}).join('')+'</nav>'}
+function ptop(){var v=S.empty?'list':S.view;if(S.tab==='members'&&v==='person'){var m=mem(S.sel);return '<div class="ptop"><button type="button" class="ibtn" data-a="back" data-fid="back" aria-label="'+t('back_aria')+'">'+ic('back','i5')+'</button><span class="t">'+esc(m?m.name:'')+'</span></div>'}
+ return '<div class="ptop"><button type="button" class="ibtn" aria-label="'+t('menu')+'">'+ic('menu','i5')+'</button><span class="t">'+t('team')+'</span><button type="button" class="btn btn-p sm" data-a="invite" data-fid="invite-top">'+ic('plus')+t('add')+'</button></div>'}
+function dhead(){return '<div class="dhead"><div class="f1"><h1 class="t22 w7">'+t('team')+'</h1><p class="sub">'+t('team_sub')+'</p></div><button type="button" class="btn btn-p" data-a="invite" data-fid="invite-d">'+ic('userplus')+t('add_member')+'</button></div>'}
+function bnav(){return '<div class="bnav">'+[['dash','n_dash'],['clip','n_rent'],['car','n_cars'],['users','n_cli'],['menu','n_more',1]].map(function(x){return '<span'+(x[2]?' class="on"':'')+'>'+ic(x[0],'i5')+t(x[1])+'</span>'}).join('')+'</div>'}
+function savebar(n){if(!n&&!S.saving&&!S.error)return '';
+ var lbl=S.saving?spin()+t('saving'):(S.error?ic('restore')+t('retry'):t('save'));
+ return '<div class="savebar">'+(S.error?'<div class="alert a-err" role="alert">'+ic('xc')+'<span>'+t('save_err')+'</span></div>':'')+
+  '<div class="rw"><span class="sub f1" aria-live="polite">'+(S.saving?t('saving'):plural(n,'unsaved1','unsavedn'))+'</span>'+
+  '<button type="button" class="btn btn-g" data-a="discard" data-fid="discard"'+(S.saving?' disabled':'')+'>'+t('discard')+'</button>'+
+  '<button type="button" class="btn btn-p" data-a="save" data-fid="save"'+(S.saving?' disabled aria-busy="true"':'')+'>'+lbl+'</button></div></div>'}
+
+function modal(rid){var M=S.modal,h='',tid=rid+'-dlg';
+ if(M.type==='role'){var m=mem(S.sel);
+  h='<p class="sh-t" id="'+tid+'">'+t('rc_t',{name:esc(m.name),role:t(M.to)})+'</p><p class="sub">'+t('rc_b',{role:t(M.to)})+'</p><div class="boxm"><p class="w6 t13">'+t(M.to)+'</p><p class="sub">'+t('role_'+M.to+'_d')+'</p></div>'+
+   '<button type="button" class="btn btn-p btn-blk" data-a="rcyes" data-fid="rcyes">'+t('rc_yes')+'</button><button type="button" class="btn btn-g btn-blk" data-a="close" data-fid="close">'+t('goback')+'</button>'}
+ if(M.type==='remove'){var m2=mem(S.sel);
+  h='<p class="sh-t" id="'+tid+'">'+t('rm_t',{name:esc(m2.name)})+'</p><p class="sub">'+t('rm_b')+'</p>'+
+   '<button type="button" class="btn btn-dp btn-blk" data-a="rmyes" data-fid="rmyes">'+ic('userminus')+t('rm_yes')+'</button><button type="button" class="btn btn-g btn-blk" data-a="close" data-fid="close">'+t('cancel')+'</button>'}
+ if(M.type==='invite'&&M.step==='done'){
+  h='<div class="center"><div class="okbig">'+ic('check','i6')+'</div><p class="sh-t" id="'+tid+'">'+t('inv_done')+'</p><p class="sub mt6">'+t('inv_done_s')+'</p></div>'+
+   '<div class="boxm"><div class="kv"><span class="mut">'+t('f_email')+'</span><code>'+esc(M.e)+'</code></div><div class="kv"><span class="mut">'+t('tmp_pw')+'</span><code>'+M.pw+'</code></div></div>'+
+   '<p class="sub">'+t('inv_default',{role:t(M.r)})+'</p>'+
+   '<button type="button" class="btn btn-s btn-blk" data-a="copy" data-fid="copy">'+ic(M.copied?'check':'copy')+(M.copied?t('copied'):t('copy'))+'</button>'+
+   '<button type="button" class="btn btn-p btn-blk" data-a="seeperms" data-fid="seeperms">'+t('see_perms')+'</button>'}
+ else if(M.type==='invite'){var bad=M.err==='email';
+  h='<p class="sh-t" id="'+tid+'">'+t('inv_t')+'</p><p class="sub">'+t('inv_s')+'</p>'+
+   '<div><label class="lbl" for="'+rid+'-n">'+t('f_name')+'</label><input class="inp" id="'+rid+'-n" name="n" autocomplete="off" value="'+esc(M.n||'')+'"></div>'+
+   '<div><label class="lbl" for="'+rid+'-e">'+t('f_email')+'</label><input class="inp'+(bad?' bad':'')+'" id="'+rid+'-e" name="e" type="email" autocomplete="off" value="'+esc(M.e||'')+'"'+(bad?' aria-invalid="true" aria-describedby="'+rid+'-ee"':'')+'>'+(bad?'<p class="ferr" id="'+rid+'-ee">'+t('inv_err_email')+'</p>':'')+'</div>'+
+   '<div><label class="lbl" for="'+rid+'-p">'+t('f_phone')+' <span class="mut">('+t('opt')+')</span></label><input class="inp" id="'+rid+'-p" name="p" type="tel" autocomplete="off" value="'+esc(M.p||'')+'"></div>'+
+   '<fieldset class="fs"><legend class="lbl">'+t('role')+'</legend>'+['staff','manager'].map(function(r){return '<label class="opt"><input type="radio" name="'+rid+'-r" data-r="1" value="'+r+'"'+((M.r||'staff')===r?' checked':'')+'><span class="f1"><span class="w6 blk">'+t(r)+'</span><span class="sub blk">'+t('role_'+r+'_d')+'</span></span></label>'}).join('')+'</fieldset>'+
+   '<div class="alert a-mu">'+ic('info')+'<span>'+t('inv_info')+'</span></div>'+
+   (M.err==='fail'?'<div class="alert a-err" role="alert">'+ic('xc')+'<span>'+t('inv_err')+'</span></div>':'')+
+   '<div class="flex g8"><button type="button" class="btn btn-g f1" data-a="close" data-fid="close">'+t('cancel')+'</button><button type="button" class="btn btn-p f1" data-a="invgo" data-fid="invgo"'+(M.busy?' disabled aria-busy="true"':'')+'>'+(M.busy?spin()+t('inv_adding'):ic('userplus')+t('inv_go'))+'</button></div>'}
+ return '<div class="ov"><div class="scrim" data-a="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="'+tid+'"><div class="grab"></div>'+h+'</div></div>'}
+
+function renderApp(rid){var v=S.empty?'list':S.view;
+ return '<div class="shell" data-view="'+v+'">'+side()+'<div class="colm"><div class="sb"><span>09:41</span><span>5G</span></div>'+ptop()+
+  '<div class="main"><div class="content">'+dhead()+protection()+rollout()+tabs()+(S.tab==='members'?membersTab():rolesTab())+'</div></div>'+
+  savebar(dirty())+bnav()+'</div>'+
+  '<div class="toast" role="status" aria-live="polite">'+(S.toast?'<div>'+ic('check')+'<span>'+esc(S.toast)+'</span></div>':'')+'</div>'+
+  (S.modal?modal(rid):'')+'</div>'}
+
+var ROOTS=['ph','dk'];
+function render(){
+ var ae=document.activeElement,fid=ae&&ae.dataset?ae.dataset.fid:null,froot=ae&&ae.closest?ae.closest('.app'):null;
+ ROOTS.forEach(function(r){var el=document.getElementById(r),mn=el.querySelector('.main'),st=mn?mn.scrollTop:0;el.innerHTML=renderApp(r);var m2=el.querySelector('.main');if(m2)m2.scrollTop=S.resetScroll?0:st});
+ S.resetScroll=false;
+ if(S.modal&&S.modalFocus){var rr=document.getElementById(S.modalFocus);var f=rr&&rr.querySelector('.sheet input, .sheet button');if(f)f.focus();S.modalFocus=null}
+ else if(fid&&froot){var f2=froot.querySelector('[data-fid="'+fid+'"]');if(f2)f2.focus({preventScroll:true})}
+ document.documentElement.lang=S.lang;
+ document.querySelectorAll('[data-g]').forEach(function(b){var p=b.dataset.g.split(':');var on=p[0]==='lang'?S.lang===p[1]:(S.locked?'1':'0')===p[1];b.classList.toggle('on',on)});
+ copyTable();
+}
+function toast(msg){S.toast=msg;clearTimeout(toastT);toastT=setTimeout(function(){S.toast='';render()},3500)}
+function save(){if(S.saving||!dirty())return;S.saving=true;S.error=false;render();
+ setTimeout(function(){S.saving=false;if(S.fail){S.error=true;render();return}S.saved=clone(S.draft);toast(t('saved_toast'));render()},1200)}
+
+function togMember(k){var m=mem(S.sel);if(!m||m.role==='owner')return;if(PARENT[k]&&!raw(m,PARENT[k]))return;
+ var nv=!raw(m,k);if(nv===roleVal(m.role,k))delete m.ov[k];else m.ov[k]=nv}
+function togRole(r,k){if(PARENT[k]&&!roleVal(r,PARENT[k]))return;var nv=!S.draft.roles[r][k];S.draft.roles[r][k]=nv;
+ S.draft.members.forEach(function(m){if(m.role===r&&has(m.ov,k)&&m.ov[k]===nv)delete m.ov[k]})}
+
+function act(a,root,el){
+ if(el.getAttribute('aria-disabled')==='true')return;
+ var p=a.split(':'),c=p[0],x=p[1],y=p[2];
+ switch(c){
+  case 'tab':S.tab=x;S.view='list';S.resetScroll=true;break;
+  case 'open':S.sel=x;S.view='person';S.resetScroll=true;break;
+  case 'back':S.view='list';S.resetScroll=true;break;
+  case 'tog':if(S.saving)return;togMember(x);S.error=false;break;
+  case 'rtog':if(S.saving)return;togRole(x,y);S.error=false;break;
+  case 'roletab':S.roleTab=x;break;
+  case 'rolechg':{var m=mem(S.sel);if(!m||m.role===x||S.saving)return;S.modal={type:'role',to:x};S.modalFocus=root.id;break}
+  case 'rcyes':{var m1=mem(S.sel);m1.role=S.modal.to;m1.ov={};S.modal=null;break}
+  case 'reset':if(S.saving)return;mem(S.sel).ov={};break;
+  case 'remove':S.modal={type:'remove'};S.modalFocus=root.id;break;
+  case 'rmyes':{var id=S.sel,nm=mem(id).name;S.saved.members=S.saved.members.filter(function(q){return q.id!==id});S.draft.members=S.draft.members.filter(function(q){return q.id!==id});S.sel=null;S.view='list';S.modal=null;toast(t('rm_toast',{name:nm}));break}
+  case 'invite':S.modal={type:'invite',step:'form',r:'staff'};S.modalFocus=root.id;break;
+  case 'invgo':{var M=S.modal;M.err=null;if(!(M.e||'').trim()){M.err='email';render();var e1=root.querySelector('[name=e]');if(e1)e1.focus();return}
+   M.busy=true;render();setTimeout(function(){M.busy=false;if(S.fail){M.err='fail';render();return}
+    var nid='m'+Date.now(),nm2=(M.n||'').trim()||M.e.split('@')[0];var nmem={id:nid,name:nm2,email:M.e.trim(),role:M.r||'staff',active:false,last:'l_new',ov:{}};
+    S.saved.members.push(clone(nmem));S.draft.members.push(nmem);M.step='done';M.newId=nid;M.pw='Rf-7Q2m-K9';S.modalFocus=root.id;render()},1000);return}
+  case 'copy':S.modal.copied=true;break;
+  case 'seeperms':S.sel=S.modal.newId;S.tab='members';S.view='person';S.modal=null;S.resetScroll=true;if(S.empty){S.empty=false;document.getElementById('cEmpty').checked=false}break;
+  case 'close':if(S.modal&&S.modal.busy)return;S.modal=null;break;
+  case 'save':save();return;
+  case 'discard':S.draft=clone(S.saved);S.error=false;break;
+  case 'gotit':S.rollout=false;break;
+  default:return;
+ }
+ render();
+}
+
+document.addEventListener('click',function(e){
+ var g=e.target.closest('[data-g]');if(g){var p=g.dataset.g.split(':');if(p[0]==='lang')S.lang=p[1];else S.locked=p[1]==='1';render();return}
+ var b=e.target.closest('.app [data-a]');if(!b)return;act(b.dataset.a,b.closest('.app'),b)});
+document.addEventListener('input',function(e){if(S.modal&&S.modal.type==='invite'&&['n','e','p'].indexOf(e.target.name)>=0)S.modal[e.target.name]=e.target.value});
+document.addEventListener('change',function(e){if(S.modal&&S.modal.type==='invite'&&e.target.dataset&&e.target.dataset.r){S.modal.r=e.target.value;render()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&S.modal&&!S.modal.busy){S.modal=null;render()}});
+document.getElementById('cFail').onchange=function(){S.fail=this.checked};
+document.getElementById('cEmpty').onchange=function(){S.empty=this.checked;S.view='list';S.tab='members';render()};
+document.getElementById('tReset').onclick=function(){init();document.getElementById('cFail').checked=false;document.getElementById('cEmpty').checked=false;render()};
+document.getElementById('tDark').onclick=function(){document.documentElement.classList.toggle('dark')};
+document.getElementById('tNotes').onclick=function(){document.body.classList.toggle('hide-notes')};
+
+var copyDone=false;
+function copyTable(){if(copyDone)return;copyDone=true;
+ var h='<tr><th>id</th><th>SQ (shown)</th><th>EN (i18n key)</th></tr>';
+ Object.keys(L).forEach(function(k){h+='<tr><td>'+esc(k)+'</td><td>'+esc(L[k][0])+'</td><td>'+esc(L[k][1])+'</td></tr>'});
+ document.getElementById('copyT').innerHTML=h}
+
+render();
+})();
+</script>
+</body>
+</html>
