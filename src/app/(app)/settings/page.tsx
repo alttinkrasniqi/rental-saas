@@ -1,12 +1,10 @@
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Globe, Languages, Download, ExternalLink, Tag, Star, Users } from "lucide-react";
+import Link from "next/link";
+import { Globe, Languages, Download, ExternalLink, Tag, Star, Users, ShieldCheck } from "lucide-react";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { SettingsForm } from "./settings-form";
-import { DevicesSection } from "./devices-section";
-import { TwoFactorSection } from "./two-factor";
-import { getTrustedDevices, getMfaStatus } from "./actions";
 import { publicBookingUrl } from "@/lib/brand";
 import { getT } from "@/lib/i18n/server";
 import { LanguageSwitch } from "@/components/language-switch";
@@ -67,8 +65,6 @@ export default async function SettingsPage() {
   const { can } = await getPageCaps();
 
   const publicUrl = business.slug ? publicBookingUrl(business.slug) : null;
-  const devices = await getTrustedDevices();
-  const mfa = await getMfaStatus();
 
   const supabase = await createClient();
   const { data: extrasData } = await supabase
@@ -114,9 +110,21 @@ export default async function SettingsPage() {
 
         <SettingsForm business={business} readOnly={!can.owner} />
 
-        <TwoFactorSection enabled={mfa.enabled} />
-
-        <DevicesSection devices={devices} />
+        {/* SEC-07: 2-step login and trusted devices are personal → Profile. */}
+        <SettingsCard
+          icon={ShieldCheck}
+          tone="primary"
+          title={t("Login security")}
+          subtitle={t("2-step login and trusted devices are now in your profile.")}
+          right={
+            <Link
+              href="/profile#security"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-border px-4 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("Open profile")}
+            </Link>
+          }
+        />
 
         {can.marketing && (
         <SettingsCard

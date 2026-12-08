@@ -305,6 +305,22 @@ export const SQ: Record<string, string> = {
   "2. Enter the 6-digit code it shows:": "2. Shkruaj kodin 6-shifror që shfaq:",
   "Verify & turn on": "Verifiko & aktivizo",
 
+  // SEC-07: personal login security on Profile
+  "Login security": "Siguria e hyrjes",
+  "These apply only to your own account. Everyone on the team sets their own.":
+    "Këto vlejnë vetëm për llogarinë tënde. Secili në ekip i rregullon të vetat.",
+  "2-step login and trusted devices are now in your profile.":
+    "Verifikimi në dy hapa dhe pajisjet e besuara tani janë te profili yt.",
+  "Open profile": "Hap profilin",
+  "QR code for your authenticator app": "Kodi QR për aplikacionin e autentikimit",
+  "Unknown device": "Pajisje e panjohur",
+  "Device": "Pajisje",
+  "Couldn't remove the device.": "Nuk u hoq dot pajisja.",
+  "Couldn't turn it on. Please try again.": "Nuk u aktivizua dot. Provo përsëri.",
+  "The code is wrong. Please try again.": "Kodi është i pasaktë. Provo përsëri.",
+  "Enter the 6-digit code from the app.": "Shkruaj kodin 6-shifror nga aplikacioni.",
+  "Couldn't turn it off. Please try again.": "Nuk u çaktivizua dot. Provo përsëri.",
+
   // data export
   "Export your data": "Eksporto të dhënat",
   "Download a full backup, or individual tables as CSV for your accountant.":

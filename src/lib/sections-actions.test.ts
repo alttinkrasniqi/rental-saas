@@ -179,6 +179,7 @@ import * as waitlist from "@/app/(app)/waitlist/actions";
 import * as requests from "@/app/(app)/requests/actions";
 import * as search from "@/app/(app)/search-actions";
 import * as settings from "@/app/(app)/settings/actions";
+import * as security from "@/app/(app)/profile/security-actions";
 import * as exportRoute from "@/app/(app)/export/route";
 import { AUTHZ_ERROR_KEYS } from "./action-errors";
 
@@ -629,12 +630,29 @@ describe("search, own account, export", () => {
     expect(await search.globalSearch("ab")).toEqual([]);
   });
 
-  it("own-account settings work for any role (self) and stay pinned to the user", async () => {
+  // SEC-07: the own-account actions live in profile/security-actions.ts.
+  it("own-account security works for any role (self), even with Settings off, and stays pinned to the user", async () => {
     who.role = "staff";
-    expect(await settings.getTrustedDevices()).toHaveLength(1);
-    expect(await settings.revokeDevice("d1")).toEqual({ ok: true });
+    who.overrides = { settings: false };
+    expect(await security.getTrustedDevices()).toHaveLength(1);
+    expect(await security.revokeDevice("d1")).toEqual({ ok: true });
     expect(db.tables.trusted_devices).toHaveLength(0);
     expect(who.calls.map((c) => c.caps)).toEqual(["self", "self"]);
+  });
+
+  it("SEC-07: another person's device is never listed or removed", async () => {
+    const OTHER_USER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    db.tables.trusted_devices.push({ id: "d2", user_id: OTHER_USER, label: "y", created_at: "2026-12-02", expires_at: null, token_hash: "h2" });
+    who.role = "staff";
+    expect((await security.getTrustedDevices()).map((d) => d.id)).toEqual(["d1"]);
+    expect(await security.revokeDevice("d2")).toEqual({ ok: true }); // no-op: pinned to user_id = me
+    expect(db.tables.trusted_devices.map((d) => d.id).sort()).toEqual(["d1", "d2"]);
+    await expect(security.revokeAllDevices()).rejects.toThrow("REDIRECT:/");
+    expect(db.tables.trusted_devices.map((d) => d.id)).toEqual(["d2"]);
+  });
+
+  it("SEC-07: Settings actions no longer expose the personal security actions", () => {
+    expect(Object.keys(settings).filter((k) => typeof (settings as any)[k] === "function")).toEqual(["updateBusiness"]);
   });
 
   it("export: owner only — manager and agent are sent back with the owner-only toast", async () => {
