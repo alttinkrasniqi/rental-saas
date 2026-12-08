@@ -91,7 +91,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   const uid = data.user?.id;
   if (mfa === "unknown" || !uid) {
     try {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" }); // QA D-2: only this device, not the user's other sessions
     } catch {}
     return { error: (await getT())(SIGNIN_CHECK_FAILED) };
   }
