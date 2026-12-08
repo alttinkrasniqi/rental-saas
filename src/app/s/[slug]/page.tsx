@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BookingApp } from "./booking-app";
 import { mergeSettings } from "@/lib/site";
+import { sanitizePriceRules } from "@/lib/rental-price";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +22,11 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
   const biz = await getBusinessBySlug(params.slug);
   if (!biz?.id) notFound();
 
-  const [{ data: v }, { data: r }, { data: st }] = await Promise.all([
+  const [{ data: v }, { data: r }, { data: st }, { data: pr }] = await Promise.all([
     admin
       .from("vehicles")
       .select(
-        "id, make, model, year, color, fuel_type, transmission, seats, doors, daily_price_cents, status, photos, description"
+        "id, make, model, year, color, fuel_type, transmission, seats, doors, daily_price_cents, weekly_price_cents, monthly_price_cents, status, photos, description"
       )
       .eq("business_id", biz.id)
       .eq("archived", false)
@@ -36,6 +37,13 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
       .eq("business_id", biz.id)
       .in("status", ["ACTIVE", "RESERVED"]),
     admin.from("site_settings").select("data").eq("business_id", biz.id).maybeSingle(),
+    // PRC-00: the price rules, so the estimate uses the same calculation the
+    // server stores (rental-price.ts). Only what the sum needs reaches the page
+    // (no internal labels).
+    admin
+      .from("price_rules")
+      .select("vehicle_id, start_date, end_date, adjust_type, adjust_value")
+      .eq("business_id", biz.id),
   ]);
 
   // NOTE: plate is intentionally NOT selected — it must not reach the public page.
@@ -49,12 +57,14 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
     return_at: b.return_at,
   }));
   const settings = mergeSettings(st?.data ?? {});
+  const priceRules = sanitizePriceRules(pr ?? []).map((x, i) => ({ ...x, id: String(i), label: null }));
 
   return (
     <BookingApp
       slug={biz.slug as string}
       cars={cars}
       bookings={bookings}
+      priceRules={priceRules}
       currency={biz.currency ?? "EUR"}
       businessName={biz.name ?? "Car rental"}
       phone={biz.phone ?? null}

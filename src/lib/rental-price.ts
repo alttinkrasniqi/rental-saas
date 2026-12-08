@@ -17,6 +17,7 @@
 //   `pricing.override` switch and a reason (decidePrice).
 
 import { applicablePriceRule, bestPrice, effectiveRates, type PriceRule, type Rates } from "./pricing";
+import { evalPromo, type PromoRow } from "./promo";
 
 export type Money = { dailyCents: number; totalCents: number };
 
@@ -234,4 +235,29 @@ export function sanitizePriceRules(rows: unknown): PriceRule[] {
     });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Discount code (PRC-00): one rule for the back office and the public site.
+
+/** The code as typed → the stored form (trimmed, upper case). Empty = no code. */
+export function normalizePromoCode(v: unknown): string {
+  return typeof v === "string" ? v.trim().toUpperCase() : "";
+}
+
+/**
+ * Discount on the rental price (before extras — extras are never discounted).
+ * No code, no row, a code that does not apply, or a price of 0 → no discount.
+ */
+export function applyPromo(
+  baseCents: number,
+  code: string,
+  row: PromoRow | null | undefined,
+  today: string,
+): { discountCents: number; promoCode: string | null } {
+  const base = int(baseCents);
+  if (!code || !row || base <= 0) return { discountCents: 0, promoCode: null };
+  const ev = evalPromo(row, base, today);
+  if (!ev.ok || ev.discountCents <= 0) return { discountCents: 0, promoCode: null };
+  return { discountCents: Math.min(int(ev.discountCents), base), promoCode: code };
 }

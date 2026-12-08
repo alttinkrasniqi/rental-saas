@@ -61,6 +61,19 @@ export function sanitizeExtras(raw: unknown): ExtraItem[] {
 // The stored qty is the charged qty (a flat extra is at least 1 — #60).
 export const MAX_EXTRA_QTY = 1000;
 
+// The `extras_json` form field → its parsed value. Empty = no extras. Not JSON
+// → not ok (the caller asks the user to reload). Shape checks are
+// extrasFromCatalog's job.
+export function parseExtrasField(v: unknown): { ok: true; raw: unknown } | { ok: false } {
+  const s = typeof v === "string" ? v : "";
+  if (!s.trim()) return { ok: true, raw: [] };
+  try {
+    return { ok: true, raw: JSON.parse(s) };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export function extrasFromCatalog(
   raw: unknown,
   catalog: readonly ExtraDef[],

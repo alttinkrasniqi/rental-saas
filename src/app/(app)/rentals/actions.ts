@@ -17,13 +17,12 @@ import {
   rentalHasMoney,
 } from "@/lib/money-rules";
 import { rentalDays, formatMoney } from "@/lib/format";
-import { evalPromo } from "@/lib/promo";
 import { isOverlapViolation } from "@/lib/db-errors";
 import { getT } from "@/lib/i18n/server";
 import { notifyBookingConfirmed } from "@/lib/notify";
-import { extrasSum, extrasFromCatalog, type ExtraItem } from "@/lib/extras";
-import { decidePrice, editCalculatedPrice, standardRentalPrice, totalForRate } from "@/lib/rental-price";
-import { loadExtrasCatalog, loadRentalPricing } from "@/lib/rental-price.server";
+import { extrasSum, parseExtrasField } from "@/lib/extras";
+import { decidePrice, editCalculatedPrice, normalizePromoCode, standardRentalPrice, totalForRate } from "@/lib/rental-price";
+import { loadRentalPricing, priceAddOns } from "@/lib/rental-price.server";
 import { logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
 
@@ -189,46 +188,21 @@ export async function createRental(
   const dailyRateCents = priced.price.dailyCents;
   const totalCents = openEnded ? 0 : priced.price.totalCents;
 
-  // Discount code — validated here (authoritative); the form only previews it.
-  let promoCode: string | null = null;
-  let discountCents = 0;
-  let promoRow: any = null;
-  const promoRaw = String(formData.get("promo_code") || "").trim().toUpperCase();
-  if (!openEnded && promoRaw && totalCents > 0) {
-    const { data: promo } = await supabase.from("promo_codes").select("*").eq("code", promoRaw).maybeSingle();
-    if (promo) {
-      const today = new Date().toISOString().slice(0, 10);
-      const ev = evalPromo(promo as any, totalCents, today);
-      if (ev.ok && ev.discountCents > 0) {
-        discountCents = ev.discountCents;
-        promoCode = promoRaw;
-        promoRow = promo;
-      }
-    }
-  }
+  // Discount code (validated here, authoritative; the form only previews it)
+  // and extras / fees (2.H.6, SEC-02 E2 #52: priced from the business's own
+  // catalog, the form only says which extras and how many; snapshotted on the
+  // rental). PRC-00: the same `priceAddOns` the public site's quote uses.
+  const extrasField = parseExtrasField(formData.get("extras_json"));
+  if (!extrasField.ok) return { error: t(EXTRAS_CHANGED_MSG) };
+  const addOns = await priceAddOns(supabase, business.id, {
+    baseCents: openEnded ? 0 : totalCents,
+    promoCode: normalizePromoCode(formData.get("promo_code")),
+    extrasRaw: extrasField.raw,
+    today: new Date().toISOString().slice(0, 10),
+  });
+  if (!addOns.ok) return { error: t(addOns.error === "extras_changed" ? EXTRAS_CHANGED_MSG : PRICE_LOAD_MSG) };
+  const { discountCents, promoCode, promoRow, extras, extrasCents } = addOns;
   const finalTotalCents = Math.max(0, totalCents - discountCents);
-
-  // Extras / fees (2.H.6): snapshot the chosen extras and add their sum on top.
-  // Stored on the rental (jsonb) so later catalog edits never change past rentals.
-  // SEC-02 E2 (known issue #52): priced from the business's own catalog; the
-  // form only says which extras (id) and how many.
-  let extrasRaw: unknown = [];
-  try {
-    extrasRaw = JSON.parse(String(formData.get("extras_json") || "[]"));
-  } catch {
-    return { error: t(EXTRAS_CHANGED_MSG) };
-  }
-  let extras: ExtraItem[] = [];
-  if (Array.isArray(extrasRaw) && extrasRaw.length > 0) {
-    const cat = await loadExtrasCatalog(supabase, business.id);
-    if (!cat.ok) return { error: t(PRICE_LOAD_MSG) };
-    const picked = extrasFromCatalog(extrasRaw, cat.catalog);
-    if (!picked.ok) return { error: t(EXTRAS_CHANGED_MSG) };
-    extras = picked.items;
-  } else if (!Array.isArray(extrasRaw)) {
-    return { error: t(EXTRAS_CHANGED_MSG) };
-  }
-  const extrasCents = extrasSum(extras);
   // Open-ended: keep total at 0 now (it adds up on return); extras are re-added then.
   const grandTotalCents = openEnded ? 0 : finalTotalCents + extrasCents;
 
