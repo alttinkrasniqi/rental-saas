@@ -23,5 +23,11 @@ export default defineConfig({
     // tests/db needs a running local Supabase: only vitest.db.config.mts (`npm run test:db-api`).
     exclude: ["**/node_modules/**", "**/.git/**", "tests/db/**"],
     globals: false,
+    // QA PR 3.3: some tests start a child node process (the CI guard scripts) or
+    // import a whole page inside the test body. Under load on a cold Windows run
+    // they took up to ~2.4 s (stress run, 3 suites at once) against the 5 s
+    // default — the likely cause of the one-off first-run failure the PRC-00
+    // implementer saw (not reproduced in 15 runs). 20 s still catches real hangs.
+    testTimeout: 20_000,
   },
 });
