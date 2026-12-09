@@ -31,9 +31,12 @@ old money lines.
 - **Safe to re-run:** running it twice does nothing the second time.
 - **All-or-nothing:** if anything fails, nothing is changed.
 - **Instant:** no waiting, no downtime.
-- **Tested** on a local test database: applied twice; 39 automatic checks of the new fields (owner,
-  manager and agent each recorded as themselves; no login gives "unknown"; old lines untouched;
-  deleting a login keeps the money line) passed; the existing 2,054 database checks still pass.
+- **Tested** on a local stand-in test database (PGlite, a lightweight Postgres with simplified
+  Supabase parts; re-run independently by QA on 2026-12-10): applied twice; 39 automatic checks of the
+  new fields (owner, manager and agent each recorded as themselves; no login gives "unknown"; old
+  lines untouched; deleting a login keeps the money line) passed; the existing 2,054 database checks
+  still pass. The same checks must also be green on the real local Supabase in CI (`db.yml`) before
+  you apply.
 
 ## ORDER
 
