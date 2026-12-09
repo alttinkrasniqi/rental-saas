@@ -7,7 +7,7 @@ import { rateLimit, clientIp } from "@/lib/ratelimit";
 import { parseExtrasField } from "@/lib/extras";
 import { normalizePromoCode } from "@/lib/rental-price";
 import { quoteRental } from "@/lib/rental-price.server";
-import { normalizePhone, telHref, waNumber } from "@/lib/phone";
+import { cleanTypedPhone, normalizePhone, telHref, waNumber } from "@/lib/phone";
 import { hashIp } from "@/lib/request-ip";
 import { daysBetween, localDay, localToUtc } from "@/lib/local-time";
 import {
@@ -87,7 +87,8 @@ export async function createOnlineReservation(_prev: BookingState, formData: For
   const slug = String(formData.get("slug") || "").trim();
   const vehicleId = String(formData.get("vehicle_id") || "").trim();
   const name = String(formData.get("name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
+  // QA D-1: a number pasted from a phone's contacts carries invisible marks / non-breaking spaces.
+  const phone = cleanTypedPhone(String(formData.get("phone") || ""));
   const email = String(formData.get("email") || "").trim() || null;
   const note = String(formData.get("note") || "").trim() || null;
   const fromDate = String(formData.get("pickup_date") || "").trim();

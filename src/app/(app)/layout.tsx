@@ -82,7 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="md:pl-64">
         <div className="w-full px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</div>
       </main>
-      <BottomNav badges={bottomBadges}allowed={allowed} isOwner={isOwner} />
+      <BottomNav badges={bottomBadges} allowed={allowed} isOwner={isOwner} />
       <SupportWidget />
       <AppToaster />
       <GlobalSearch />

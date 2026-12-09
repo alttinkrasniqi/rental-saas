@@ -53,6 +53,20 @@ export function normalizePhone(input: string | null | undefined): string | null 
   return "+" + d;
 }
 
+/**
+ * What the visitor typed or pasted, before any rule: invisible direction marks
+ * (a number copied from a phone's contacts often arrives as "‪+383 …‬")
+ * are removed and non-breaking / narrow spaces become normal spaces, then the
+ * ends are trimmed. Not part of the normalizePhone ↔ normalize_phone parity: the
+ * cleaned text is what the app checks AND sends to the database (QA BKG-01b/02 D-1).
+ */
+export function cleanTypedPhone(input: string | null | undefined): string {
+  return String(input ?? "")
+    .replace(/[   ]/g, " ")
+    .replace(/[​-‏‪-‮⁠-⁩﻿]/g, "")
+    .trim();
+}
+
 /** True when `input` is a phone number the product can store and compare. */
 export function isValidPhone(input: string | null | undefined): boolean {
   return normalizePhone(input) !== null;
