@@ -4,7 +4,7 @@
 // price rule on the pickup day, the discount code and extras from the business's own
 // catalog. Anything price-like the browser sends is ignored. In-memory Supabase stub with
 // real filters (same pattern as sec02-e2-pricing.test.ts); fake ids and names only.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 
 const BIZ = "11111111-1111-4111-8111-111111111111";
@@ -182,6 +182,15 @@ beforeEach(() => {
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // BKG-01b: the public request checks "tomorrow … 12 months" on local days.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+  vi.stubEnv("REQUEST_IP_HASH_SECRET", "test-only-not-a-secret-".padEnd(40, "x"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 type Case = { name: string; car: string; from: string; to: string; promo?: string; extras?: unknown[] };
@@ -209,7 +218,18 @@ const online = async (c: Case, over: Record<string, string> = {}) => {
   const r = await site.createOnlineReservation({}, publicForm(c, over));
   expect(r.error).toBeUndefined();
   expect(r.ok).toBe(true);
-  return db.tables.rentals[db.tables.rentals.length - 1];
+  // BKG-01b: the public site stores a BOOKING REQUEST (quote snapshot), never a rental.
+  expect(db.tables.rentals).toHaveLength(0);
+  const q = db.tables.booking_requests[db.tables.booking_requests.length - 1];
+  // The request's price, in the rental's column names (what approval writes).
+  return {
+    ...q,
+    daily_rate_cents: q.quote.daily_cents,
+    total_cents: q.quoted_total_cents,
+    discount_cents: q.quote.discount_cents,
+    promo_code: q.quote.promo_code,
+    extras: q.quote.extras,
+  };
 };
 
 const PRICE_FIELDS = ["daily_rate_cents", "total_cents", "discount_cents", "promo_code", "extras"] as const;
@@ -252,10 +272,17 @@ describe("PRC-00 — public site and back office give the same price", () => {
   it.each(CASES)("$name", async (c) => {
     const bo = await backOffice(c);
     seed(); // fresh car calendar and code counters
+    if (Math.round((Date.parse(c.to) - Date.parse(c.from)) / 86_400_000) > 30) {
+      // BKG-01b (PDR-0007 D10): longer than 30 days is not accepted online ("Na kontaktoni").
+      const r = await site.createOnlineReservation({}, publicForm(c));
+      expect(r).toMatchObject({ ok: false, code: "too_long", contact: true });
+      expect(db.tables.booking_requests ?? []).toHaveLength(0);
+      return;
+    }
     const pub = await online(c);
     expect(pub.total_cents).toBe(c.total);
     expect(pick(pub)).toEqual(pick(bo));
-    expect(pub).toMatchObject({ business_id: BIZ, source: "online", approved: false });
+    expect(pub).toMatchObject({ business_id: BIZ, source: "public_site", status: "pending" });
   });
 
   it("the estimate on the page uses the same calculation (labels/ids never sent)", async () => {
@@ -295,12 +322,14 @@ describe("PRC-00 — what the browser sends about money is ignored", () => {
     expect(r.daily_rate_cents).toBe(4500);
   });
 
-  it("same code name in another business: this business's 10% is used, its counter only is counted", async () => {
+  it("same code name in another business: this business's 10% is used; NO counter is counted at request time (#87, approval counts)", async () => {
+    const n0 = rpcOpts.calls!.length;
     const r = await online({ ...c, promo: "TEN" });
     expect(r).toMatchObject({ discount_cents: 1350, promo_code: "TEN", total_cents: 12150 });
     const byId = Object.fromEntries(db.tables.promo_codes.map((p) => [p.id, p.used_count]));
-    expect(byId["p-ten"]).toBe(1);
+    expect(byId["p-ten"]).toBe(0);
     expect(byId["p-ten-foreign"]).toBe(0);
+    expect(rpcOpts.calls!.slice(n0).map((x) => x.fn)).toEqual(["create_online_request"]);
   });
 });
 
@@ -309,10 +338,11 @@ describe("PRC-00 — refused extras and prices (nothing is created)", () => {
   const refused = async (over: Record<string, string>, key: string) => {
     const before = { clients: db.tables.clients.length, rentals: db.tables.rentals.length };
     const r = await site.createOnlineReservation({}, publicForm(c, over));
-    expect(r.ok).toBeUndefined();
+    expect(r.ok).not.toBe(true);
     expect(r.errorKey).toBe(key);
     expect(db.tables.clients.length).toBe(before.clients);
     expect(db.tables.rentals.length).toBe(before.rentals);
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
   };
 
   it.each<[string, unknown]>([
@@ -350,14 +380,17 @@ describe("PRC-00 — refused extras and prices (nothing is created)", () => {
 
   it("another business's car through this business's slug → refused as before", async () => {
     const r = await site.createOnlineReservation({}, publicForm({ ...c, car: CAR_FOREIGN }));
-    expect(r.error).toBe("Sorry, that car isn't available.");
+    expect(r.code).toBe("car_unavailable");
+    expect(r.error).toBe("Na vjen keq, kjo veturë nuk është e disponueshme.");
     expect(db.tables.rentals).toHaveLength(0);
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
   });
 
   it("malformed dates → refused before pricing", async () => {
     const r = await site.createOnlineReservation({}, publicForm({ ...c, from: "2027-02-30", to: "2027-03-02" }));
-    expect(r.error).toBe("Those dates look invalid.");
+    expect(r.code).toBe("invalid_dates");
     expect(db.tables.rentals).toHaveLength(0);
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
   });
 });
 

@@ -2,8 +2,8 @@
 // data export, and the paging loop that reads them completely. Pure — no Next or
 // Supabase imports; the route injects the page fetcher.
 //
-// Verified against supabase/checks/expected/2026-12-05/F1.csv (live-schema
-// fingerprint) on 2026-12-06: every table below exists and has a `business_id`
+// Verified against supabase/checks/expected/2026-12-09c/F1.csv (live-schema
+// fingerprint, re-checked 2026-12-10 for BKG-01b): every table below exists and has a `business_id`
 // column (rental_extras is the business's extras catalogue, keyed by
 // business_id — not by rental). `businesses` is scoped by its own `id`.
 //
@@ -59,6 +59,16 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
     columns: "id,business_id,user_id,role,name,email,phone,position,permissions,created_at",
   }),
   t("role_permissions", "Role permissions (CSV)"),
+  // BKG-01b/02 (PDR-0007): web requests (all states, never deleted) and the
+  // business's blocked numbers (incl. unblocked rows). client_ip_hash is left
+  // out: a keyed hash for abuse limits, not business data (like rate_limits).
+  t("booking_requests", "Online requests (CSV)", {
+    columns:
+      "id,business_id,vehicle_id,status,source,customer_name,phone,phone_normalized,email,customer_note,client_id,pickup_at,return_at," +
+      "quoted_total_cents,quote,hold_until,no_hold_reason,hold_released_at,hold_released_by,decided_at,decided_by,decline_kind," +
+      "decline_reason,rental_id,approved_total_cents,price_override_reason,created_at,updated_at",
+  }),
+  t("blocked_phones", "Blocked numbers (CSV)"),
 ];
 
 export const EXPORT_EXCLUDED = ["trusted_devices", "login_locations", "rate_limits"] as const;

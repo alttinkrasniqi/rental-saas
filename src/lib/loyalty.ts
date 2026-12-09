@@ -53,11 +53,7 @@ export function computeLoyalty(clients: ClientLite[], rentals: RentalLite[], set
   return { vip, winback };
 }
 
-// wa.me target from a stored phone. Kosovo default: a leading 0 → 383.
-export function waNumber(phone: string | null | undefined): string | null {
-  if (!phone) return null;
-  let d = String(phone).replace(/[^0-9]/g, "");
-  if (!d) return null;
-  if (d.startsWith("0")) d = "383" + d.slice(1);
-  return d;
-}
+// wa.me target from a stored phone: the product's one phone rule (src/lib/phone.ts,
+// BKG-02, fixes #57 — "00383…" and Albanian "069…" numbers). Re-exported here so
+// existing imports keep working.
+export { waNumber } from "./phone";

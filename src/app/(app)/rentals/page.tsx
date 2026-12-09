@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
-import { X } from "lucide-react";
+import { X, Inbox, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
@@ -34,6 +34,16 @@ export default async function RentalsPage(
     .order("pickup_at", { ascending: false });
 
   let rentals = (data ?? []) as any[];
+
+  // BKG-01b: new online requests live on /requests; on a phone (no Requests
+  // slot in the bottom bar) this line is the way there. Count only; RLS-scoped.
+  const { count: newRequests } = business?.id
+    ? await supabase
+        .from("booking_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("business_id", business.id)
+        .in("status", ["pending", "expired"])
+    : { count: 0 };
 
   // Pending online booking requests live at the top (approve/decline) and are
   // kept out of the main list until approved.
@@ -117,6 +127,21 @@ export default async function RentalsPage(
         subtitle={t("{n} total", { n: rentals.length })}
         action={{ href: "/rentals/new", label: t("New rental") }}
       />
+
+      {(newRequests ?? 0) > 0 && (
+        <Link
+          href="/requests"
+          className="mb-4 flex min-h-11 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-sm transition hover:bg-muted/40"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Inbox className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1 font-semibold">
+            {t(newRequests === 1 ? "1 online request is waiting for you" : "{n} online requests are waiting for you", { n: newRequests ?? 0 })}
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      )}
 
       <RentalRequests items={pendingRequests} canDecide={can["requests.decide"]} />
 

@@ -44,6 +44,9 @@ export const OWNED_TABLES = [
   "vehicles", "clients", "rentals", "payments", "deposit_transactions", "expenses", "traffic_fines",
   "price_rules", "promo_codes", "maintenance_blocks", "rental_conditions", "rental_extras",
   "leads", "reviews",
+  // BKG-01b/02: online requests (readable with the Rentals section) and blocked
+  // numbers (owner/manager only — RLS hides them from anyone else -> NOT_FOUND).
+  "booking_requests", "blocked_phones",
 ] as const;
 export type OwnedTable = (typeof OWNED_TABLES)[number];
 const OWNED_SET: ReadonlySet<string> = new Set(OWNED_TABLES);

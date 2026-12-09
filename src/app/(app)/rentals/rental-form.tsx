@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { AlertTriangle, Lock } from "lucide-react";
 import { LockLine } from "@/components/lock-line";
 import { useEffect, useMemo, useState, useActionState } from "react";
 import Link from "next/link";
@@ -22,6 +22,7 @@ import { defaultQty, extraAmount, type ExtraDef } from "@/lib/extras";
 import { carRates, standardRentalPrice, totalForRate, PRICE_REASON_MAX } from "@/lib/rental-price";
 import { checkPromoCode } from "@/app/(app)/marketing/promo-actions";
 import { keepValues } from "@/components/keep-form-values";
+import { walkInKey } from "@/lib/request-ui";
 
 interface CarOption {
   id: string;
@@ -260,8 +261,23 @@ export function RentalForm({
   const selectedCar = cars.find((c) => c.id === carId);
   const selectedClient = clients.find((c) => c.id === clientId);
 
+  // BKG-01b (PDR-0007 §2, mockup 3a): an online request holds this car for
+  // these dates. The warning (and its "continue" button) belongs to the car and
+  // dates that were checked; changing them hides it and the next save checks
+  // again on the server.
+  const [submittedKey, setSubmittedKey] = useState<string | null>(null);
+  const currentKey = walkInKey({ carId, pickupDate, returnDate, openEnded });
+  const showHoldConflict = !!state.holdConflict && submittedKey === currentKey;
+
   return (
-    <form action={formAction} onSubmit={keepValues(formAction)} className="grid gap-6 lg:grid-cols-3">
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        setSubmittedKey(currentKey);
+        keepValues(formAction)(e);
+      }}
+      className="grid gap-6 lg:grid-cols-3"
+    >
       <div className="space-y-5 lg:col-span-2">
         {/* 1. Client */}
         <Card>
@@ -664,10 +680,34 @@ export function RentalForm({
               <SummaryRow label={t("Paid:label")} value={formatMoney(paidCents, currency)} />
               {!openEnded && <SummaryRow label={t("Remaining")} value={formatMoney(remainingCents, currency)} strong />}
 
-              {state.error && (
+              {state.error && !state.holdConflict && (
                 <p className="rounded-md bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-sm text-rose-700">{state.error}</p>
               )}
-              <SubmitButton className="mt-2 w-full">{t("Confirm rental")}</SubmitButton>
+              {showHoldConflict ? (
+                <>
+                  <div role="alert" className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {state.error}
+                      <span className="mt-1 block text-xs">
+                        {t("After saving, you'll get a ready WhatsApp message for the online customer.")}
+                      </span>
+                    </span>
+                  </div>
+                  <SubmitButton name="walk_in_confirmed" value="1" className="mt-2 min-h-11 w-full">
+                    {t("Book and decline the online request")}
+                  </SubmitButton>
+                  <button
+                    type="button"
+                    onClick={() => setCarId("")}
+                    className="min-h-11 w-full rounded-md text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    {t("Choose another car")}
+                  </button>
+                </>
+              ) : (
+                <SubmitButton className="mt-2 w-full">{t("Confirm rental")}</SubmitButton>
+              )}
             </CardContent>
           </Card>
         </div>

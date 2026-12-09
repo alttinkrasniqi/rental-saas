@@ -13,7 +13,8 @@
 // In-memory Supabase stub copied from veh00a-actions.test.ts (vi.mock is hoisted per
 // file) plus error injection per table and a recorder of filters per query.
 // TZ=UTC (vitest.config.mts), like CI and Vercel.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRentalRpc } from "./test-support/fake-rental-rpc";
 import {
   calculatedStatuses,
   carsReservedSoon,
@@ -99,13 +100,16 @@ function query(table: string) {
   return q;
 }
 
+// BKG-01b: the public request goes through create_online_request (test-support fake).
+const rpc = (fn: string, args: any) => fakeRentalRpc(() => db.tables, {})(fn, args);
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: UID } }, error: null }) },
     from: (t: string) => query(t),
+    rpc: (fn: string, args: any) => rpc(fn, args),
   }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t), rpc: (fn: string, args: any) => rpc(fn, args) }) }));
 vi.mock("@/lib/audit", () => ({ logAudit: async () => {} }));
 vi.mock("@/lib/notify", () => ({ notifyBookingConfirmed: async () => {}, notifyNewBooking: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -210,6 +214,15 @@ beforeEach(() => {
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // BKG-01b: public requests check "tomorrow … 12 months" on local days and hash the IP.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+  vi.stubEnv("REQUEST_IP_HASH_SECRET", "test-only-not-a-secret-".padEnd(40, "x"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const createForm = (over: Record<string, string> = {}) =>
@@ -279,14 +292,18 @@ describe("QA VEH-00a — every booking path fails closed when blocks can't be re
       expect(res).toEqual({ error: MAINT });
       expect(db.tables.rentals.find((r) => r.id === R)!.return_at).toBe("2027-01-13T09:00:00.000Z");
     });
-    it(`public request (${mode}) → refused, no client and no rental created`, async () => {
+    it(`public request (${mode}): BKG-01b — the app no longer reads blocks; the database function checks them; never a client or rental`, async () => {
       db.fail.maintenance_blocks = mode;
       const before = rentalCount();
+      db.tables.maintenance_blocks.push({ id: "bm", business_id: BIZ, vehicle_id: CAR, start_date: "2027-02-02", end_date: "2027-02-02" });
       const res = await site.createOnlineReservation({}, publicForm());
+      // create_online_request (in one transaction, inside the database) refuses the blocked day.
       expect(res.ok).toBeFalsy();
       expect(res.errorKey).toBe("carNotAvailableDates");
+      expect(db.log.filter((l) => l.table === "maintenance_blocks")).toHaveLength(0);
       expect(rentalCount()).toBe(before);
       expect(db.tables.clients).toHaveLength(1);
+      expect(db.tables.booking_requests ?? []).toHaveLength(0);
     });
     it(`approve (${mode}) → refused, request stays pending`, async () => {
       db.fail.maintenance_blocks = mode;

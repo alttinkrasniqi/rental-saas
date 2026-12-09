@@ -2,223 +2,219 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { rentalDays, formatDate } from "@/lib/format";
 import { notifyNewBooking } from "@/lib/notify";
 import { rateLimit, clientIp } from "@/lib/ratelimit";
-import { isOverlapViolation } from "@/lib/db-errors";
-import { parseIsoDate } from "@/lib/money-rules";
 import { parseExtrasField } from "@/lib/extras";
 import { normalizePromoCode } from "@/lib/rental-price";
 import { quoteRental } from "@/lib/rental-price.server";
-import { maintenanceBlocksFor } from "@/lib/rental-guards.server";
-import { claimPromoUse } from "@/lib/rental-functions";
+import { cleanTypedPhone, normalizePhone, telHref, waNumber } from "@/lib/phone";
+import { hashIp } from "@/lib/request-ip";
+import { daysBetween, localDay, localToUtc } from "@/lib/local-time";
+import {
+  CONTACT_CODES,
+  ONLINE_PICKUP_TIME,
+  ONLINE_RETURN_TIME,
+  checkOnlineDates,
+  customerWaText,
+  holdWhen,
+  publicCodeForDb,
+  publicRequestMessage,
+  type PublicRequestCode,
+} from "@/lib/booking-requests";
 
 export type BookingState = {
   ok?: boolean;
+  /** Stable answer code (src/lib/booking-requests.ts PublicRequestCode). */
+  code?: PublicRequestCode;
+  /** Albanian text for the answer (success or refusal). */
+  message?: string;
+  /** English text for the site's language switch. */
+  messageEn?: string;
+  /** Refusal text (Albanian; same as `message` on a refusal). Kept for the existing form. */
   error?: string;
   /** Key in ./i18n.ts for errors the site shows in the visitor's language (falls back to `error`). */
   errorKey?: "priceUnavailable" | "extrasChanged" | "carNotAvailableDates";
+  /** wa.me digits of the business (no "+"), for the WhatsApp button / redirect. */
   waPhone?: string;
+  /** Customer's prefilled WhatsApp text ("sapo dërgova një kërkesë…", never "e rezervova"). */
   waText?: string;
+  /** "tel:+383…" of the business, shown with too_soon / too_long / phone_blocked … */
+  callPhone?: string;
+  /** True when the UI should offer tap-to-call / WhatsApp instead of the form. */
+  contact?: boolean;
+  /** ISO end of the hold (code "held"), shown in local time. */
+  holdUntil?: string | null;
   carName?: string;
   from?: string;
   to?: string;
 };
 
-// Public, anonymous reservation. The tenant is resolved from the submitted
-// slug (a hidden field on the form) and every row is validated to belong to
-// that one business. Online requests start approved = false (they appear under
-// Requests until the owner approves).
-export async function createOnlineReservation(
-  _prev: BookingState,
-  formData: FormData
-): Promise<BookingState> {
-  // Throttle anonymous booking spam per IP.
-  const rl = await rateLimit(`booking:ip:${await clientIp()}`, 10, 3600);
-  if (!rl.allowed) return { error: "Too many booking attempts. Please try again later." };
+const ERROR_KEYS: Partial<Record<PublicRequestCode, BookingState["errorKey"]>> = {
+  price_unavailable: "priceUnavailable",
+  extras_changed: "extrasChanged",
+  car_maintenance: "carNotAvailableDates",
+};
 
-  const admin = createAdminClient();
+function ddmmyyyy(day: string): string {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+}
 
+function refuse(code: PublicRequestCode, biz?: { phone?: string | null } | null): BookingState {
+  const message = publicRequestMessage(code, "sq");
+  const st: BookingState = { ok: false, code, message, messageEn: publicRequestMessage(code, "en"), error: message };
+  if (ERROR_KEYS[code]) st.errorKey = ERROR_KEYS[code];
+  if (CONTACT_CODES.has(code)) {
+    st.contact = true;
+    st.callPhone = telHref(biz?.phone) ?? undefined;
+    st.waPhone = waNumber(biz?.phone) ?? undefined;
+  }
+  return st;
+}
+
+// BKG-01b / BKG-02 (PRs 3.13 + 3.14, PDR-0007 incl. founder addendum F1):
+// a public request is stored as a BOOKING REQUEST through the database function
+// create_online_request (service role) — never a rental, never a client, and the
+// discount code is NOT counted here (approval counts it, #87). The function takes
+// the car lock and checks the date limits, availability (open rentals,
+// maintenance, other live holds), the blocked-number list, 2 live holds per
+// phone and the business cap; it decides "held" or "stored_without_hold".
+// Here, before it: the business from the slug, the same date limits on
+// Europe/Tirane days (#13: pickup 09:00 / return 18:00 LOCAL time, whatever the
+// server's time zone), the phone rule (src/lib/phone.ts), then the per-IP limit
+// (3 per hour + 6 per day, per business, keyed by an HMAC of the IP; fails
+// closed) and the server quote (PRC-00, passed unchanged).
+export async function createOnlineReservation(_prev: BookingState, formData: FormData): Promise<BookingState> {
   const slug = String(formData.get("slug") || "").trim();
-  const vehicleId = String(formData.get("vehicle_id") || "");
+  const vehicleId = String(formData.get("vehicle_id") || "").trim();
   const name = String(formData.get("name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
+  // QA D-1: a number pasted from a phone's contacts carries invisible marks / non-breaking spaces.
+  const phone = cleanTypedPhone(String(formData.get("phone") || ""));
   const email = String(formData.get("email") || "").trim() || null;
-  const fromDate = String(formData.get("pickup_date") || "");
-  const toDate = String(formData.get("return_date") || "");
+  const note = String(formData.get("note") || "").trim() || null;
+  const fromDate = String(formData.get("pickup_date") || "").trim();
+  const toDate = String(formData.get("return_date") || "").trim();
 
-  if (!slug) return { error: "Something went wrong. Please reload the page." };
-  if (!vehicleId) return { error: "Please choose a car." };
-  if (!name) return { error: "Please enter your name." };
-  if (!phone) return { error: "Please enter your phone number." };
-  if (!fromDate || !toDate) return { error: "Please choose your dates." };
+  if (!slug) return refuse("not_available");
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch {
+    console.error("[public request] admin client unavailable");
+    return refuse("failed");
+  }
 
-  const pickup = new Date(`${fromDate}T09:00`);
-  const ret = new Date(`${toDate}T18:00`);
-  const pickupDay = parseIsoDate(fromDate);
-  if (!pickupDay || !parseIsoDate(toDate) || Number.isNaN(pickup.getTime()) || Number.isNaN(ret.getTime()))
-    return { error: "Those dates look invalid." };
-  if (ret <= pickup) return { error: "The return date must be after the pickup date." };
+  const { data: biz, error: bizErr } = await admin.from("businesses").select("id, phone, email").eq("slug", slug).maybeSingle();
+  if (bizErr || !biz?.id) return refuse("not_available");
 
-  const { data: biz } = await admin
-    .from("businesses")
-    .select("id, phone, email")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!biz?.id) return { error: "Online booking isn't available right now. Please contact us directly." };
+  // Cheap checks first: a typo must not use up one of the visitor's requests.
+  if (!vehicleId || !name || !phone || !fromDate || !toDate) return refuse("missing_fields", biz);
+  if (name.length > 200) return refuse("invalid_name", biz);
+  if (phone.length > 40 || !normalizePhone(phone)) return refuse("invalid_phone", biz);
+  if (email && (email.length > 320 || !/^[^@\s]+@[^@\s]+$/.test(email))) return refuse("invalid_email", biz);
+  const dateCode = checkOnlineDates(fromDate, toDate, localDay(new Date()));
+  if (dateCode) return refuse(dateCode, biz);
+  const pickup = localToUtc(fromDate, ONLINE_PICKUP_TIME);
+  const ret = localToUtc(toDate, ONLINE_RETURN_TIME);
+  if (!pickup || !ret || ret <= pickup) return refuse("invalid_dates", biz);
 
-  const { data: veh } = await admin
+  // Per-IP limit (F1 addendum): 3 per hour AND 6 per day, per business. The
+  // limiter fails closed; no key for the IP hash also refuses.
+  const ip = await clientIp();
+  const ipHash = hashIp(ip);
+  if (!ipHash) {
+    console.error("[public request] no key for the IP hash (REQUEST_IP_HASH_SECRET / service key) — refusing");
+    return refuse("failed", biz);
+  }
+  const perHour = await rateLimit(`booking-req:h:${biz.id}:${ipHash}`, 3, 3600);
+  if (!perHour.allowed) return refuse("rate_limited", biz);
+  const perDay = await rateLimit(`booking-req:d:${biz.id}:${ipHash}`, 6, 86400);
+  if (!perDay.allowed) return refuse("rate_limited", biz);
+
+  const { data: veh, error: vehErr } = await admin
     .from("vehicles")
     .select("id, make, model, plate, business_id, archived, status")
     .eq("id", vehicleId)
+    .eq("business_id", biz.id)
     .maybeSingle();
-  if (
-    !veh ||
-    veh.archived ||
-    veh.business_id !== biz.id ||
-    veh.status === "MAINTENANCE" ||
-    veh.status === "UNAVAILABLE"
-  ) {
-    return { error: "Sorry, that car isn't available." };
+  if (vehErr || !veh || veh.archived || veh.status === "MAINTENANCE" || veh.status === "UNAVAILABLE") {
+    return refuse("car_unavailable", biz);
   }
 
-  const JUST_BOOKED = "Sorry — that car was just booked for those dates. Please pick other dates or another car.";
-  const { data: clash } = await admin
-    .from("rentals")
-    .select("id")
-    .eq("vehicle_id", vehicleId)
-    .in("status", ["ACTIVE", "RESERVED"])
-    .lt("pickup_at", ret.toISOString())
-    .gt("return_at", pickup.toISOString());
-  if (clash && clash.length > 0) {
-    return { error: JUST_BOOKED };
-  }
-
-  // VEH-00a (#41, ADR-0005): maintenance blocks are checked here too, on the
-  // local days the customer picked (Europe/Tirane). Fails closed on a read error.
-  const maint = await maintenanceBlocksFor(admin, biz.id, vehicleId, fromDate, toDate);
-  if (maint.blocked) {
-    return {
-      error: "Sorry — that car isn't available on those dates. Please pick other dates or another car.",
-      errorKey: "carNotAvailableDates",
-    };
-  }
-
-  // PRC-00 (M1-step3-plan §4.2): the price is worked out here, by the same
-  // calculation as the back office (car day/week/month prices + the price rule
-  // on the pickup day + discount code + extras from this business's catalog).
-  // Any price, total or extra amount the browser sends is ignored; only extra
-  // ids + quantities and a code are read. Done before the client row is
-  // created so a refused price leaves nothing behind.
+  // PRC-00: the server's own quote (car prices, price rule, discount code,
+  // extras catalog); anything price-like from the browser is ignored. The code
+  // is only PRICED here; its use is counted when the owner approves (#87).
   const extrasField = parseExtrasField(formData.get("extras_json"));
-  if (!extrasField.ok) return { error: "The extras have changed. Please reload the page.", errorKey: "extrasChanged" };
+  if (!extrasField.ok) return refuse("extras_changed", biz);
   const priced = await quoteRental(admin, biz.id, {
     vehicleId,
-    pickupDate: pickupDay,
-    days: rentalDays(pickup, ret),
+    pickupDate: fromDate,
+    days: Math.max(1, daysBetween(fromDate, toDate)),
     promoCode: normalizePromoCode(formData.get("promo_code")),
     extrasRaw: extrasField.raw,
-    today: new Date().toISOString().slice(0, 10),
+    today: localDay(new Date()),
   });
-  if (!priced.ok) {
-    return priced.error === "extras_changed"
-      ? { error: "The extras have changed. Please reload the page.", errorKey: "extrasChanged" }
-      : { error: "We couldn't work out the price. Please try again or contact us.", errorKey: "priceUnavailable" };
-  }
-  let quote = priced.quote;
+  if (!priced.ok) return refuse(priced.error === "extras_changed" ? "extras_changed" : "price_unavailable", biz);
 
-  // VEH-00b (#20): take one use of the code now, in one database statement that
-  // never goes above the code's limit (use_promo_code, allowed for the service
-  // key only inside this business). If the last use was taken since the quote,
-  // the request goes ahead at the price without the code — the same as for a
-  // code that was already used up. Counted on the request, not on approval
-  // (#87, moves with BKG-01a). If saving fails below, the use stays counted.
-  if (quote.promo_code && priced.promoRow) {
-    const use = await claimPromoUse(admin, biz.id, priced.promoRow.id);
-    if (use === "error") return { error: "Couldn't create the reservation. Please try again." };
-    if (use === "used_up") {
-      const plain = await quoteRental(admin, biz.id, {
-        vehicleId,
-        pickupDate: pickupDay,
-        days: rentalDays(pickup, ret),
-        promoCode: "",
-        extrasRaw: extrasField.raw,
-        today: new Date().toISOString().slice(0, 10),
-      });
-      if (!plain.ok) return { error: "We couldn't work out the price. Please try again or contact us.", errorKey: "priceUnavailable" };
-      quote = plain.quote;
-    }
-  }
-
-  const { data: client, error: cErr } = await admin
-    .from("clients")
-    .insert({ business_id: biz.id, full_name: name, phone, email, notes: "Online booking" })
-    .select("id")
-    .single();
-  if (cErr || !client) return { error: "Couldn't save your details. Please try again." };
-
-  const status = pickup <= new Date() ? "ACTIVE" : "RESERVED";
-
-  const { error: rErr } = await admin.from("rentals").insert({
-    business_id: biz.id,
-    vehicle_id: vehicleId,
-    client_id: client.id,
-    status,
-    source: "online",
-    approved: false, // waits for the owner's approval under Requests
-    open_ended: false,
-    pickup_at: pickup.toISOString(),
-    return_at: ret.toISOString(),
-    // The quote snapshot, in the rental's existing price columns (the full
-    // snapshot incl. the price rule gets its own column with BKG-01a).
-    daily_rate_cents: quote.daily_cents,
-    total_cents: quote.total_cents,
-    discount_cents: quote.discount_cents,
-    promo_code: quote.promo_code,
-    extras: quote.extras,
-    deposit_cents: 0,
-    paid_cents: 0,
-    payment_method: null,
-    notes: "Online reservation",
+  const { data, error } = await admin.rpc("create_online_request", {
+    p_business_id: biz.id,
+    p_vehicle_id: vehicleId,
+    p_customer_name: name,
+    p_phone: phone,
+    p_email: email,
+    p_pickup_at: pickup.toISOString(),
+    p_return_at: ret.toISOString(),
+    p_quote: priced.quote,
+    p_client_ip_hash: ip && ip !== "unknown" ? ipHash : null,
+    p_customer_note: note,
   });
-  if (rErr) {
-    // DB guard (rentals_no_overlap): someone booked the same car between our
-    // check above and this insert. The client row created above is left as-is
-    // (same as before for any insert failure).
-    if (isOverlapViolation(rErr)) return { error: JUST_BOOKED };
-    console.error("[public booking] insert failed:", rErr.code);
-    return { error: "Couldn't create the reservation. Please try again." };
+  if (error) {
+    console.error("[public request] create_online_request failed:", error.code ?? "unknown");
+    return refuse("failed", biz);
   }
+  const res = (data ?? null) as { ok?: unknown; code?: unknown; same_phone?: unknown; hold_until?: unknown } | null;
+  if (!res || typeof res !== "object") return refuse("failed", biz);
+  if (res.ok !== true) return refuse(publicCodeForDb(res.code, res.same_phone), biz);
 
-  // VEH-00a (ADR-0005): an anonymous request no longer writes the car's status
-  // (it could mark a car RENTED or leave it RESERVED after a decline, #29).
-
+  const code: PublicRequestCode = res.code === "held" ? "held" : "stored_without_hold";
+  const holdUntil = code === "held" && typeof res.hold_until === "string" ? res.hold_until : null;
+  const now = new Date();
   const carName = `${veh.make} ${veh.model}`;
+  const fromLabel = ddmmyyyy(fromDate);
+  const toLabel = ddmmyyyy(toDate);
 
-  // Email the owner (their own business email, falling back to NOTIFY_EMAIL).
-  await notifyNewBooking({
-    to: biz.email || undefined,
-    carName,
-    plate: veh.plate || "",
-    from: pickup.toISOString(),
-    to_date: ret.toISOString(),
-    customer: name,
-    phone,
-    businessId: biz.id,
-  });
+  // Owner alert (existing email; the founder's abuse safeguard: every request is seen).
+  try {
+    await notifyNewBooking({
+      to: biz.email || undefined,
+      carName,
+      plate: veh.plate || "",
+      from: pickup.toISOString(),
+      to_date: ret.toISOString(),
+      customer: name,
+      phone,
+      businessId: biz.id,
+    });
+  } catch {
+    console.error("[public request] owner email failed");
+  }
 
-  revalidatePath("/dashboard");
-  revalidatePath("/rentals");
-  revalidatePath("/calendar");
   revalidatePath("/requests");
+  revalidatePath("/dashboard");
   revalidatePath(`/s/${slug}`);
 
-  const fromLabel = formatDate(pickup);
-  const toLabel = formatDate(ret);
-  const waPhone = String(biz.phone || "").replace(/[^0-9]/g, "");
-  const waText = `Përshëndetje, e rezervova ${carName} për datat ${fromLabel} - ${toLabel}`;
-
-  return { ok: true, waPhone, waText, carName, from: fromLabel, to: toLabel };
+  return {
+    ok: true,
+    code,
+    message: publicRequestMessage(code, "sq", { when: holdUntil ? holdWhen(holdUntil, now, "sq") : "" }),
+    messageEn: publicRequestMessage(code, "en", { when: holdUntil ? holdWhen(holdUntil, now, "en") : "" }),
+    holdUntil,
+    waPhone: waNumber(biz.phone) ?? "",
+    waText: customerWaText(carName, fromLabel, toLabel),
+    callPhone: telHref(biz.phone) ?? undefined,
+    carName,
+    from: fromLabel,
+    to: toLabel,
+  };
 }
 
 export type LeadState = { ok?: boolean; error?: string };

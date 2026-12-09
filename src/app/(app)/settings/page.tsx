@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { Globe, Languages, Download, ExternalLink, Tag, Star, Users, ShieldCheck } from "lucide-react";
+import { Globe, Languages, Download, ExternalLink, Tag, Star, Users, ShieldCheck, Clock } from "lucide-react";
 import { getBusiness } from "@/lib/business";
 import { PageHeader } from "@/components/page-header";
 import { SettingsForm } from "./settings-form";
@@ -11,6 +11,7 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { createClient } from "@/lib/supabase/server";
 import { ExtrasSettings } from "./extras-settings";
 import { ReviewSettings } from "./review-settings";
+import { RequestHoldSettings } from "./request-hold-settings";
 import type { ExtraDef } from "@/lib/extras";
 import { getPageCaps } from "@/lib/page-caps";
 import { EXPORT_TABLES } from "@/lib/export-tables";
@@ -109,6 +110,23 @@ export default async function SettingsPage() {
         )}
 
         <SettingsForm business={business} readOnly={!can.owner} />
+
+        {/* BKG-01b (PDR-0007 D10 + F1): website request holds. Visible with
+            Settings; editable by owner/manager (the action re-checks). */}
+        <div id="online-requests" className="scroll-mt-20">
+          <SettingsCard
+            icon={Clock}
+            tone="primary"
+            title={t("Online requests")}
+            subtitle={t("How long a website request holds the car, and safeguards against fake requests.")}
+          >
+            <RequestHoldSettings
+              hours={(business as any).request_hold_hours ?? 6}
+              cap={(business as any).request_hold_cap ?? 3}
+              canEdit={!!can.manager}
+            />
+          </SettingsCard>
+        </div>
 
         {/* SEC-07: 2-step login and trusted devices are personal → Profile. */}
         <SettingsCard

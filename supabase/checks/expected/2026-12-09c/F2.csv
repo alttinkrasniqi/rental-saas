@@ -1,0 +1,102 @@
+table_name,constraint_name,constraint_type,definition,is_deferrable,is_deferred,is_validated
+audit_log,audit_log_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL,false,false,true
+audit_log,audit_log_pkey,primary key,PRIMARY KEY (id),false,false,true
+audit_log,audit_log_user_id_fkey,foreign key,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL,false,false,true
+blocked_phones,blocked_phones_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE RESTRICT,false,false,true
+blocked_phones,blocked_phones_phone_check,check,"CHECK (phone_normalized ~ '^\+[1-9][0-9]{7,14}$'::text)",false,false,true
+blocked_phones,blocked_phones_pkey,primary key,PRIMARY KEY (id),false,false,true
+blocked_phones,blocked_phones_reason_check,check,CHECK (reason IS NULL OR char_length(reason) <= 500),false,false,true
+booking_requests,booking_requests_approved_check,check,CHECK (status <> 'approved'::text OR rental_id IS NOT NULL AND decided_at IS NOT NULL AND approved_total_cents IS NOT NULL),false,false,true
+booking_requests,booking_requests_approved_total_check,check,CHECK (approved_total_cents IS NULL OR approved_total_cents >= 0),false,false,true
+booking_requests,booking_requests_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE RESTRICT,false,false,true
+booking_requests,booking_requests_client_id_fkey,foreign key,FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE RESTRICT,false,false,true
+booking_requests,booking_requests_dates_check,check,CHECK (return_at > pickup_at),false,false,true
+booking_requests,booking_requests_decline_kind_check,check,"CHECK (decline_kind IS NULL OR (decline_kind = ANY (ARRAY['owner'::text, 'walk_in'::text])))",false,false,true
+booking_requests,booking_requests_decline_reason_check,check,CHECK (decline_reason IS NULL OR char_length(decline_reason) <= 500),false,false,true
+booking_requests,booking_requests_declined_check,check,CHECK (status <> 'declined'::text OR decided_at IS NOT NULL AND decline_kind IS NOT NULL),false,false,true
+booking_requests,booking_requests_email_check,check,CHECK (email IS NULL OR char_length(email) <= 320),false,false,true
+booking_requests,booking_requests_ip_hash_check,check,CHECK (client_ip_hash IS NULL OR char_length(client_ip_hash) <= 128),false,false,true
+booking_requests,booking_requests_name_check,check,CHECK (char_length(btrim(customer_name)) >= 1 AND char_length(btrim(customer_name)) <= 200),false,false,true
+booking_requests,booking_requests_no_hold_reason_check,check,"CHECK (no_hold_reason IS NULL OR (no_hold_reason = ANY (ARRAY['phone_limit'::text, 'business_cap'::text])) AND hold_until IS NULL)",false,false,true
+booking_requests,booking_requests_note_check,check,CHECK (customer_note IS NULL OR char_length(customer_note) <= 1000),false,false,true
+booking_requests,booking_requests_override_reason_check,check,CHECK (price_override_reason IS NULL OR char_length(price_override_reason) <= 500),false,false,true
+booking_requests,booking_requests_phone_check,check,CHECK (char_length(phone) >= 1 AND char_length(phone) <= 40),false,false,true
+booking_requests,booking_requests_phone_normalized_check,check,"CHECK (phone_normalized ~ '^\+[1-9][0-9]{7,14}$'::text)",false,false,true
+booking_requests,booking_requests_pkey,primary key,PRIMARY KEY (id),false,false,true
+booking_requests,booking_requests_quote_check,check,CHECK (jsonb_typeof(quote) = 'object'::text),false,false,true
+booking_requests,booking_requests_quoted_total_check,check,CHECK (quoted_total_cents >= 0),false,false,true
+booking_requests,booking_requests_rental_id_fkey,foreign key,FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE RESTRICT,false,false,true
+booking_requests,booking_requests_source_check,check,CHECK (source = 'public_site'::text),false,false,true
+booking_requests,booking_requests_status_check,check,"CHECK (status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text, 'expired'::text, 'cancelled'::text]))",false,false,true
+booking_requests,booking_requests_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE RESTRICT,false,false,true
+business_memberships,business_memberships_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+business_memberships,business_memberships_business_id_user_id_key,unique,"UNIQUE (business_id, user_id)",false,false,true
+business_memberships,business_memberships_pkey,primary key,PRIMARY KEY (id),false,false,true
+business_memberships,business_memberships_role_check,check,"CHECK (role = ANY (ARRAY['owner'::text, 'manager'::text, 'staff'::text]))",false,false,true
+business_memberships,business_memberships_user_id_fkey,foreign key,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,false,false,true
+businesses,businesses_owner_id_fkey,foreign key,FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE,false,false,true
+businesses,businesses_pkey,primary key,PRIMARY KEY (id),false,false,true
+businesses,businesses_request_hold_cap_check,check,CHECK (request_hold_cap >= 1 AND request_hold_cap <= 10),false,false,true
+businesses,businesses_request_hold_hours_check,check,"CHECK (request_hold_hours = ANY (ARRAY[2, 6, 12, 24]))",false,false,true
+businesses,businesses_slug_key,unique,UNIQUE (slug),false,false,true
+clients,clients_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+clients,clients_pkey,primary key,PRIMARY KEY (id),false,false,true
+deposit_transactions,deposit_transactions_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+deposit_transactions,deposit_transactions_created_by_fkey,foreign key,FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL,false,false,true
+deposit_transactions,deposit_transactions_pkey,primary key,PRIMARY KEY (id),false,false,true
+deposit_transactions,deposit_transactions_rental_id_fkey,foreign key,FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE CASCADE,false,false,true
+email_log,email_log_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE SET NULL,false,false,true
+email_log,email_log_pkey,primary key,PRIMARY KEY (id),false,false,true
+expenses,expenses_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+expenses,expenses_pkey,primary key,PRIMARY KEY (id),false,false,true
+expenses,expenses_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,false,false,true
+leads,leads_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+leads,leads_pkey,primary key,PRIMARY KEY (id),false,false,true
+login_locations,login_locations_pkey,primary key,"PRIMARY KEY (user_id, country)",false,false,true
+login_locations,login_locations_user_id_fkey,foreign key,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,false,false,true
+maintenance_blocks,maintenance_blocks_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+maintenance_blocks,maintenance_blocks_pkey,primary key,PRIMARY KEY (id),false,false,true
+maintenance_blocks,maintenance_blocks_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,false,false,true
+payments,payments_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+payments,payments_created_by_fkey,foreign key,FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL,false,false,true
+payments,payments_pkey,primary key,PRIMARY KEY (id),false,false,true
+payments,payments_rental_id_fkey,foreign key,FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE CASCADE,false,false,true
+price_rules,price_rules_adjust_type_check,check,"CHECK (adjust_type = ANY (ARRAY['percent'::text, 'fixed_daily'::text]))",false,false,true
+price_rules,price_rules_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+price_rules,price_rules_pkey,primary key,PRIMARY KEY (id),false,false,true
+price_rules,price_rules_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,false,false,true
+promo_codes,promo_codes_business_id_code_key,unique,"UNIQUE (business_id, code)",false,false,true
+promo_codes,promo_codes_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+promo_codes,promo_codes_discount_type_check,check,"CHECK (discount_type = ANY (ARRAY['percent'::text, 'fixed'::text]))",false,false,true
+promo_codes,promo_codes_pkey,primary key,PRIMARY KEY (id),false,false,true
+rate_limits,rate_limits_pkey,primary key,PRIMARY KEY (key),false,false,true
+rental_conditions,rental_conditions_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+rental_conditions,rental_conditions_phase_check,check,"CHECK (phase = ANY (ARRAY['pickup'::text, 'return'::text]))",false,false,true
+rental_conditions,rental_conditions_pkey,primary key,PRIMARY KEY (id),false,false,true
+rental_conditions,rental_conditions_rental_id_fkey,foreign key,FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE CASCADE,false,false,true
+rental_conditions,rental_conditions_rental_id_phase_key,unique,"UNIQUE (rental_id, phase)",false,false,true
+rental_extras,rental_extras_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+rental_extras,rental_extras_pkey,primary key,PRIMARY KEY (id),false,false,true
+rentals,rentals_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+rentals,rentals_client_id_fkey,foreign key,FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE RESTRICT,false,false,true
+rentals,rentals_no_overlap,exclusion,"EXCLUDE USING gist (vehicle_id WITH =, tstzrange(pickup_at, return_at) WITH &&) WHERE (status = ANY (ARRAY['ACTIVE'::text, 'RESERVED'::text]))",false,false,true
+rentals,rentals_pkey,primary key,PRIMARY KEY (id),false,false,true
+rentals,rentals_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE RESTRICT,false,false,true
+reviews,reviews_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+reviews,reviews_pkey,primary key,PRIMARY KEY (id),false,false,true
+role_permissions,role_permissions_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+role_permissions,role_permissions_business_id_role_key,unique,"UNIQUE (business_id, role)",false,false,true
+role_permissions,role_permissions_pkey,primary key,PRIMARY KEY (id),false,false,true
+role_permissions,role_permissions_role_check,check,"CHECK (role = ANY (ARRAY['manager'::text, 'staff'::text]))",false,false,true
+site_settings,site_settings_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+site_settings,site_settings_pkey,primary key,PRIMARY KEY (business_id),false,false,true
+traffic_fines,traffic_fines_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+traffic_fines,traffic_fines_client_id_fkey,foreign key,FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL,false,false,true
+traffic_fines,traffic_fines_pkey,primary key,PRIMARY KEY (id),false,false,true
+traffic_fines,traffic_fines_rental_id_fkey,foreign key,FOREIGN KEY (rental_id) REFERENCES rentals(id) ON DELETE SET NULL,false,false,true
+traffic_fines,traffic_fines_vehicle_id_fkey,foreign key,FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,false,false,true
+trusted_devices,trusted_devices_pkey,primary key,PRIMARY KEY (id),false,false,true
+trusted_devices,trusted_devices_user_id_fkey,foreign key,FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,false,false,true
+vehicles,vehicles_business_id_fkey,foreign key,FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,false,false,true
+vehicles,vehicles_pkey,primary key,PRIMARY KEY (id),false,false,true
+~END F2,-,-,rows=100,-,-,-

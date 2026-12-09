@@ -64,10 +64,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Production capture after VEH-00b (202612091200) + BKG-01a (202612091300) were applied by
-  # the founder on 2026-12-09 in one sitting: F1-F6 re-captured; F7 copied unchanged.
-  # Never hand-edit or allow-list our own objects.
-  EXPECTED_DIR: supabase/checks/expected/2026-12-09b
+  # Production capture after BKG-02 (202612101200) + PAY-02 (202612101300) were applied by
+  # the founder on 2026-12-09 in one sitting: F1, F2, F5 re-captured; F3, F4, F6, F7 copied
+  # unchanged from 2026-12-09b. Never hand-edit or allow-list our own objects.
+  EXPECTED_DIR: supabase/checks/expected/2026-12-09c
   LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
 jobs:

@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  Phone,
 } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import type { PriceRule } from "@/lib/pricing";
@@ -30,6 +31,10 @@ import type { SiteSettings } from "@/lib/site";
 import { useLang, dict } from "./i18n";
 import { DatePicker, dmy } from "./date-picker";
 import { LeadRequest } from "./lead-request";
+import { ONLINE_PICKUP_TIME, ONLINE_RETURN_TIME, checkOnlineDates, customerWaText, publicRequestMessage, type DateLimitCode, type PublicRequestCode } from "@/lib/booking-requests";
+import { addDays, localDay } from "@/lib/local-time";
+import { telHref, waLink } from "@/lib/phone";
+import { contactWaText, holdUntilText, publicView, sameDayWaText } from "@/lib/request-ui";
 
 interface Car2 {
   id: string;
@@ -70,27 +75,12 @@ function fmtD(s: string) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
-// Albanian date like "24 nëntor 2026" for the WhatsApp message
-const SQ_MONTHS = [
-  "janar", "shkurt", "mars", "prill", "maj", "qershor",
-  "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor",
-];
-function fmtSq(s: string) {
-  if (!s) return "";
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return s;
-  return `${d.getDate()} ${SQ_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
-function buildWaMessage(
-  carName: string | undefined,
-  from: string,
-  to: string,
-  fallback: string | undefined
-) {
-  if (carName && from && to) {
-    return `Përshëndetje, e rezervova ${carName} për datat ${fmtSq(from)} - ${fmtSq(to)}`;
-  }
-  return fallback ?? "";
+// BKG-01b / BKG-02 (PDR-0007 AC11): the customer's WhatsApp says they SENT A
+// REQUEST ("sapo dërgova një kërkesë…"), never "e rezervova". The server builds
+// it (customerWaText); this is only the fallback with the same text.
+function requestWaMessage(state: BookingState, from: string, to: string): string {
+  if (state.waText) return state.waText;
+  return state.carName && from && to ? customerWaText(state.carName, fmtD(from), fmtD(to)) : "";
 }
 
 export function BookingApp({
@@ -144,19 +134,15 @@ export function BookingApp({
 
   const [state, formAction] = useActionState(createOnlineReservation, {} as BookingState);
 
+  // A sent request shows its confirmation (with the hold time). No automatic
+  // jump to WhatsApp any more: the customer must see until when the car is
+  // held (mockup 1a); WhatsApp is the main button there.
   useEffect(() => {
     if (state.ok) {
       setStep("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (state.waPhone) {
-        const link = `https://wa.me/${state.waPhone}?text=${encodeURIComponent(buildWaMessage(state.carName, pickupDate, returnDate, state.waText))}`;
-        const timer = setTimeout(() => {
-          window.location.href = link;
-        }, 1400);
-        return () => clearTimeout(timer);
-      }
     }
-  }, [state.ok, state.waPhone, state.waText]);
+  }, [state]);
 
   // "Book now" in the header (site-chrome) fires this event
   useEffect(() => {
@@ -279,22 +265,45 @@ export function BookingApp({
 
   // ---------------- DONE ----------------
   if (step === "done" && state.ok) {
-    const link = `https://wa.me/${state.waPhone}?text=${encodeURIComponent(buildWaMessage(state.carName, pickupDate, returnDate, state.waText))}`;
+    const view = publicView(state);
+    const waText = requestWaMessage(state, pickupDate, returnDate);
+    const waHref = state.waPhone ? `https://wa.me/${state.waPhone}?text=${encodeURIComponent(waText)}` : waLink(phone, waText);
+    const callHref = state.callPhone || telHref(phone);
+    const msg = lang === "sq" ? state.message : state.messageEn || state.message;
     return (
-      <main className="mx-auto max-w-xl px-4 py-20 text-center">
+      <main className="mx-auto max-w-xl px-4 py-16 text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full" style={{ background: Y }}>
           <Check className="h-8 w-8 text-black" strokeWidth={3} />
         </div>
-        <h1 className="text-3xl font-extrabold">{t.reservationReceived}</h1>
-        <p className="mt-3 text-white/70">
-          {t.weReserved} <span className="font-semibold text-white">{state.carName}</span> {t.forWord}{" "}
-          <span className="font-semibold text-white">{state.from} – {state.to}</span>. {t.tapToConfirm}
-        </p>
-        <a href={link} className="mt-8 inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3.5 text-base font-bold text-black" style={{ background: Y }}>
-          <MessageCircle className="h-5 w-5" /> {t.confirmOnWhatsapp}
-        </a>
-        <p className="mt-4 text-xs text-white/40">{t.openingWhatsapp}</p>
-        <button onClick={() => { setStep("browse"); setDetailId(null); }} className="mt-10 block w-full text-sm text-white/50 hover:text-white">
+        <h1 className="text-3xl font-extrabold">{t.requestSent}</h1>
+        {view === "sent_held" && state.holdUntil ? (
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-[#FED600]/35 bg-[#FED600]/10 p-4 text-left">
+            <Clock className="mt-0.5 h-5 w-5 shrink-0" style={{ color: Y }} aria-hidden="true" />
+            <p className="text-base text-white/90">
+              {t.heldUntilLead} <b style={{ color: Y }}>{holdUntilText(state.holdUntil)}</b>{" "}
+              <span className="text-white/50">{t.localTimeNote}</span>. {t.businessWillConfirm}
+            </p>
+          </div>
+        ) : (
+          msg && <p className="mt-3 text-white/70">{msg}</p>
+        )}
+        <div className="mt-5 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-sm">
+          {state.carName && <Row label={t.carLabel} value={state.carName} />}
+          {state.from && state.to && <Row label={t.datesLabel} value={`${state.from} – ${state.to}`} />}
+          <Row label={t.pickupReturnLabel} value={`${ONLINE_PICKUP_TIME} · ${ONLINE_RETURN_TIME}`} />
+        </div>
+        {waHref && (
+          <a href={waHref} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-6 py-3.5 text-base font-bold text-black" style={{ background: Y }}>
+            <MessageCircle className="h-5 w-5" aria-hidden="true" /> {t.writeBusinessWhatsapp}
+          </a>
+        )}
+        {callHref && (
+          <a href={callHref} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-white/20 px-6 py-3 text-base font-semibold text-white hover:bg-white/5">
+            <Phone className="h-4 w-4" aria-hidden="true" /> {t.callNumber}{phone ? ` ${phone}` : ""}
+          </a>
+        )}
+        {view === "sent_held" && <p className="mt-4 text-xs text-white/50">{t.notConfirmedYet}</p>}
+        <button onClick={() => { setStep("browse"); setDetailId(null); }} className="mt-8 block min-h-11 w-full text-sm text-white/60 hover:text-white">
           {t.backToWebsite}
         </button>
       </main>
@@ -315,6 +324,22 @@ export function BookingApp({
     const total = est ? est.totalCents : 0;
     const rate = est ? est.dailyCents : c.daily_price_cents;
     const bookableNow = isBookableStatus(c) && datesValid && !bookedForDates(c.id);
+    // PDR-0007 D10 (mockup 1b, D3/D4): today -> "Për sot, na thirrni"; more than
+    // 30 days / more than 12 months ahead -> "Na kontaktoni". Same rule as the
+    // server (checkOnlineDates on Europe/Tirane days); the server checks again.
+    const todayLocal = localDay(new Date());
+    const limitCode: DateLimitCode | null =
+      pickupDate && pickupDate < addDays(todayLocal, 1)
+        ? "too_soon"
+        : datesValid
+          ? checkOnlineDates(pickupDate, returnDate, todayLocal)
+          : null;
+    const contactCode = limitCode === "too_soon" || limitCode === "too_far" || limitCode === "too_long" ? limitCode : null;
+    const view = state.ok ? null : state.code ? publicView(state) : state.error ? "error" : null;
+    const answer = lang === "sq" ? state.message || state.error : state.messageEn || state.message || state.error;
+    // Date answers follow the dates on screen (contactCode); other "contact us"
+    // answers (blocked number, too many requests, site off) replace the form.
+    const serverContact = view === "contact" && !!state.code && state.code !== "too_soon" && state.code !== "too_far" && state.code !== "too_long";
 
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
@@ -416,25 +441,59 @@ export function BookingApp({
                 <p className="mb-4 text-sm text-white/50">{t.pickDatesToContinue}</p>
               )}
 
+              {contactCode ? (
+                <ContactCard
+                  code={contactCode}
+                  carName={`${c.make} ${c.model}`}
+                  from={datesValid ? fmtD(pickupDate) : ""}
+                  to={datesValid ? fmtD(returnDate) : ""}
+                  phone={phone}
+                  lang={lang}
+                  t={t}
+                />
+              ) : serverContact && state.code ? (
+                <ContactCard
+                  code={state.code}
+                  carName={`${c.make} ${c.model}`}
+                  from={datesValid ? fmtD(pickupDate) : ""}
+                  to={datesValid ? fmtD(returnDate) : ""}
+                  phone={phone}
+                  lang={lang}
+                  t={t}
+                  message={answer}
+                  callHref={state.callPhone}
+                  waPhone={state.waPhone}
+                />
+              ) : (
               <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-3">
                 <input type="hidden" name="slug" value={slug} />
                 <input type="hidden" name="vehicle_id" value={c.id} />
                 <input type="hidden" name="pickup_date" value={pickupDate} />
                 <input type="hidden" name="return_date" value={returnDate} />
-                <input name="name" required className={inputCls} placeholder={t.fullName} />
-                <input name="phone" required className={inputCls} placeholder={t.phoneWhatsapp} />
-                <input name="email" type="email" className={inputCls} placeholder={t.emailOptional} />
-                {state.error && <p className="rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-300">{(state.errorKey && t[state.errorKey]) || state.error}</p>}
+                <input name="name" required aria-label={t.fullName} className={inputCls} placeholder={t.fullName} />
+                <input name="phone" required type="tel" inputMode="tel" aria-label={t.phoneWhatsapp} className={inputCls} placeholder={t.phoneWhatsapp} />
+                <input name="email" type="email" aria-label={t.emailOptional} className={inputCls} placeholder={t.emailOptional} />
+                {view === "info" && answer && (
+                  <p role="status" className="rounded-md border border-[#FED600]/30 bg-[#FED600]/10 px-3 py-2 text-sm text-white/90">
+                    <span className="font-semibold">{t.alreadySentTitle}.</span> {answer}
+                  </p>
+                )}
+                {(view === "error" || (view === "contact" && !serverContact)) && (
+                  <p role="alert" className="rounded-md bg-red-500/15 px-3 py-2 text-sm text-red-300">
+                    {(state.errorKey && t[state.errorKey]) || answer}
+                  </p>
+                )}
                 <button
                   type="submit"
                   disabled={!bookableNow}
-                  className="w-full rounded-lg px-6 py-3.5 text-base font-bold text-black disabled:cursor-not-allowed disabled:opacity-40"
+                  className="min-h-12 w-full rounded-lg px-6 py-3.5 text-base font-bold text-black disabled:cursor-not-allowed disabled:opacity-40"
                   style={{ background: Y }}
                 >
-                  {t.confirmReservation}
+                  {t.sendRequest}
                 </button>
                 <p className="text-center text-xs text-white/40">{t.noPaymentOnline}</p>
               </form>
+              )}
             </div>
           </div>
         </div>
@@ -816,6 +875,56 @@ function Lightbox({ photos, start, title, onClose }: { photos: string[]; start: 
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------------- "call us" card (too_soon / too_long / too_far / blocked …) ---------------- */
+function ContactCard({
+  code,
+  carName,
+  from,
+  to,
+  phone,
+  lang,
+  t,
+  message,
+  callHref,
+  waPhone,
+}: {
+  code: PublicRequestCode;
+  carName: string;
+  from: string;
+  to: string;
+  phone: string | null;
+  lang: "sq" | "en";
+  t: Record<string, string>;
+  message?: string;
+  callHref?: string;
+  waPhone?: string;
+}) {
+  const title = code === "too_soon" ? t.todayCallUs : code === "too_long" ? t.longCallUs : t.contactUs;
+  const body =
+    code === "too_soon" ? t.todayBody : code === "too_long" ? t.longBody : message || publicRequestMessage(code, lang);
+  const waText = code === "too_soon" ? sameDayWaText(carName) : contactWaText(carName, from, to);
+  const wa = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}` : waLink(phone, waText);
+  const call = callHref || telHref(phone);
+  return (
+    <div role="status" className="rounded-2xl border border-[#FED600]/35 bg-black/30 p-5">
+      <p className="text-lg font-bold">{title}</p>
+      <p className="mt-1 text-sm text-white/60">{body}</p>
+      <div className="mt-4 space-y-2">
+        {call && (
+          <a href={call} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-6 py-3 text-base font-bold text-black" style={{ background: Y }}>
+            <Phone className="h-5 w-5" aria-hidden="true" /> {t.callNow}
+          </a>
+        )}
+        {wa && (
+          <a href={wa} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-white/20 px-6 py-3 text-base font-semibold text-white hover:bg-white/5">
+            <MessageCircle className="h-4 w-4" aria-hidden="true" /> {t.writeOnWhatsapp}
+          </a>
+        )}
+      </div>
     </div>
   );
 }

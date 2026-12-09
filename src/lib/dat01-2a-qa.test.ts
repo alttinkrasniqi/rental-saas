@@ -153,14 +153,18 @@ describe("QA DAT-01 2a — no leftovers of the removed actions", () => {
       "src/app/(app)/rentals/actions.ts",
       "src/app/(app)/calendar/page.tsx",
       "src/app/s/[slug]/page.tsx",
-      "src/app/s/[slug]/actions.ts",
+      // BKG-01b: the public action no longer reads rentals — create_online_request
+      // checks open rentals (status in ACTIVE/RESERVED) inside the database
+      // (booking_request_conflict, pgTAP 060 S4).
     ]) {
       expect(readFileSync(join(REPO, f), "utf8"), f).toMatch(open);
     }
   });
 
   it("pending-request lists and the nav badge exclude CANCELLED (declined) requests", () => {
-    for (const f of ["src/app/(app)/requests/page.tsx", "src/app/(app)/layout.tsx"]) {
+    // BKG-01b: the Requests page reads old requests through loadRequestsBoard
+    // (src/lib/booking-requests.server.ts), so the filter is checked there.
+    for (const f of ["src/lib/booking-requests.server.ts", "src/app/(app)/layout.tsx"]) {
       expect(readFileSync(join(REPO, f), "utf8"), f).toMatch(/\.neq\(\s*"status",\s*"CANCELLED"\s*\)/);
     }
     expect(readFileSync(join(REPO, "src/app/(app)/rentals/page.tsx"), "utf8")).toMatch(/status !== "CANCELLED"/);

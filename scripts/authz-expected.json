@@ -255,7 +255,27 @@
       },
       "declineRequest": {
         "guard": "requests.decide",
-        "note": "DAT-01 2a: cancels (never deletes) a pending online request; optional reason"
+        "note": "DAT-01 2a: cancels (never deletes) a pending online request; optional reason. LEGACY rentals path until F4 = 0 (3.15)"
+      },
+      "approveOnlineRequest": {
+        "guard": "requests.decide",
+        "note": "BKG-01b: assertOwns booking_requests; approve_online_request (DB re-checks has_perm; override needs pricing.override + reason); email only on ok"
+      },
+      "declineOnlineRequest": {
+        "guard": "requests.decide",
+        "note": "BKG-01b: assertOwns booking_requests; decline_online_request (never deletes)"
+      },
+      "releaseRequestHold": {
+        "guard": "requests.decide",
+        "note": "BKG-02 (F1 addendum): assertOwns booking_requests; release_hold"
+      },
+      "blockRequestPhone": {
+        "guard": "manager",
+        "note": "BKG-02 (F1 addendum): owner/manager; assertOwns booking_requests when blocking from a request; block_phone"
+      },
+      "unblockPhone": {
+        "guard": "manager",
+        "note": "BKG-02: owner/manager; assertOwns blocked_phones; unblock_phone (row kept)"
       }
     },
     "src/app/(app)/reviews/actions.ts": {
@@ -276,6 +296,12 @@
     "src/app/(app)/settings/actions.ts": {
       "updateBusiness": {
         "guard": "owner"
+      }
+    },
+    "src/app/(app)/settings/request-hold-actions.ts": {
+      "updateRequestHoldSettings": {
+        "guard": "manager",
+        "note": "BKG-01b: request_hold_hours (2/6/12/24) + request_hold_cap (1-10); master key scoped to ctx.businessId because businesses UPDATE RLS is owner-only (#61)"
       }
     },
     "src/app/(app)/settings/extras-actions.ts": {
@@ -416,7 +442,7 @@
     },
     "src/app/s/[slug]/actions.ts": {
       "createOnlineReservation": {
-        "exempt": "public, anonymous; business from slug; reviewed under BKG-01/PRC-00"
+        "exempt": "public, anonymous; business from slug; BKG-01b: stores a booking request via create_online_request (service role) only — no rental, no client, no promo count; per-IP HMAC limit 3/h + 6/day per business, fails closed"
       },
       "createLead": {
         "exempt": "public, anonymous; business from slug; reviewed under BKG-01/PRC-00"
