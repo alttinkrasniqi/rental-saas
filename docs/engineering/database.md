@@ -14,7 +14,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | Nine nullable columns: `rentals.cancel_reason/cancelled_by/cancelled_at`; `expenses` and `traffic_fines` `.voided_at/voided_by/void_reason`. Verify: `supabase/checks/202612061200_financial_cancel_void_metadata.verify.sql` | Applied to production 2026-12-06 (log below) |
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a, PR 3.7) | Functions `has_perm(p_business uuid, p_perm text)` (the permission rule of `src/lib/authz.ts` inside the database: stable, security definer, `search_path = ''`, execute for `authenticated`/`service_role` only) and `role_default_perms(p_role text)` (built-in PDR-0008 role defaults; parity-tested against `permissions.ts`); index `business_memberships_user_id_idx` (#67). No policy uses them yet. Verify: `supabase/checks/202612081200_sec01a_has_perm.verify.sql` · Tests: `supabase/tests/database/040_has_perm.test.sql`, `src/lib/sec01a-parity.test.ts` | Applied to production 2026-12-09 (log below) |
-| `supabase/checks/fingerprint.sql` + `expected/2026-12-09/F1–F7.csv` (F3, F5, F6 re-captured 2026-12-09 after SEC-01a; F1 from 2026-12-06; F2, F4, F7 unchanged since 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
+| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a, PR 3.12) | Tables `booking_requests` (online requests with a short hold, PDR-0007) and `blocked_phones`; columns `businesses.request_hold_hours` (default 6, CHECK 2/6/12/24) and `request_hold_cap` (default 3, CHECK 1–10); functions `create_online_request` (service role only), `approve_online_request`, `decline_online_request`, `release_hold`, `block_phone`, `unblock_phone`, helpers `my_tenant_id`, `normalize_phone`, `booking_hold_until`, `lock_vehicle_for_booking`, `booking_request_conflict`, trigger `booking_requests_tenant_guard`. Nothing in the app uses it yet (3.13). Verify: `supabase/checks/202612091300_bkg01a_booking_requests.verify.sql` · Tests: `supabase/tests/database/060_booking_requests.test.sql` · [runbook](runbooks/2026-12-09-BKG-01a-migration.md) | **Not yet applied** |
+| `supabase/checks/fingerprint.sql` + `expected/2026-12-09b/F1–F7.csv` (F1–F6 re-captured 2026-12-09 after VEH-00b + BKG-01a; F7 unchanged since 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
 | `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
 | `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
 
@@ -36,6 +37,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `expenses`, `traffic_fines`, `leads`, `reviews` | Finance & growth | `expenses`/`traffic_fines`: never deleted — voided (`voided_at`, `voided_by`, `void_reason`, DAT-01 2b); every total/list sum excludes voided rows (`src/lib/void.ts`); the export keeps them |
 | `audit_log`, `email_log`, `rate_limits`, `trusted_devices`, `login_locations` | Platform | |
 | view `client_stats` | Per-client aggregates | `security_invoker = on` |
+| `booking_requests` (BKG-01a, applied 2026-12-09) | Online requests (PDR-0007): its own state, never a rental | `status` pending/approved/declined/expired/cancelled (expired is **calculated**: pending and `hold_until <= now()`), `hold_until` (null = stored without a hold, `no_hold_reason` phone_limit/business_cap), `quote` jsonb snapshot (incl. `price_rule`) + `quoted_total_cents`, `phone_normalized`, `client_id` (set if the phone matched; re-resolved on approval), `rental_id` (after approval, unique), `decided_by/at`, `decline_kind` owner/walk_in, `client_ip_hash`. FKs `on delete restrict`. Read: members with Rentals; no write policy (functions only); anon no privilege |
+| `blocked_phones` (BKG-01a, applied 2026-12-09) | Numbers whose web requests a business refuses | `phone_normalized`, `blocked_by/at`, `unblocked_by/at` (unblock keeps the row). Read: owner/manager; writes via `block_phone`/`unblock_phone` |
 
 **Invariants intended by the design:**
 - `rentals_no_overlap`: exclusion constraint on (vehicle, `tstzrange(pickup, return)`) where status
@@ -104,7 +107,69 @@ grant or bucket). `202612081200` (SEC-01a) adds exactly 5 rows: F3 +1 (`business
 rows 54→55), F5 +2 and F6 +2 (`has_perm`, `role_default_perms`; rows 21→23 and 33→35); F1, F2, F4,
 F7 unchanged (local PGlite rebuild 2026-12-08, applied twice; CI run on the PR is the gate). Until
 the founder applies it and re-captures F3/F5/F6, db.yml's comparison on that PR shows these 5 rows
-and nothing else (TODO next to `EXPECTED_DIR` in db.yml).
+and nothing else (TODO next to `EXPECTED_DIR` in db.yml). `202612091200` (VEH-00b) adds exactly 6
+rows: F5 +3 and F6 +3 (`record_handover`, `record_return`, `use_promo_code`; rows 23→26 and 35→38);
+F1, F2, F3, F4, F7 unchanged (local PGlite rebuild 2026-12-09 against `expected/2026-12-09`, applied
+twice: exactly these 6 unexplained rows). Until the founder applies it and re-captures F5/F6, db.yml
+shows these 6 rows and nothing else.
+
+`202612091300` (BKG-01a) adds exactly **106 rows**, all "only in rebuilt": F1 +41 (2 `businesses`
+columns; `booking_requests` table + 29 columns; `blocked_phones` table + 8 columns), F2 +29, F3 +7,
+F4 +2, F5 +13 (12 functions + 1 trigger), F6 +14 (12 functions + 2 tables); F7 unchanged (local
+PGlite rebuild with/without the file, 2026-12-09, applied twice). Counts are relative: if VEH-00b
+(`202612091200`) is applied in the same sitting, its rows add on top. `EXPECTED_DIR` stays at
+`2026-12-09` until the founder applies and re-captures F1–F6.
+**One sitting, one PR (decision 2026-12-09):** VEH-00b and BKG-01a ship together on
+`veh00b-rental-functions`; the founder applies VEH-00b then BKG-01a and re-captures F1–F6 once
+([combined guide](runbooks/2026-12-09-VEH-00b-BKG-01a-sitting.md)). Combined: **+112 rows** —
+F1 +41 (288→329), F2 +29 (69→98), F3 +7 (55→62), F4 +2 (49→51), F5 +16 (23→39), F6 +17 (35→52), F7
+unchanged (local PGlite rebuild with both files, 2026-12-09). The PR merges only after both are
+applied and the new `expected/<date>/` is committed with `EXPECTED_DIR` moved.
+
+### Online requests in the database (BKG-01a, PDR-0007)
+- **One lock per car** (D3-6): `public.lock_vehicle_for_booking(vehicle_id)` =
+  `pg_advisory_xact_lock(hashtextextended('menaxhorentin:vehicle:' || id, 0))`. Taken by
+  `create_online_request` and `approve_online_request`; **any later database function that creates a
+  rental (VEH-00b, 3.11) must take the same one.** `create_online_request` (and `block_phone`) first
+  take a per-business lock (`'menaxhorentin:booking-requests:business:' || id`) so the per-phone limit
+  and the business cap are exact.
+- **Global lock order (every database function, now and later): business lock → car lock → row
+  locks** (`select … for update` / updates). Never the other way round, so no two functions can deadlock.
+  `approve_online_request` therefore reads the request's car without a lock, takes the car lock, then
+  locks the request row and checks its car is unchanged (QA R-1). `decline_online_request` /
+  `release_hold` lock rows only; `block_phone` takes the business lock, then updates rows.
+- **Availability rule** (`booking_request_conflict`): open rentals (ACTIVE/RESERVED; open-ended =
+  from pickup to infinity, ADR-0005), maintenance blocks on Europe/Tirane local days (inclusive),
+  other **live** holds (`status = 'pending' and hold_until > now()`). `[)` ranges: back-to-back allowed.
+  Holds are **not** in `rentals_no_overlap`: the office can always book over a hold (PDR-0007 §2).
+- **Policies without per-row `has_perm`:** `business_id = (select my_tenant_id()) and (select
+  has_perm(my_tenant_id(), 'x'))`. `my_tenant_id()` = has_perm's tenant rule (one membership, or the
+  `owner_id` fallback; two memberships → null). SEC-01b can reuse this pattern.
+- **Phone key** `normalize_phone()`: `+<digits>`; `00` → `+`; a single leading `0` → `+383`; a trunk
+  `0` after 383/355 is dropped only before a non-zero digit (idempotent). `src/lib/phone.ts` (3.14)
+  must give identical results (add a parity test like SEC-01a's).
+- **Promo codes** are counted in `approve_online_request` (atomic `used_count + 1`; #87 and the race
+  #20 for this path); if the code ran out meanwhile, the quoted price is honoured and
+  `promo_over_limit: true` is returned.
+- All decision functions return `jsonb {ok, code, …}` instead of raising, so the app can show the
+  PDR-0007 messages; an id of another business answers `not_found`.
+
+### Rental write functions (VEH-00b, applied 2026-12-09)
+- `public.record_handover(business, rental)`, `public.record_return(business, rental, km)`,
+  `public.use_promo_code(business, code)` — `security definer`, `search_path = ''`. Each first checks
+  `has_perm(<business argument>, 'rentals')` (constant arguments: once per call), then that the
+  rental/code belongs to that business (`id` AND `business_id` in every statement). Handover/return
+  only for an open rental (RESERVED/ACTIVE; else 55000). Return: open-ended total = max(1, UTC
+  calendar days) × day price + stored extras (same as `rentalDays`/`extrasSum`); the rental's own
+  car km only goes **up**. Promo: one `update … where used_count < max_uses` (no lost update, never
+  above the limit, #20); `false` = used up.
+- EXECUTE: `authenticated` only for handover/return; `use_promo_code` also `service_role` (public
+  booking site; recognised inside by `current_setting('role') = 'service_role'`, which PostgREST
+  sets from the verified key — a signed-in user cannot switch to that role). Revoked from PUBLIC/anon.
+- App: `src/lib/rental-functions.ts` (SQLSTATE → toast/message). **No fallback** to direct writes:
+  the app change merges only after the migration is applied (runbook 2026-12-09-VEH-00b-migration.md).
+- The code is counted **before** the booking is saved (claim first): if the save then fails, that one
+  use stays counted (the counter can be one too high, never too low; never more discounts than allowed).
 
 ### Permission rule in the database (SEC-01a)
 - `public.has_perm(business, perm)` mirrors `decide()` in `src/lib/authz.ts` cell for cell: tenant =
@@ -166,6 +231,8 @@ the file's header. Apply guide for the first batch:
 | `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | 2026-12-06 | founder (SQL editor) | founder reported apply and verification (9 rows) successful; F1 re-captured: rows=288, exactly the 9 new columns added ([runbook](runbooks/2026-12-06-DAT-01-2b-migration.md)) |
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a) | 2026-12-09 | founder (SQL editor) | founder reported apply and verification (5 rows, all present, anon_exec false) successful; F3 rows=55, F5 rows=23, F6 rows=35 — exactly the 5 new objects added ([runbook](runbooks/2026-12-08-SEC-01a-migration.md)) |
+| `supabase/migrations/202612091200_veh00b_rental_functions.sql` (VEH-00b) | 2026-12-09 | founder (SQL editor), one sitting with BKG-01a, before the app PR merged | founder reported apply and verification (3 rows as expected) successful; see the BKG-01a row for the combined re-capture |
+| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a) | 2026-12-09 | founder (SQL editor), after VEH-00b | founder reported apply and verification (13 rows, all ok) successful; F1–F6 re-captured once: F1 329, F2 98, F3 62, F4 51, F5 39, F6 52 — exactly the 112 new rows, nothing else changed (`expected/2026-12-09b`) |
 
 ## Live-database verification checklist (for the founder, read-only)
 

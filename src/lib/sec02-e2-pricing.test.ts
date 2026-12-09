@@ -4,6 +4,7 @@
 // device only after a real reset link. In-memory Supabase stub with REAL range filters
 // and the REAL decision table (authz.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 
 const BIZ = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -68,6 +69,11 @@ function query(table: string) {
 }
 
 const session = { userId: UID as string | null, passwordUpdates: 0 };
+// VEH-00b: handover / return / discount-code counter go through supabase.rpc (fake: test-support/fake-rental-rpc.ts).
+const rpcOpts: FakeRpcOptions = { calls: [], failWith: {} };
+function rentalRpc(fn: string, args: any) {
+  return fakeRentalRpc(() => db.tables, rpcOpts)(fn, args);
+}
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -75,9 +81,10 @@ vi.mock("@/lib/supabase/server", () => ({
       updateUser: async () => ((session.passwordUpdates += 1), { error: null }),
     },
     from: (t: string) => query(t),
+    rpc: (fn: string, args: any) => rentalRpc(fn, args),
   }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t), rpc: (fn: string, args: any) => rentalRpc(fn, args) }) }));
 vi.mock("@/lib/audit", () => ({ logAudit: async (x: any) => void db.audit.push(x) }));
 vi.mock("@/lib/notify", () => ({ notifyBookingConfirmed: async () => {}, notifySuspiciousLogin: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

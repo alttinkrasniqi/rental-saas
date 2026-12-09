@@ -23,6 +23,7 @@ import { notifyBookingConfirmed } from "@/lib/notify";
 import { extrasSum, parseExtrasField } from "@/lib/extras";
 import { decidePrice, editCalculatedPrice, normalizePromoCode, standardRentalPrice, totalForRate } from "@/lib/rental-price";
 import { loadRentalPricing, priceAddOns } from "@/lib/rental-price.server";
+import { recordReturn, toastFor, claimPromoUse } from "@/lib/rental-functions";
 import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
 
@@ -204,7 +205,27 @@ export async function createRental(
     today: new Date().toISOString().slice(0, 10),
   });
   if (!addOns.ok) return { error: t(addOns.error === "extras_changed" ? EXTRAS_CHANGED_MSG : PRICE_LOAD_MSG) };
-  const { discountCents, promoCode, promoRow, extras, extrasCents } = addOns;
+  const { promoRow, extras, extrasCents } = addOns;
+  let { discountCents, promoCode } = addOns;
+  // Last form check BEFORE the code's use is taken below (QA VEH-00b D-1): a
+  // missing new-client name must not use up a discount code.
+  if (clientId === "__new__" && !String(formData.get("new_client_name") || "").trim()) {
+    return { error: "Enter the new client's name." };
+  }
+  // VEH-00b (#20): take one use of the code NOW, in one database statement that
+  // never goes above the code's limit (use_promo_code). If another booking took
+  // the last use since the check above, this booking goes ahead without the
+  // discount — the same as when the code was already used up. Done before
+  // anything is saved; if the rental then fails to save, that one use stays
+  // counted (never more discounts than allowed).
+  if (promoCode && promoRow) {
+    const use = await claimPromoUse(supabase, business.id, promoRow.id);
+    if (use === "error") return { error: t("Could not create the rental.") };
+    if (use === "used_up") {
+      discountCents = 0;
+      promoCode = null;
+    }
+  }
   const finalTotalCents = Math.max(0, totalCents - discountCents);
   // Open-ended: keep total at 0 now (it adds up on return); extras are re-added then.
   const grandTotalCents = openEnded ? 0 : finalTotalCents + extrasCents;
@@ -268,15 +289,6 @@ export async function createRental(
   }
 
   await logPriceDecision(ctx, inserted.id, "create", priced, { dailyCents: std.dailyCents, totalCents: openEnded ? 0 : std.totalCents }, { dailyCents: typedRate, totalCents: typedTotal });
-
-  // Count the redemption (best-effort).
-  if (promoCode && promoRow) {
-    await supabase
-      .from("promo_codes")
-      .update({ used_count: (promoRow.used_count ?? 0) + 1 })
-      .eq("id", promoRow.id)
-      .eq("business_id", business.id);
-  }
 
   let paymentSaved = true;
   if (paidCents > 0) {
@@ -571,6 +583,12 @@ export async function moveDeposit(formData: FormData) {
 
 // SEC-02 E: `rentals`; the rental must be this business's, and the car whose
 // mileage is updated is the RENTAL's car (from the database), never an id from the form.
+// VEH-00b (#39): the whole return is one permission-checked database function
+// (record_return): status COMPLETED, returned_at, return_mileage; for an
+// open-ended rental the real return date and the final total (days x the stored
+// day price + stored extras, worked out in the database, never typed); the
+// rental's own car odometer goes up to the typed km (never down). No
+// `vehicles.status` write (VEH-00a): closing the rental is what frees the car.
 export async function markReturned(formData: FormData) {
   const rentalId = String(formData.get("rental_id") || "");
   const back = rentalBack(rentalId);
@@ -580,44 +598,8 @@ export async function markReturned(formData: FormData) {
   const mileage = intOrNull(formData.get("return_mileage"));
   if (mileage !== null && (mileage < 0 || mileage > 10_000_000)) redirect(withToast(back, "failed"));
 
-  const nowIso = new Date().toISOString();
-
-  // For an open-ended rental, lock in the real return date and final total now
-  // (days × the stored rate + stored extras — computed here, never typed).
-  const { data: rental, error: readErr } = await supabase
-    .from("rentals")
-    .select("open_ended, pickup_at, daily_rate_cents, extras, vehicle_id")
-    .eq("id", rentalId)
-    .eq("business_id", ctx.businessId)
-    .maybeSingle();
-  if (readErr || !rental) redirect(withToast(back, "failed"));
-
-  const patch: Record<string, unknown> = {
-    status: "COMPLETED",
-    returned_at: nowIso,
-    return_mileage: mileage,
-    updated_at: nowIso,
-  };
-  if (rental.open_ended) {
-    const days = rentalDays(rental.pickup_at, new Date());
-    patch.return_at = nowIso;
-    patch.total_cents = days * (rental.daily_rate_cents ?? 0) + extrasSum(rental.extras as any);
-  }
-
-  const upd = await supabase.from("rentals").update(patch).eq("id", rentalId).eq("business_id", ctx.businessId).select("id");
-  if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
-
-  // VEH-00a (ADR-0005): no `vehicles.status` write — closing the rental is what
-  // frees the car. Only the odometer is copied to the rental's own car (moves
-  // into a permission-checked DB function with VEH-00b, step 3.8).
-  const vehicleId = (rental as any).vehicle_id as string | null;
-  if (vehicleId && mileage != null) {
-    await supabase
-      .from("vehicles")
-      .update({ mileage, updated_at: nowIso })
-      .eq("id", vehicleId)
-      .eq("business_id", ctx.businessId);
-  }
+  const outcome = await recordReturn(supabase, ctx.businessId, rentalId, mileage);
+  if (outcome !== "ok") redirect(withToast(back, toastFor(outcome)));
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/rentals");
