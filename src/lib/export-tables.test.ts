@@ -74,7 +74,7 @@ describe("EXPORT_TABLES", () => {
   });
 
   it("every table, scope column, order column and explicit column exists in the live-schema snapshot", () => {
-    const csv = readFileSync("supabase/checks/expected/2026-12-09b/F1.csv", "utf8");
+    const csv = readFileSync("supabase/checks/expected/2026-12-09c/F1.csv", "utf8");
     const cols = new Map<string, Set<string>>();
     for (const line of csv.split(/\r?\n/).slice(1)) {
       const [table, , item, kind] = line.split(",");
@@ -101,7 +101,7 @@ describe("EXPORT_TABLES", () => {
     const b = exportTable("booking_requests")!;
     const cols = b.columns.split(",");
     expect(cols).not.toContain("client_ip_hash");
-    const csv = readFileSync("supabase/checks/expected/2026-12-09b/F1.csv", "utf8");
+    const csv = readFileSync("supabase/checks/expected/2026-12-09c/F1.csv", "utf8");
     const live = csv
       .split(/\r?\n/)
       .map((l) => l.split(","))

@@ -464,7 +464,7 @@ describe("QA-T8 public page: a released hold frees the car at once", () => {
 
 describe("QA-T9 export: blocked numbers carry no IP data; businesses export includes the hold settings", () => {
   it("blocked_phones live columns have no hash / ip column (exported with *)", () => {
-    const csv = readFileSync("supabase/checks/expected/2026-12-09b/F1.csv", "utf8");
+    const csv = readFileSync("supabase/checks/expected/2026-12-09c/F1.csv", "utf8");
     const cols = csv.split(/\r?\n/).map((l) => l.split(",")).filter((p) => p[0] === "blocked_phones" && p[3] === "column").map((p) => p[2]);
     expect(cols.length).toBeGreaterThan(0);
     for (const c of cols) expect(c).not.toMatch(/hash|ip/i);

@@ -2,7 +2,7 @@
 // data export, and the paging loop that reads them completely. Pure — no Next or
 // Supabase imports; the route injects the page fetcher.
 //
-// Verified against supabase/checks/expected/2026-12-09b/F1.csv (live-schema
+// Verified against supabase/checks/expected/2026-12-09c/F1.csv (live-schema
 // fingerprint, re-checked 2026-12-10 for BKG-01b): every table below exists and has a `business_id`
 // column (rental_extras is the business's extras catalogue, keyed by
 // business_id — not by rental). `businesses` is scoped by its own `id`.
