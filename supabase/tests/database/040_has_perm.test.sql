@@ -260,21 +260,26 @@ select is((select pg_get_indexdef(i.indexrelid) from pg_index i
 -- S7 the migration changed NO existing policy (SEC-01b/01c are later PRs). 5
 -- The blocking fingerprint F4 compares every policy with production's capture as
 -- well; this pins the same set inside the test run.
+-- BKG-01a (202612091300) adds two NEW tables with their own role-aware SELECT policies
+-- (booking_requests, blocked_phones; tested in 050): they are left out here, so these pins
+-- still mean "no EXISTING policy changed".
 -- =============================================================================
 set local search_path = "$user", public, extensions;
-select is((select count(*)::int from pg_policies where schemaname = 'public'), 44, 'S7 public still has 44 policies');
+select is((select count(*)::int from pg_policies where schemaname = 'public'
+              and tablename not in ('booking_requests', 'blocked_phones')), 44, 'S7 public still has 44 policies (outside the BKG-01a tables)');
 select is((select count(*)::int from pg_policies where schemaname = 'storage'), 5, 'S7 storage still has 5 policies');
 select is((select count(distinct tablename)::int from pg_policies where schemaname = 'public' and policyname = 'members_access'),
   16, 'S7 members_access still on the same 16 tables');
 select is((select md5(string_agg(format('%s|%s|%s|%s|%s|%s|%s', tablename, policyname, permissive,
                                         array_to_string(roles, ','), cmd, coalesce(qual, '-'), coalesce(with_check, '-')),
                                  E'\n' order by tablename collate "C", policyname collate "C"))
-             from pg_policies where schemaname = 'public'),
+             from pg_policies where schemaname = 'public' and tablename not in ('booking_requests', 'blocked_phones')),
   '28bb4d6f2ebe5927a954ae5dfe0492c6',
   'S7 every public policy (name, roles, command, USING, WITH CHECK) is byte-for-byte unchanged');
 select is((select count(*)::int from pg_policies
-            where coalesce(qual, '') ~ '(has_perm|role_default_perms)' or coalesce(with_check, '') ~ '(has_perm|role_default_perms)'),
-  0, 'S7 no policy uses has_perm or role_default_perms yet');
+            where tablename not in ('booking_requests', 'blocked_phones')
+              and (coalesce(qual, '') ~ '(has_perm|role_default_perms)' or coalesce(with_check, '') ~ '(has_perm|role_default_perms)')),
+  0, 'S7 no existing policy uses has_perm or role_default_perms yet (BKG-01a''s new tables do, by design)');
 
 select * from finish();
 rollback;
