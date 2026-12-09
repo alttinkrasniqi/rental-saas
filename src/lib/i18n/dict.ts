@@ -1126,6 +1126,7 @@ export const SQ: Record<string, string> = {
   "Recorded by {name}": "Regjistruar nga {name}",
   "the owner": "pronari",
   "a former team member": "një ish-anëtar i ekipit",
+  "a team member": "një anëtar i ekipit",
   "Saved to the history": "U ruajt në histori",
   "Deposit updated": "Depozita u përditësua",
   // 2.H.4 — deposits optional toggle (settings)

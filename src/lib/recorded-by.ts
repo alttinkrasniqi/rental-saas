@@ -16,8 +16,10 @@ export type TeamMemberName = {
 export type RecordedBy =
   /** No id: recorded before PAY-02, by the service role, or the login was deleted. */
   | { kind: "unknown" }
-  /** A current team member: their name, else their e-mail. */
+  /** A current team member with a saved name. */
   | { kind: "member"; label: string }
+  /** A current team member without a saved name (QA-PAY02-2: no e-mail shown). */
+  | { kind: "teammate" }
   /** The business owner without a membership row (owner_id fallback). */
   | { kind: "owner" }
   /** Someone who is no longer on the team (membership removed). */
@@ -29,13 +31,14 @@ function clean(v: unknown): string | null {
   return s ? s : null;
 }
 
-/** user_id → display label (name, else e-mail; null when neither is set). */
+/** user_id → display name (null when no name is saved). QA-PAY02-2: e-mails are
+ *  never shown on money lines — agents can't open /team either. */
 export function memberNameLookup(rows: readonly TeamMemberName[] | null | undefined): Map<string, string | null> {
   const map = new Map<string, string | null>();
   for (const r of rows ?? []) {
     const id = clean(r?.user_id);
     if (!id || map.get(id)) continue; // first non-empty label wins
-    map.set(id, clean(r.name) ?? clean(r.email));
+    map.set(id, clean(r.name));
   }
   return map;
 }
@@ -50,6 +53,6 @@ export function recordedBy(
   const label = members.get(id);
   if (label) return { kind: "member", label };
   if (ownerId && id === ownerId) return { kind: "owner" };
-  if (members.has(id)) return { kind: "unknown" }; // on the team, but no name or e-mail saved
+  if (members.has(id)) return { kind: "teammate" }; // on the team, no name saved
   return { kind: "former" };
 }

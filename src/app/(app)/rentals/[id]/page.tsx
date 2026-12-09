@@ -71,17 +71,20 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
       .eq("business_id", r.business_id);
     if (!mErr) memberNames = memberNameLookup((mData ?? []) as TeamMemberName[]);
   }
-  const recordedByText = (createdBy: unknown): string => {
-    if (!memberNames) return t("Recorded by {name}", { name: "—" });
+  // QA-PAY02-3: when the person is unknown (lines recorded before PAY-02, or the
+  // team list couldn't be read) the line is hidden instead of "Recorded by —".
+  const recordedByText = (createdBy: unknown): string | null => {
+    if (!memberNames) return null;
     const who = recordedBy(createdBy, memberNames, business?.owner_id ?? null);
+    if (who.kind === "unknown") return null;
     const name =
       who.kind === "member"
         ? who.label
         : who.kind === "owner"
           ? t("the owner")
-          : who.kind === "former"
-            ? t("a former team member")
-            : "—";
+          : who.kind === "teammate"
+            ? t("a team member")
+            : t("a former team member");
     return t("Recorded by {name}", { name });
   };
   const depositHeld = r.deposit_cents ?? 0;
@@ -307,7 +310,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
                       {" · "}{t(methodLabel(p.method))}
                       {p.note ? ` · ${p.note}` : ""}
                     </p>
-                    <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(p.created_by)}</p>
+                    {recordedByText(p.created_by) && <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(p.created_by)}</p>}
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(p.paid_at)}</span>
                 </div>
@@ -336,7 +339,7 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
                       </span>
                       {d.reason ? ` · ${d.reason}` : ""}
                     </p>
-                    <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(d.created_by)}</p>
+                    {recordedByText(d.created_by) && <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(d.created_by)}</p>}
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(d.created_at)}</span>
                 </div>

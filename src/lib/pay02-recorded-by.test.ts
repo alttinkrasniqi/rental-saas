@@ -28,8 +28,8 @@ describe("recordedBy — who recorded a money line", () => {
     expect(recordedBy(AGENT, team, OWNER)).toEqual({ kind: "member", label: "Arta" });
   });
 
-  it("no name saved → their e-mail", () => {
-    expect(recordedBy("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", team, OWNER)).toEqual({ kind: "member", label: "only-mail@example.test" });
+  it("no name saved → 'a team member', never their e-mail (QA-PAY02-2)", () => {
+    expect(recordedBy("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", team, OWNER)).toEqual({ kind: "teammate" });
   });
 
   it.each([null, undefined, "", "   ", 42, {}])("no id (%j: old line, service role, deleted login, column not there yet) → unknown", (v) => {
@@ -50,8 +50,8 @@ describe("recordedBy — who recorded a money line", () => {
     expect(recordedBy(GONE, team, null)).toEqual({ kind: "former" });
   });
 
-  it("on the team but neither name nor e-mail → unknown (not 'former')", () => {
-    expect(recordedBy(NONAME, team, OWNER)).toEqual({ kind: "unknown" });
+  it("on the team but neither name nor e-mail → teammate (not 'former')", () => {
+    expect(recordedBy(NONAME, team, OWNER)).toEqual({ kind: "teammate" });
   });
 
   it("lookup tolerates junk rows and empty input", () => {

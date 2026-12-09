@@ -68,3 +68,6 @@ pgTAP shim (`scratchpad/pglite/pay02-harness.mjs`, `pay02-fp.mjs`). **No** Docke
 **Pass with known issues** — conditional on CI `db.yml` green (pgTAP incl. 070, fingerprint diff = exactly the
 4 predicted rows until production is re-captured). No P0–P2. QA added
 `src/lib/pay02-recorded-by.qa.test.ts` (15 tests) and fixed the runbook wording.
+
+
+**Update 2026-12-10 (orchestrator, team decision):** QA-PAY02-2 fixed — money lines show the member's saved name only, never an e-mail ("një anëtar i ekipit" when no name). QA-PAY02-3 fixed — the "Regjistruar nga" line is hidden when the person is unknown (old lines, unreadable team list). Full suite 48 files, 1435 passed.
