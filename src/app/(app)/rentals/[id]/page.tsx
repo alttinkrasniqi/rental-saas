@@ -20,6 +20,7 @@ import { extrasSum, type ExtraItem } from "@/lib/extras";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import { rentalHasMoney } from "@/lib/money-rules";
+import { memberNameLookup, recordedBy, type TeamMemberName } from "@/lib/recorded-by";
 
 function methodLabel(m: string | null) {
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? "—";
@@ -56,6 +57,33 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
     .eq("rental_id", r.id)
     .order("created_at", { ascending: false });
   const depositTx = (dData ?? []) as any[];
+
+  // PAY-02: "Recorded by …" on each money line. created_by is filled by the
+  // database (default auth.uid()); before migration 202612101300 is applied the
+  // column is missing and every line shows "—". Names come from the team list
+  // (members_read_team lets every member read it). If that read fails we show
+  // "—" rather than wrongly calling someone a former member.
+  let memberNames: Map<string, string | null> | null = null;
+  if (payments.length > 0 || depositTx.length > 0) {
+    const { data: mData, error: mErr } = await supabase
+      .from("business_memberships")
+      .select("user_id, name, email")
+      .eq("business_id", r.business_id);
+    if (!mErr) memberNames = memberNameLookup((mData ?? []) as TeamMemberName[]);
+  }
+  const recordedByText = (createdBy: unknown): string => {
+    if (!memberNames) return t("Recorded by {name}", { name: "—" });
+    const who = recordedBy(createdBy, memberNames, business?.owner_id ?? null);
+    const name =
+      who.kind === "member"
+        ? who.label
+        : who.kind === "owner"
+          ? t("the owner")
+          : who.kind === "former"
+            ? t("a former team member")
+            : "—";
+    return t("Recorded by {name}", { name });
+  };
   const depositHeld = r.deposit_cents ?? 0;
   const depositReturned = depositTx.filter((d) => d.kind === "return").reduce((s, d) => s + (d.amount_cents ?? 0), 0);
   const depositDeducted = depositTx.filter((d) => d.kind === "deduction").reduce((s, d) => s + (d.amount_cents ?? 0), 0);
@@ -271,16 +299,17 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
               const kindLabel =
                 p.kind === "refund" ? t("Refund") : p.kind === "adjustment" ? t("Correction") : t("Payment");
               return (
-                <div key={p.id} className="flex items-center justify-between rounded-md border border-border p-3 text-sm">
-                  <div>
+                <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm">
+                  <div className="min-w-0">
                     <p className={`font-semibold ${neg ? "text-rose-600" : ""}`}>{formatMoney(p.amount_cents, currency)}</p>
                     <p className="text-xs text-muted-foreground">
                       <span className={`font-medium ${neg ? "text-rose-600" : "text-foreground/70"}`}>{kindLabel}</span>
                       {" · "}{t(methodLabel(p.method))}
                       {p.note ? ` · ${p.note}` : ""}
                     </p>
+                    <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(p.created_by)}</p>
                   </div>
-                  <span className="text-xs text-muted-foreground">{formatDateTime(p.paid_at)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(p.paid_at)}</span>
                 </div>
               );
             })}
@@ -298,8 +327,8 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
             {depositTx.map((d) => {
               const isReturn = d.kind === "return";
               return (
-                <div key={d.id} className="flex items-center justify-between rounded-md border border-border p-3 text-sm">
-                  <div>
+                <div key={d.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm">
+                  <div className="min-w-0">
                     <p className="font-semibold">{formatMoney(d.amount_cents, currency)}</p>
                     <p className="text-xs text-muted-foreground">
                       <span className={`font-medium ${isReturn ? "text-emerald-600" : "text-amber-600"}`}>
@@ -307,8 +336,9 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
                       </span>
                       {d.reason ? ` · ${d.reason}` : ""}
                     </p>
+                    <p className="mt-0.5 break-words text-xs text-muted-foreground">{recordedByText(d.created_by)}</p>
                   </div>
-                  <span className="text-xs text-muted-foreground">{formatDateTime(d.created_at)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(d.created_at)}</span>
                 </div>
               );
             })}

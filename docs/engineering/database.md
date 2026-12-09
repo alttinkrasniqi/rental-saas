@@ -14,7 +14,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | Nine nullable columns: `rentals.cancel_reason/cancelled_by/cancelled_at`; `expenses` and `traffic_fines` `.voided_at/voided_by/void_reason`. Verify: `supabase/checks/202612061200_financial_cancel_void_metadata.verify.sql` | Applied to production 2026-12-06 (log below) |
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a, PR 3.7) | Functions `has_perm(p_business uuid, p_perm text)` (the permission rule of `src/lib/authz.ts` inside the database: stable, security definer, `search_path = ''`, execute for `authenticated`/`service_role` only) and `role_default_perms(p_role text)` (built-in PDR-0008 role defaults; parity-tested against `permissions.ts`); index `business_memberships_user_id_idx` (#67). No policy uses them yet. Verify: `supabase/checks/202612081200_sec01a_has_perm.verify.sql` · Tests: `supabase/tests/database/040_has_perm.test.sql`, `src/lib/sec01a-parity.test.ts` | Applied to production 2026-12-09 (log below) |
-| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a, PR 3.12) | Tables `booking_requests` (online requests with a short hold, PDR-0007) and `blocked_phones`; columns `businesses.request_hold_hours` (default 6, CHECK 2/6/12/24) and `request_hold_cap` (default 3, CHECK 1–10); functions `create_online_request` (service role only), `approve_online_request`, `decline_online_request`, `release_hold`, `block_phone`, `unblock_phone`, helpers `my_tenant_id`, `normalize_phone`, `booking_hold_until`, `lock_vehicle_for_booking`, `booking_request_conflict`, trigger `booking_requests_tenant_guard`. Nothing in the app uses it yet (3.13). Verify: `supabase/checks/202612091300_bkg01a_booking_requests.verify.sql` · Tests: `supabase/tests/database/060_booking_requests.test.sql` · [runbook](runbooks/2026-12-09-BKG-01a-migration.md) | **Not yet applied** |
+| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a, PR 3.12) | Tables `booking_requests` (online requests with a short hold, PDR-0007) and `blocked_phones`; columns `businesses.request_hold_hours` (default 6, CHECK 2/6/12/24) and `request_hold_cap` (default 3, CHECK 1–10); functions `create_online_request` (service role only), `approve_online_request`, `decline_online_request`, `release_hold`, `block_phone`, `unblock_phone`, helpers `my_tenant_id`, `normalize_phone`, `booking_hold_until`, `lock_vehicle_for_booking`, `booking_request_conflict`, trigger `booking_requests_tenant_guard`. Nothing in the app uses it yet (3.13). Verify: `supabase/checks/202612091300_bkg01a_booking_requests.verify.sql` · Tests: `supabase/tests/database/060_booking_requests.test.sql` · [runbook](runbooks/2026-12-09-BKG-01a-migration.md) | Applied to production 2026-12-09 (log below) |
+| `supabase/migrations/202612101300_pay02_recorded_by.sql` (PAY-02, PR 3.9) | Columns `payments.created_by` and `deposit_transactions.created_by` (uuid, nullable, default `auth.uid()`, FK `auth.users(id) on delete set null`). Old rows stay NULL ("unknown"). No policy/function/index change. Verify: `supabase/checks/202612101300_pay02_recorded_by.verify.sql` · Tests: `supabase/tests/database/070_pay02_recorded_by.test.sql`, `src/lib/pay02-recorded-by.test.ts`, `money-actions.test.ts` › PAY-02 · [runbook](runbooks/2026-12-10-PAY-02-migration.md) | **Not yet applied** (app is safe either way: missing column → "—") |
 | `supabase/checks/fingerprint.sql` + `expected/2026-12-09b/F1–F7.csv` (F1–F6 re-captured 2026-12-09 after VEH-00b + BKG-01a; F7 unchanged since 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
 | `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
 | `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
@@ -29,8 +30,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `vehicles` | Fleet | prices in cents (daily + tiers), `status` (stored; mutated as a side effect), `photos` jsonb (public URLs), `documents` jsonb (private paths), `archived` |
 | `clients` | Renters | identity/licence numbers, `documents`, notes, `deleted` (soft-delete flag, since 2026-12-05) |
 | `rentals` | Reservation → rental | `status` RESERVED/ACTIVE/COMPLETED/CANCELLED, `source` manual/online, `approved`, `open_ended`, `pickup_at`/`return_at` timestamptz, `cancel_reason`/`cancelled_by`/`cancelled_at` (DAT-01 2b), `daily_rate_cents`, `total_cents`, `paid_cents` (cached), `deposit_cents`, `extras` jsonb snapshot, handover/return fields, reminder stamps, invoice no. |
-| `payments` | Money ledger | `kind` payment/refund/adjustment, `amount_cents`, `method`, FK rental **on delete cascade** |
-| `deposit_transactions` | Deposit returns/deductions | FK rental on delete cascade |
+| `payments` | Money ledger | `kind` payment/refund/adjustment, `amount_cents`, `method`, `paid_at` (date the money changed hands; user may back-date), `created_by` (PAY-02: who recorded it, filled by the DB default `auth.uid()`; NULL = unknown; time of entry is in `audit_log`), FK rental **on delete cascade** |
+| `deposit_transactions` | Deposit returns/deductions | `created_by` (PAY-02, as on `payments`), FK rental on delete cascade |
 | `price_rules`, `promo_codes`, `rental_extras` | Pricing & marketing | `price_rules`/`promo_codes` SQL first written in the baseline (from the live capture) |
 | `maintenance_blocks` | Car unavailable for service | SQL first written in the baseline; **not** part of the overlap constraint |
 | `rental_conditions` | Pickup/return condition reports | SQL first written in the baseline; unique (rental_id, phase) |
@@ -125,6 +126,26 @@ PGlite rebuild with/without the file, 2026-12-09, applied twice). Counts are rel
 F1 +41 (288→329), F2 +29 (69→98), F3 +7 (55→62), F4 +2 (49→51), F5 +16 (23→39), F6 +17 (35→52), F7
 unchanged (local PGlite rebuild with both files, 2026-12-09). The PR merges only after both are
 applied and the new `expected/<date>/` is committed with `EXPECTED_DIR` moved.
+
+`202612101300` (PAY-02) adds exactly **4 rows**, all "only in rebuilt", relative to `2026-12-09b`:
+F1 +2 (`deposit_transactions.created_by` item 8, `payments.created_by` item 9; rows 329→331 if applied
+alone), F2 +2 (`deposit_transactions_created_by_fkey`, `payments_created_by_fkey`; rows 98→100);
+F3–F7 unchanged (local PGlite rebuild with/without the file against `expected/2026-12-09b`, applied
+twice, 2026-12-10: exactly these 4 rows). If `202612101200` (BKG-02) is applied in the same sitting,
+its rows add on top. The app does not depend on the order (missing column → "—").
+
+### Who recorded a money line (PAY-02)
+- `payments.created_by` / `deposit_transactions.created_by` are filled by the **column default**
+  `auth.uid()`. Every insert today is in `src/app/(app)/rentals/actions.ts` (createRental, recordPayment,
+  recordRefund, moveDeposit) with the session client — pinned by a static scan and behaviour tests. A
+  service-role insert would store NULL unless it passes `created_by` explicitly (review rule).
+- **Known limit (#95):** a default is not a guarantee; a member calling the API directly can send another
+  member's id. Close in SEC-01b/01c: INSERT policy `with check (created_by = (select auth.uid()))` on
+  both tables (pgTAP 070 P6 pins today's behaviour; flip it then).
+- FK `on delete set null` (plan row 3.9): deleting a login keeps the money line and makes it "unknown".
+  The app never deletes a login with history (removing a member deletes only the membership row; the
+  page then shows "a former team member"). DAT-01 2b's `cancelled_by`/`voided_by` have no FK — a
+  deliberate difference.
 
 ### Online requests in the database (BKG-01a, PDR-0007)
 - **One lock per car** (D3-6): `public.lock_vehicle_for_booking(vehicle_id)` =

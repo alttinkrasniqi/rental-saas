@@ -1122,6 +1122,10 @@ export const SQ: Record<string, string> = {
   "Returned to client": "Kthyer klientit",
   "Kept (deduction)": "E mbajtur (zbritje)",
   "Refund": "Kthim",
+  // PAY-02 — who recorded a payment / deposit movement
+  "Recorded by {name}": "Regjistruar nga {name}",
+  "the owner": "pronari",
+  "a former team member": "një ish-anëtar i ekipit",
   "Saved to the history": "U ruajt në histori",
   "Deposit updated": "Depozita u përditësua",
   // 2.H.4 — deposits optional toggle (settings)
