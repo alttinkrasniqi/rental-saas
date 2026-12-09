@@ -53,7 +53,7 @@ old money lines.
 1. Log in to **supabase.com** and open the MenaxhoRentin project.
 2. Left menu → **SQL Editor** → **New query** (the "+" button).
 3. Open the file on GitHub:
-   https://github.com/alttinkrasniqi/rental-saas/blob/pay02-recorded-by/supabase/migrations/202612101300_pay02_recorded_by.sql
+   https://github.com/alttinkrasniqi/rental-saas/blob/bkg01b-requests-server/supabase/migrations/202612101300_pay02_recorded_by.sql
    and click the **Copy raw file** button (two-squares icon, top right of the file). Paste into the
    empty query box (Ctrl+V). (After the PR is merged, the same file is also in your project folder
    under `supabase\migrations\`.)
