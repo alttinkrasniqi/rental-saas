@@ -141,6 +141,7 @@ import * as handover from "@/app/(app)/rentals/[id]/handover/actions";
 import * as requests from "@/app/(app)/requests/actions";
 import * as cars from "@/app/(app)/cars/actions";
 import * as site from "@/app/s/[slug]/actions";
+import * as blocks from "@/app/(app)/calendar/block-actions";
 
 const MAINT = "This car is blocked for maintenance on those days. Pick different dates or another car.";
 const APPROVE_MAINT = "This car is blocked for maintenance on those days. Move the maintenance or decline the request.";
@@ -393,6 +394,123 @@ describe("manual car statuses only (ADR-0005: 'Rented' can no longer be set by h
     await expect(cars.updateVehicle({}, carForm("RENTED"))).rejects.toThrow("toast=saved");
     expect(db.tables.vehicles.find((v) => v.id === CAR2)!.status).toBe("AVAILABLE");
     expect((await cars.updateVehicle({}, carForm("BROKEN"))).error).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// BKG-03a (M1 step 3.10, ADR-0005): an open-ended rental blocks its car until it is
+// returned, or until its optional expected return. Same harness as above.
+describe("BKG-03a: open-ended rentals block their car in the office", () => {
+  const OVERLAP = "This car is already booked for those dates{who}. Pick different dates or another car.";
+  const EXTEND_OVERLAP = "The car is booked again before that date. Choose an earlier return.";
+  const EXPECTED_BAD = "The expected return must be a date after the pickup.";
+  const OE = "66666666-6666-4666-8666-666666666668";
+  const openEnded = (over: Record<string, unknown> = {}) =>
+    db.tables.rentals.push({
+      id: OE, business_id: BIZ, vehicle_id: CAR, client_id: CLIENT, status: "ACTIVE", source: "manual", approved: true,
+      daily_rate_cents: 4000, total_cents: 0, discount_cents: 0, deposit_cents: 0, paid_cents: 0, extras: [],
+      pickup_at: "2027-03-01T09:00:00.000Z", return_at: "2027-03-01T09:00:00.000Z", open_ended: true, notes: null, ...over,
+    });
+  const ids = () => db.tables.rentals.map((r) => r.id);
+
+  it("create: a flexible rental on a car that is already booked is refused (it used to skip the check)", async () => {
+    const r = await rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-01-11" }));
+    expect(r.error).toBe(OVERLAP);
+    expect(db.tables.rentals).toHaveLength(2);
+  });
+
+  it("create: a flexible rental that would sit in front of a later booking is refused (no end = blocks everything after)", async () => {
+    const r = await rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-01-05" }));
+    expect(r.error).toBe(OVERLAP);
+  });
+
+  it("create: a flexible rental on a free car is saved; no expected_return_at is sent when none is typed", async () => {
+    await expect(rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-02-01" }))).rejects.toThrow(/toast=created/);
+    const row = db.tables.rentals.find((x) => !ids().slice(0, 2).includes(x.id))!;
+    expect(row.open_ended).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(row, "expected_return_at")).toBe(false);
+  });
+
+  it("create: with an expected return the rental is saved with it, and the car is free again after it", async () => {
+    await expect(
+      rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-02-01", expected_return_date: "2027-02-05" })),
+    ).rejects.toThrow(/toast=created/);
+    const row = db.tables.rentals.find((x) => x.open_ended === true)!;
+    expect(row.expected_return_at).toBe(new Date("2027-02-05T18:00").toISOString());
+    // a booking from the expected return on is allowed, one before it is not
+    await expect(rentals.createRental({}, createForm({ pickup_date: "2027-02-05", pickup_time: "18:00", return_date: "2027-02-07" }))).rejects.toThrow(/toast=created/);
+    expect((await rentals.createRental({}, createForm({ pickup_date: "2027-02-03", return_date: "2027-02-04" }))).error).toBe(OVERLAP);
+  });
+
+  it("create: an expected return that is not after the pickup is refused", async () => {
+    expect((await rentals.createRental({}, createForm({ open_ended: "on", expected_return_date: "2027-02-01", expected_return_time: "08:00" }))).error).toBe(EXPECTED_BAD);
+    expect((await rentals.createRental({}, createForm({ open_ended: "on", expected_return_date: "2027-01-20" }))).error).toBe(EXPECTED_BAD);
+    expect(db.tables.rentals).toHaveLength(2);
+  });
+
+  it("create: a car out on an open-ended rental (no expected return) cannot be booked again", async () => {
+    openEnded();
+    expect((await rentals.createRental({}, createForm({ pickup_date: "2027-06-01", return_date: "2027-06-03" }))).error).toBe(OVERLAP);
+    expect((await rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-06-01" }))).error).toBe(OVERLAP);
+    // back-to-back before its pickup is fine
+    await expect(rentals.createRental({}, createForm({ pickup_date: "2027-02-27", return_date: "2027-03-01" }))).rejects.toThrow(/toast=created/);
+  });
+
+  it("create: the maintenance check covers the whole expected window; with none it checks the pickup day", async () => {
+    block("2027-02-03", "2027-02-04");
+    expect((await rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-02-01", expected_return_date: "2027-02-05" }))).error).toBe(MAINT);
+    await expect(rentals.createRental({}, createForm({ open_ended: "on", pickup_date: "2027-02-01" }))).rejects.toThrow(/toast=created/);
+  });
+
+  it("edit: an open-ended rental does not clash with itself, and keeps/clears its expected return", async () => {
+    openEnded({ expected_return_at: "2027-03-08T18:00:00.000Z" });
+    const form = (o: Record<string, string> = {}) => editForm({ id: OE, open_ended: "on", pickup_date: "2027-03-01", pickup_time: "09:00", return_date: "", return_time: "", ...o });
+    await expect(edit.updateRentalAction({}, form({ expected_return_date: "2027-03-09", expected_return_time: "12:00" }))).rejects.toThrow(`toast=saved`);
+    expect(rentalRow(OE).expected_return_at).toBe(new Date("2027-03-09T12:00").toISOString());
+    await expect(edit.updateRentalAction({}, form())).rejects.toThrow(`toast=saved`);
+    expect(rentalRow(OE).expected_return_at).toBeNull();
+    // switching to a fixed return clears it too
+    rentalRow(OE).expected_return_at = "2027-03-09T12:00:00.000Z";
+    await expect(
+      edit.updateRentalAction({}, editForm({ id: OE, pickup_date: "2027-03-01", return_date: "2027-03-05", daily_rate: "40", total: "160" })),
+    ).rejects.toThrow(`toast=saved`);
+    expect(rentalRow(OE).open_ended).toBe(false);
+    expect(rentalRow(OE).expected_return_at).toBeNull();
+  });
+
+  it("edit: moving a booking onto a car that is out on an open-ended rental is refused", async () => {
+    openEnded({ vehicle_id: CAR2, pickup_at: "2027-01-01T09:00:00.000Z", return_at: "2027-01-01T09:00:00.000Z" });
+    const r = await edit.updateRentalAction({}, editForm({ vehicle_id: CAR2 }));
+    expect(r.error).toBe(OVERLAP);
+    expect(rentalRow(R).vehicle_id).toBe(CAR);
+  });
+
+  it("edit: an expected return that is not after the pickup is refused", async () => {
+    openEnded();
+    const r = await edit.updateRentalAction({}, editForm({ id: OE, open_ended: "on", pickup_date: "2027-03-01", expected_return_date: "2027-03-01", expected_return_time: "09:00" }));
+    expect(r.error).toBe(EXPECTED_BAD);
+  });
+
+  it("extend: stops at a later open-ended rental on the same car", async () => {
+    openEnded({ pickup_at: "2027-01-20T09:00:00.000Z", return_at: "2027-01-20T09:00:00.000Z" });
+    const r = await rentals.extendRental({}, fd({ rental_id: R, return_date: "2027-01-25", return_time: "09:00" }));
+    expect(r.error).toBe(EXTEND_OVERLAP);
+    expect(rentalRow(R).return_at).toBe("2027-01-13T09:00:00.000Z");
+    await expect(rentals.extendRental({}, fd({ rental_id: R, return_date: "2027-01-20", return_time: "09:00" }))).rejects.toThrow("toast=saved");
+  });
+
+  it("extend: an open-ended rental that is extended becomes fixed and drops its expected return", async () => {
+    openEnded({ expected_return_at: "2027-03-08T18:00:00.000Z" });
+    await expect(rentals.extendRental({}, fd({ rental_id: OE, return_date: "2027-03-12", return_time: "09:00" }))).rejects.toThrow("toast=saved");
+    expect(rentalRow(OE).open_ended).toBe(false);
+    expect(rentalRow(OE).expected_return_at).toBeNull();
+  });
+
+  it("maintenance form: a car on an open-ended rental cannot be blocked for service", async () => {
+    openEnded();
+    const r = await blocks.createMaintenanceBlock(fd({ vehicle_id: CAR, start_date: "2027-06-01", end_date: "2027-06-02" }));
+    expect(r.error).toBe("This car has a booking in those days. Free it first, or pick other days.");
+    expect(db.tables.maintenance_blocks).toHaveLength(0);
   });
 });
 

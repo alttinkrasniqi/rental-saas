@@ -20,7 +20,8 @@ import { getAppContext } from "@/lib/business";
 import { getPageCaps } from "@/lib/page-caps";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney, formatDate, formatTime, toDate, rentalDays, remainingCents, effectiveStatus } from "@/lib/format";
-import { calculatedStatuses, carsOutNow, localDay } from "@/lib/availability";
+import { calculatedStatuses, carsOutNow, isPastDue, localDay } from "@/lib/availability";
+import { selectWithExpectedReturn } from "@/lib/rental-guards.server";
 import { kmServiceStatus } from "@/lib/maintenance";
 import { markReturned } from "../rentals/actions";
 import { getT } from "@/lib/i18n/server";
@@ -44,10 +45,11 @@ export default async function DashboardPage() {
 
   const [{ data: vData }, { data: rData }, { data: pData }, clientsRes, siteRes] = await Promise.all([
     supabase.from("vehicles").select("*").eq("archived", false),
-    supabase
-      .from("rentals")
-      .select("id, vehicle_id, status, open_ended, handed_over_at, source, created_at, pickup_at, return_at, total_cents, paid_cents, vehicle:vehicles(make, model, plate), client:clients(full_name, phone)")
-      .neq("status", "CANCELLED"),
+    // BKG-03a: expected_return_at (open-ended rentals) is read when the column exists.
+    selectWithExpectedReturn(
+      (cols) => supabase.from("rentals").select(cols).neq("status", "CANCELLED"),
+      "id, vehicle_id, status, open_ended, handed_over_at, source, created_at, pickup_at, return_at, total_cents, paid_cents, vehicle:vehicles(make, model, plate), client:clients(full_name, phone)",
+    ),
     supabase.from("payments").select("amount_cents, paid_at"),
     supabase.from("clients").select("id", { count: "exact", head: true }),
     business?.id
@@ -106,8 +108,9 @@ export default async function DashboardPage() {
     (r) => eff(r) === "ACTIVE" && !r.open_ended && isWithinInterval(toDate(r.return_at), todayItv)
   );
   const activeCount = rentals.filter((r) => eff(r) === "ACTIVE").length;
-  const overdue = rentals.filter((r) => eff(r) === "ACTIVE" && !r.open_ended && toDate(r.return_at) < now);
-  const stillOut = rentals.filter((r) => eff(r) === "ACTIVE" && r.open_ended);
+  // BKG-03a: an open-ended rental is overdue once its expected return (if any) has passed.
+  const overdue = rentals.filter((r) => eff(r) === "ACTIVE" && isPastDue(r, now));
+  const stillOut = rentals.filter((r) => eff(r) === "ACTIVE" && r.open_ended && !overdue.some((o) => o.id === r.id));
 
   const attention = [
     ...overdue.map((r) => ({ r, kind: "overdue" as const })),
@@ -680,7 +683,9 @@ function KpiTile({
 }
 
 function AttentionRow({ r, kind, now, t, canRentals }: { r: any; kind: "overdue" | "today"; now: Date; t: TFunc; canRentals: boolean }) {
-  const lateDays = kind === "overdue" ? rentalDays(r.return_at, now) : 0;
+  // BKG-03a: open-ended rentals are due at their expected return.
+  const dueAt: string = r.open_ended ? r.expected_return_at ?? r.return_at : r.return_at;
+  const lateDays = kind === "overdue" ? rentalDays(dueAt, now) : 0;
   const isOverdue = kind === "overdue";
 
   return (
@@ -711,7 +716,7 @@ function AttentionRow({ r, kind, now, t, canRentals }: { r: any; kind: "overdue"
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {r.client?.full_name ?? t("Client")}
-          {r.client?.phone ? ` · ${r.client.phone}` : ""} · {t("was due {date} {time}", { date: formatDate(r.return_at), time: formatTime(r.return_at) })}
+          {r.client?.phone ? ` · ${r.client.phone}` : ""} · {t("was due {date} {time}", { date: formatDate(dueAt), time: formatTime(dueAt) })}
         </p>
       </div>
 

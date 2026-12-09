@@ -8,7 +8,8 @@ import { EmptyState } from "@/components/empty-state";
 import { ClipboardList } from "lucide-react";
 import { RentalsList } from "./rentals-list";
 import { RentalRequests } from "./rental-requests";
-import { toDate, remainingCents, effectiveStatus } from "@/lib/format";
+import { remainingCents, effectiveStatus } from "@/lib/format";
+import { isPastDue } from "@/lib/availability";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import type { RentalStatus } from "@/lib/types";
@@ -96,7 +97,7 @@ export default async function RentalsPage(
     );
     banner = t("With a balance to collect");
   } else if (searchParams.overdue === "1") {
-    rentals = rentals.filter((r) => effectiveStatus(r, now) === "ACTIVE" && !r.open_ended && toDate(r.return_at) < now);
+    rentals = rentals.filter((r) => effectiveStatus(r, now) === "ACTIVE" && isPastDue(r, now));
     banner = t("Overdue");
   }
 

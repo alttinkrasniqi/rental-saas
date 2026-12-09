@@ -86,6 +86,8 @@ export function RentalForm({
   const [pickupDate, setPickupDate] = useState(presetPickupDate ?? "");
   const [returnDate, setReturnDate] = useState(presetReturnDate ?? "");
   const [openEnded, setOpenEnded] = useState(false);
+  // BKG-03a: optional expected return of an open-ended rental (until then the car is blocked).
+  const [expectedDate, setExpectedDate] = useState("");
   const [dailyRate, setDailyRate] = useState(
     presetCar ? (presetCar.daily_price_cents / 100).toString() : ""
   );
@@ -114,7 +116,11 @@ export function RentalForm({
   function bookingFor(id: string): { by: string | null } | null {
     if (!canCheck) return null;
     const selStart = new Date(`${pickupDate}T00:00:00`);
-    const selEnd = openEnded ? new Date(8640000000000000) : new Date(`${returnDate}T23:59:59`);
+    const selEnd = openEnded
+      ? expectedDate
+        ? new Date(`${expectedDate}T23:59:59`)
+        : new Date(8640000000000000)
+      : new Date(`${returnDate}T23:59:59`);
     for (const b of bookings) {
       if (b.vehicle_id !== id) continue;
       const bStart = new Date(b.pickup_at);
@@ -128,7 +134,7 @@ export function RentalForm({
   useEffect(() => {
     if (carId && bookingFor(carId)) setCarId("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupDate, returnDate, openEnded]);
+  }, [pickupDate, returnDate, openEnded, expectedDate]);
 
   // Auto-fill the daily rate with the car's effective rate for the pickup date
   // (base rate adjusted by any scheduled price rule), until the owner edits it.
@@ -342,9 +348,24 @@ export function RentalForm({
             </label>
 
             {openEnded ? (
-              <p className="text-sm text-muted-foreground">
-                {t("The car stays out until you mark it returned. The total adds up automatically, one day at a time, from the pickup date.")}
-              </p>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  {t("The car stays out until you mark it returned. The total adds up automatically, one day at a time, from the pickup date.")}
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label>{t("Expected return (optional)")}</Label>
+                    <DateField name="expected_return_date" value={expectedDate} onChange={setExpectedDate} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>{t("Expected return time")}</Label>
+                    <Input type="time" name="expected_return_time" defaultValue="18:00" />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("Without an expected return, this car is blocked for everyone — in the office and on the website — until it is returned.")}
+                </p>
+              </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">

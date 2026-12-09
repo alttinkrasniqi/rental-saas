@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { BookingApp } from "./booking-app";
 import { mergeSettings } from "@/lib/site";
 import { sanitizePriceRules } from "@/lib/rental-price";
-import { addDays, localDay } from "@/lib/availability";
+import { addDays, blockingWindow, localDay } from "@/lib/availability";
+import { selectWithExpectedReturn } from "@/lib/rental-guards.server";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,9 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
 
   const today = localDay(new Date());
   const nowIso = new Date().toISOString();
+  // BKG-03a: "until it is returned" is shown as taken for the whole booking horizon
+  // (pickup up to 12 months ahead + 30 days); bounded because the page draws it day by day.
+  const noEndIso = `${addDays(today, 430)}T00:00:00.000Z`;
   const [{ data: v }, { data: r }, { data: st }, { data: pr }, { data: mb }, { data: holds }] = await Promise.all([
     admin
       .from("vehicles")
@@ -34,11 +38,14 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
       .eq("business_id", biz.id)
       .eq("archived", false)
       .order("make", { ascending: true }),
-    admin
-      .from("rentals")
-      .select("vehicle_id, pickup_at, return_at")
-      .eq("business_id", biz.id)
-      .in("status", ["ACTIVE", "RESERVED"]),
+    // BKG-03a (ADR-0005): an open-ended rental keeps its car taken until its
+    // expected return, or until it is returned (blockingWindow below). Only the car
+    // and the dates are used — never who has it. Read with expected_return_at when
+    // the column exists; without it an open-ended car is taken "until returned".
+    selectWithExpectedReturn(
+      (cols) => admin.from("rentals").select(cols).eq("business_id", biz.id).in("status", ["ACTIVE", "RESERVED"]),
+      "vehicle_id, pickup_at, return_at, open_ended",
+    ),
     admin.from("site_settings").select("data").eq("business_id", biz.id).maybeSingle(),
     // PRC-00: the price rules, so the estimate uses the same calculation the
     // server stores (rental-price.ts). Only what the sum needs reaches the page
@@ -76,11 +83,10 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
   // ids or dates of archived cars). `shownCarIds` is also used for price rules.
   const shownCarIds = new Set(cars.map((c: any) => String(c.id)));
   const bookings = [
-    ...(r ?? []).filter((b: any) => shownCarIds.has(String(b.vehicle_id))).map((b: any) => ({
-      vehicle_id: b.vehicle_id,
-      pickup_at: b.pickup_at,
-      return_at: b.return_at,
-    })),
+    ...(r ?? []).filter((b: any) => shownCarIds.has(String(b.vehicle_id))).flatMap((b: any) => {
+      const w = blockingWindow(b, noEndIso);
+      return w ? [{ vehicle_id: b.vehicle_id, pickup_at: w.pickup_at, return_at: w.return_at }] : [];
+    }),
     // A block covers whole local days, start..end inclusive: shown as taken from
     // the start of its first day to the start of the day after its last day
     // (no "Z": the visitor's browser reads it as a local day, like the picker).

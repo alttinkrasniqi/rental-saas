@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/page-header";
 import { RentalForm } from "../rental-form";
 import { getT } from "@/lib/i18n/server";
 import type { ExtraDef } from "@/lib/extras";
+import { blockingWindow } from "@/lib/availability";
+import { selectWithExpectedReturn } from "@/lib/rental-guards.server";
 
 export default async function NewRentalPage(
   props: {
@@ -29,10 +31,12 @@ export default async function NewRentalPage(
     // Only OPEN rentals block a car's dates. Returned/completed and cancelled
     // rentals must NOT make a car look "Booked" — keeps this in sync with the
     // Cars page status.
-    supabase
-      .from("rentals")
-      .select("vehicle_id, pickup_at, return_at, client:clients(full_name)")
-      .in("status", ["ACTIVE", "RESERVED"]),
+    // BKG-03a: an open-ended rental blocks until its expected return, or until it is
+    // returned (blockingWindow below) — read with expected_return_at when it exists.
+    selectWithExpectedReturn(
+      (cols) => supabase.from("rentals").select(cols).in("status", ["ACTIVE", "RESERVED"]),
+      "vehicle_id, pickup_at, return_at, open_ended, client:clients(full_name)",
+    ),
     supabase.from("price_rules").select("id, vehicle_id, label, start_date, end_date, adjust_type, adjust_value"),
     supabase
       .from("rental_extras")
@@ -42,12 +46,12 @@ export default async function NewRentalPage(
       .order("created_at", { ascending: true }),
   ]);
 
-  const bookingsMapped = (bookings ?? []).map((b: any) => ({
-    vehicle_id: b.vehicle_id,
-    pickup_at: b.pickup_at,
-    return_at: b.return_at,
-    client_name: b.client?.full_name ?? null,
-  }));
+  const bookingsMapped = (bookings ?? []).flatMap((b: any) => {
+    const w = blockingWindow(b);
+    return w
+      ? [{ vehicle_id: b.vehicle_id, pickup_at: w.pickup_at, return_at: w.return_at, client_name: b.client?.full_name ?? null }]
+      : [];
+  });
 
   return (
     <div>

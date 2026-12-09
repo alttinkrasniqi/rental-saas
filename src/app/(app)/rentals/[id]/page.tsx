@@ -11,6 +11,7 @@ import {
   formatMoney,
   formatDate,
   formatDateTime,
+  formatTime,
   rentalDays,
   remainingCents,
   effectiveStatus,
@@ -20,6 +21,7 @@ import { extrasSum, type ExtraItem } from "@/lib/extras";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import { rentalHasMoney } from "@/lib/money-rules";
+import { isPastDue } from "@/lib/availability";
 import { telHref, waLink } from "@/lib/phone";
 import { walkInDeclineWaText } from "@/lib/booking-requests";
 import { dmyLocal } from "@/lib/request-ui";
@@ -178,7 +180,29 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
                 {t("Open-ended")}
               </span>
             )}
+            {ongoing && isPastDue(r) && (
+              <span className="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-700">
+                {t("Overdue")}
+              </span>
+            )}
           </div>
+          {/* BKG-03a: until it is returned the car stays blocked, in the office and on the website. */}
+          {ongoing && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {r.expected_return_at ? (
+                t("Expected return {date} {time}", { date: formatDate(r.expected_return_at), time: formatTime(r.expected_return_at) })
+              ) : (
+                <>
+                  {t("No expected return yet. This car is blocked until it is returned.")}{" "}
+                  {can.rentals && (
+                    <Link href={`/rentals/${r.id}/edit`} className="text-primary hover:underline">
+                      {t("Set expected return")}
+                    </Link>
+                  )}
+                </>
+              )}
+            </p>
+          )}
         </div>
       </div>
 

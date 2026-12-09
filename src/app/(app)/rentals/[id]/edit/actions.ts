@@ -27,7 +27,7 @@ import { parseIsoDate, parseOptionalAmountCents, sumCents } from "@/lib/money-ru
 import { editDepositNeeds } from "@/lib/rental-edit-rules";
 import { decidePrice, editCalculatedPrice, standardRentalPrice } from "@/lib/rental-price";
 import { loadRentalPricing } from "@/lib/rental-price.server";
-import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
+import { bookingDay, checkCarWindow, logPriceDecision, parseExpectedReturn, selectWithExpectedReturn } from "@/lib/rental-guards.server";
 import type { Switch } from "@/lib/permissions";
 import { getT } from "@/lib/i18n/server";
 import type { EditState } from "../edit-rental-form";
@@ -43,6 +43,9 @@ function combine(dateStr: string, timeStr: string, fallbackTime: string): Date |
 // renders `state.error` as-is.
 const OVERLAP_MSG = "This car is already booked for those dates{who}. Pick different dates or another car.";
 const MAINTENANCE_MSG = "This car is blocked for maintenance on those days. Pick different dates or another car.";
+// BKG-03a
+const AVAILABILITY_READ_MSG = "Could not check if the car is free. Please try again.";
+const EXPECTED_RETURN_MSG = "The expected return must be a date after the pickup.";
 const PRICE_LOAD_MSG = "Could not calculate the price. Please try again.";
 const PRICE_REASON_MSG = "Write a reason for the price change.";
 const SWITCH_MSG: Record<Switch, string> = {
@@ -82,47 +85,49 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
   if (!pickup) return { error: t("Please choose a pickup date.") };
 
   let ret: Date;
+  let expectedReturn: Date | null = null;
   if (openEnded) {
     ret = pickup;
+    // BKG-03a: optional expected return; without one the car stays blocked until returned.
+    const exp = parseExpectedReturn(formData.get("expected_return_date"), formData.get("expected_return_time"), pickup);
+    if (!exp.ok) return { error: t(EXPECTED_RETURN_MSG) };
+    expectedReturn = exp.value;
   } else {
     const parsed = combine(String(formData.get("return_date") || ""), String(formData.get("return_time") || ""), "18:00");
     if (!parsed) return { error: t("Please choose a return date (or turn on the flexible option).") };
     if (parsed <= pickup) return { error: t("The return date must be after the pickup date.") };
     ret = parsed;
-
-    // Double-booking check, excluding this rental itself. Only OPEN rentals
-    // block a car (the one availability rule, src/lib/availability.ts).
-    const { data: clash } = await supabase
-      .from("rentals")
-      .select("id, client:clients(full_name)")
-      .eq("vehicle_id", vehicleId)
-      .eq("business_id", ctx.businessId)
-      .in("status", ["ACTIVE", "RESERVED"])
-      .neq("id", id)
-      .lt("pickup_at", ret.toISOString())
-      .gt("return_at", pickup.toISOString());
-    if (clash && clash.length > 0) {
-      const who = (clash[0] as any).client?.full_name ? ` (${(clash[0] as any).client.full_name})` : "";
-      return { error: t(OVERLAP_MSG, { who }) };
-    }
   }
 
-  // QA-E-3: the same maintenance check as create and extend.
-  // VEH-00a (#41): compared on the local days typed in the form (Europe/Tirane).
+  // BKG-03a (ADR-0005) + QA-E-3: the SAME two checks for fixed and open-ended
+  // rentals, excluding this rental itself: another open rental on the car (an
+  // open-ended one blocks until its expected return, or until returned), then
+  // maintenance. VEH-00a (#41): compared on the local days typed in the form.
   const pickupDay = bookingDay(formData.get("pickup_date"), pickup);
-  const returnDay = openEnded ? pickupDay : bookingDay(formData.get("return_date"), ret);
-  const maint = await maintenanceBlocksFor(supabase, ctx.businessId, vehicleId, pickupDay, returnDay);
-  if (maint.blocked) return { error: t(MAINTENANCE_MSG) };
+  const free = await checkCarWindow(supabase, ctx.businessId, vehicleId, {
+    pickup,
+    pickupDay,
+    end: openEnded ? expectedReturn : ret,
+    endDay: openEnded
+      ? expectedReturn
+        ? bookingDay(formData.get("expected_return_date"), expectedReturn)
+        : null
+      : bookingDay(formData.get("return_date"), ret),
+    excludeId: id,
+  });
+  if (!free.ok) {
+    if (free.reason === "overlap") return { error: t(OVERLAP_MSG, { who: free.who }) };
+    if (free.reason === "maintenance") return { error: t(MAINTENANCE_MSG) };
+    return { error: t(AVAILABILITY_READ_MSG) };
+  }
 
   // Current state: the agreed price (for the calculated price), the deposit
   // rules, and the current car (for the calculated price).
   const [curRes, movesRes] = await Promise.all([
-    supabase
-      .from("rentals")
-      .select("vehicle_id, status, open_ended, pickup_at, return_at, extras, daily_rate_cents, total_cents, discount_cents, deposit_cents")
-      .eq("id", id)
-      .eq("business_id", ctx.businessId)
-      .maybeSingle(),
+    selectWithExpectedReturn(
+      (cols) => supabase.from("rentals").select(cols).eq("id", id).eq("business_id", ctx.businessId).maybeSingle(),
+      "vehicle_id, status, open_ended, pickup_at, return_at, extras, daily_rate_cents, total_cents, discount_cents, deposit_cents",
+    ),
     supabase.from("deposit_transactions").select("amount_cents").eq("rental_id", id).eq("business_id", ctx.businessId),
   ]);
   if (curRes.error || !curRes.data || movesRes.error) return { error: t("Could not save the rental. Please try again.") };
@@ -209,6 +214,11 @@ export async function updateRentalAction(_prev: EditState, formData: FormData): 
       open_ended: openEnded,
       pickup_at: pickup.toISOString(),
       return_at: ret.toISOString(),
+      // BKG-03a: set while open-ended, cleared otherwise. Not sent at all when the
+      // column does not exist yet (migration not applied) and nothing was entered.
+      ...(curRes.hasColumn || expectedReturn
+        ? { expected_return_at: openEnded && expectedReturn ? expectedReturn.toISOString() : null }
+        : {}),
       daily_rate_cents: dailyRateCents,
       total_cents: totalCents,
       deposit_cents: depositCents,

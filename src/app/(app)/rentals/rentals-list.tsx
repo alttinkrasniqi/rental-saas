@@ -20,6 +20,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { RentalStatusBadge, PaymentStatusBadge } from "@/components/status-badges";
 import { formatMoney, formatDate, remainingCents, effectiveStatus } from "@/lib/format";
+import { isPastDue } from "@/lib/availability";
 import { DateField } from "@/components/date-field";
 import { markReturned } from "./actions";
 import { toast } from "sonner";
@@ -107,7 +108,7 @@ export function RentalsList({
   const closeRental = () => { setShown(false); setTimeout(() => setSelected(null), 200); };
 
   const isOverdue = (r: any) =>
-    effectiveStatus(r) === "ACTIVE" && !r.open_ended && new Date(r.return_at).getTime() < now;
+    effectiveStatus(r) === "ACTIVE" && isPastDue(r, now);
 
   const derive = (r: any) => {
     const eff = effectiveStatus(r);
