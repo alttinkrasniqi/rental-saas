@@ -14,7 +14,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | Nine nullable columns: `rentals.cancel_reason/cancelled_by/cancelled_at`; `expenses` and `traffic_fines` `.voided_at/voided_by/void_reason`. Verify: `supabase/checks/202612061200_financial_cancel_void_metadata.verify.sql` | Applied to production 2026-12-06 (log below) |
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a, PR 3.7) | Functions `has_perm(p_business uuid, p_perm text)` (the permission rule of `src/lib/authz.ts` inside the database: stable, security definer, `search_path = ''`, execute for `authenticated`/`service_role` only) and `role_default_perms(p_role text)` (built-in PDR-0008 role defaults; parity-tested against `permissions.ts`); index `business_memberships_user_id_idx` (#67). No policy uses them yet. Verify: `supabase/checks/202612081200_sec01a_has_perm.verify.sql` · Tests: `supabase/tests/database/040_has_perm.test.sql`, `src/lib/sec01a-parity.test.ts` | Applied to production 2026-12-09 (log below) |
-| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a, PR 3.12) | Tables `booking_requests` (online requests with a short hold, PDR-0007) and `blocked_phones`; columns `businesses.request_hold_hours` (default 6, CHECK 2/6/12/24) and `request_hold_cap` (default 3, CHECK 1–10); functions `create_online_request` (service role only), `approve_online_request`, `decline_online_request`, `release_hold`, `block_phone`, `unblock_phone`, helpers `my_tenant_id`, `normalize_phone`, `booking_hold_until`, `lock_vehicle_for_booking`, `booking_request_conflict`, trigger `booking_requests_tenant_guard`. Nothing in the app uses it yet (3.13). Verify: `supabase/checks/202612091300_bkg01a_booking_requests.verify.sql` · Tests: `supabase/tests/database/060_booking_requests.test.sql` · [runbook](runbooks/2026-12-09-BKG-01a-migration.md) | **Not yet applied** |
+| `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a, PR 3.12) | Tables `booking_requests` (online requests with a short hold, PDR-0007) and `blocked_phones`; columns `businesses.request_hold_hours` (default 6, CHECK 2/6/12/24) and `request_hold_cap` (default 3, CHECK 1–10); functions `create_online_request` (service role only), `approve_online_request`, `decline_online_request`, `release_hold`, `block_phone`, `unblock_phone`, helpers `my_tenant_id`, `normalize_phone`, `booking_hold_until`, `lock_vehicle_for_booking`, `booking_request_conflict`, trigger `booking_requests_tenant_guard`. Used by the app from PR 3.13/3.14 (`bkg01b-requests-server`). Verify: `supabase/checks/202612091300_bkg01a_booking_requests.verify.sql` · Tests: `supabase/tests/database/060_booking_requests.test.sql`, `061_…_qa` · [runbook](runbooks/2026-12-09-BKG-01a-migration.md) | Applied to production 2026-12-09 (log below) |
+| `supabase/migrations/202612101200_bkg02_normalize_phone.sql` (BKG-02, PR 3.13/3.14) | `create or replace function normalize_phone` only — the phone rule of `src/lib/phone.ts` (fixes #94: national numbers without their 0 → +383, Albanian `06x` mobiles → +355). No table, policy or grant change. Verify: `supabase/checks/202612101200_bkg02_normalize_phone.verify.sql` (6 rows) · Tests: `supabase/tests/database/062_normalize_phone.test.sql` + `src/lib/phone.test.ts` (same fixture `src/lib/phone.fixtures.json`) · [runbook](runbooks/2026-12-10-BKG-02-normalize-phone.md) | **Not yet applied** — must be applied **before** the app PR merges |
 | `supabase/checks/fingerprint.sql` + `expected/2026-12-09b/F1–F7.csv` (F1–F6 re-captured 2026-12-09 after VEH-00b + BKG-01a; F7 unchanged since 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
 | `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
 | `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
@@ -145,9 +146,24 @@ applied and the new `expected/<date>/` is committed with `EXPECTED_DIR` moved.
 - **Policies without per-row `has_perm`:** `business_id = (select my_tenant_id()) and (select
   has_perm(my_tenant_id(), 'x'))`. `my_tenant_id()` = has_perm's tenant rule (one membership, or the
   `owner_id` fallback; two memberships → null). SEC-01b can reuse this pattern.
-- **Phone key** `normalize_phone()`: `+<digits>`; `00` → `+`; a single leading `0` → `+383`; a trunk
-  `0` after 383/355 is dropped only before a non-zero digit (idempotent). `src/lib/phone.ts` (3.14)
-  must give identical results (add a parity test like SEC-01a's).
+- **Phone key** `normalize_phone()` (rule replaced by BKG-02, `202612101200`): `+<digits>`; `+…` kept;
+  `00` → `+`; a single leading `0`: 10 digits starting `06` → `+355` (Albanian mobile), otherwise
+  `+383`; no `+`/`00`/`0`: exactly 8 digits → `+383` (Kosovo number without its 0, #94), 9 digits
+  starting `6` → `+355`, otherwise international as typed; a trunk `0` after 383/355 is dropped only
+  before a non-zero digit; result 8–15 digits (idempotent). Spaces around are trimmed, tabs are not.
+  `src/lib/phone.ts` gives identical results — parity: `src/lib/phone.fixtures.json` read by
+  `phone.test.ts` and embedded in pgTAP `062` (vitest fails if the copy drifts). Known limit:
+  Albanian **landlines** typed locally (`04…`) read as Kosovo; such customers type `+355`.
+- **App side (PR 3.13/3.14, `bkg01b-requests-server`):** the public site calls
+  `create_online_request` with the service key (business from the slug, PRC-00 quote unchanged,
+  pickup 09:00 / return 18:00 on the Tirane clock, `p_client_ip_hash` = HMAC-SHA256 of the IP) and
+  never creates rentals/clients or counts the code. The public page shows live holds (car + dates
+  only). Back office: `approveOnlineRequest` / `declineOnlineRequest` / `releaseRequestHold`
+  (`requests.decide`), `blockRequestPhone` / `unblockPhone` (`manager`), all through the functions
+  above; office `createRental` warns on a live hold and then calls `decline_online_request(…, true)`
+  in a separate call (separate transaction: no lock cycle with approval). Hold settings
+  (`updateRequestHoldSettings`, owner/manager) write the two `businesses` columns with the master
+  key scoped to the caller's business, because `businesses` UPDATE RLS is owner-only (#61).
 - **Promo codes** are counted in `approve_online_request` (atomic `used_count + 1`; #87 and the race
   #20 for this path); if the code ran out meanwhile, the quoted price is honoured and
   `promo_over_limit: true` is returned.
@@ -233,6 +249,7 @@ the file's header. Apply guide for the first batch:
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a) | 2026-12-09 | founder (SQL editor) | founder reported apply and verification (5 rows, all present, anon_exec false) successful; F3 rows=55, F5 rows=23, F6 rows=35 — exactly the 5 new objects added ([runbook](runbooks/2026-12-08-SEC-01a-migration.md)) |
 | `supabase/migrations/202612091200_veh00b_rental_functions.sql` (VEH-00b) | 2026-12-09 | founder (SQL editor), one sitting with BKG-01a, before the app PR merged | founder reported apply and verification (3 rows as expected) successful; see the BKG-01a row for the combined re-capture |
 | `supabase/migrations/202612091300_bkg01a_booking_requests.sql` (BKG-01a) | 2026-12-09 | founder (SQL editor), after VEH-00b | founder reported apply and verification (13 rows, all ok) successful; F1–F6 re-captured once: F1 329, F2 98, F3 62, F4 51, F5 39, F6 52 — exactly the 112 new rows, nothing else changed (`expected/2026-12-09b`) |
+| `supabase/migrations/202612101200_bkg02_normalize_phone.sql` (BKG-02) | — **not yet applied** (apply before the `bkg01b-requests-server` PR merges) | founder (SQL editor) | expected: verify 6 rows all ok; re-capture **F5 only** — same row count, exactly one row (`normalize_phone`) changes (measured locally, PGlite, with/without the file) |
 
 ## Live-database verification checklist (for the founder, read-only)
 
