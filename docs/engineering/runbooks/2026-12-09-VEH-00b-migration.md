@@ -8,6 +8,8 @@ app makes sure each person only does what their role allows, and one company nev
 You will paste **one file** into Supabase and then run **one check that only reads**.
 Nothing here changes any customer, car, rental, payment or team member.
 
+> **This sitting is combined with BKG-01a.** Follow the one guide [2026-12-09-VEH-00b-BKG-01a-sitting.md](2026-12-09-VEH-00b-BKG-01a-sitting.md) (this file first, then BKG-01a, fingerprint once at the end). This page keeps the details and the way back for VEH-00b.
+
 ---
 
 ## What it does, in plain words

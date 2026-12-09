@@ -579,8 +579,9 @@ select is((select count(*)::int from public.booking_requests where business_id =
 -- S11. The per-car lock (D3-6)
 -- =============================================================================
 select ok(pg_get_functiondef('public.create_online_request(uuid,uuid,text,text,text,timestamptz,timestamptz,jsonb,text,text)'::regprocedure) like '%public.lock_vehicle_for_booking(p_vehicle_id)%'
-          and pg_get_functiondef('public.approve_online_request(uuid,integer,text)'::regprocedure) like '%public.lock_vehicle_for_booking(v_req.vehicle_id)%',
-  'S11 create and approve both take the same per-car lock');
+          and pg_get_functiondef('public.approve_online_request(uuid,integer,text)'::regprocedure) like '%public.lock_vehicle_for_booking(v_vehicle)%'
+          and pg_get_functiondef('public.approve_online_request(uuid,integer,text)'::regprocedure) ~ 'lock_vehicle_for_booking\(v_vehicle\);.*for update',
+  'S11 create and approve both take the same per-car lock (approve: car lock BEFORE the row lock, QA R-1)');
 select ok(exists (select 1 from pg_locks l
                    where l.locktype = 'advisory' and coalesce(l.pid, pg_backend_pid()) = pg_backend_pid() /* PGlite: no pid */ and l.objsubid = 1 and l.granted
                      and ((l.classid::bigint << 32) | l.objid::bigint)

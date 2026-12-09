@@ -119,6 +119,12 @@ F4 +2, F5 +13 (12 functions + 1 trigger), F6 +14 (12 functions + 2 tables); F7 u
 PGlite rebuild with/without the file, 2026-12-09, applied twice). Counts are relative: if VEH-00b
 (`202612091200`) is applied in the same sitting, its rows add on top. `EXPECTED_DIR` stays at
 `2026-12-09` until the founder applies and re-captures F1–F6.
+**One sitting, one PR (decision 2026-12-09):** VEH-00b and BKG-01a ship together on
+`veh00b-rental-functions`; the founder applies VEH-00b then BKG-01a and re-captures F1–F6 once
+([combined guide](runbooks/2026-12-09-VEH-00b-BKG-01a-sitting.md)). Combined: **+112 rows** —
+F1 +41 (288→329), F2 +29 (69→98), F3 +7 (55→62), F4 +2 (49→51), F5 +16 (23→39), F6 +17 (35→52), F7
+unchanged (local PGlite rebuild with both files, 2026-12-09). The PR merges only after both are
+applied and the new `expected/<date>/` is committed with `EXPECTED_DIR` moved.
 
 ### Online requests in the database (BKG-01a, PDR-0007)
 - **One lock per car** (D3-6): `public.lock_vehicle_for_booking(vehicle_id)` =
@@ -126,7 +132,12 @@ PGlite rebuild with/without the file, 2026-12-09, applied twice). Counts are rel
   `create_online_request` and `approve_online_request`; **any later database function that creates a
   rental (VEH-00b, 3.11) must take the same one.** `create_online_request` (and `block_phone`) first
   take a per-business lock (`'menaxhorentin:booking-requests:business:' || id`) so the per-phone limit
-  and the business cap are exact; order is always business → car (no deadlock).
+  and the business cap are exact.
+- **Global lock order (every database function, now and later): business lock → car lock → row
+  locks** (`select … for update` / updates). Never the other way round, so no two functions can deadlock.
+  `approve_online_request` therefore reads the request's car without a lock, takes the car lock, then
+  locks the request row and checks its car is unchanged (QA R-1). `decline_online_request` /
+  `release_hold` lock rows only; `block_phone` takes the business lock, then updates rows.
 - **Availability rule** (`booking_request_conflict`): open rentals (ACTIVE/RESERVED; open-ended =
   from pickup to infinity, ADR-0005), maintenance blocks on Europe/Tirane local days (inclusive),
   other **live** holds (`status = 'pending' and hold_until > now()`). `[)` ranges: back-to-back allowed.

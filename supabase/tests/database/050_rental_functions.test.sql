@@ -283,7 +283,11 @@ select is((select string_agg(format('%s:%s:%s:%s', p.proname, p.prosecdef::text,
 -- R5 nothing else changed. 2
 -- =============================================================================
 set local search_path = "$user", public, extensions;
-select is((select count(*)::int from pg_policies where schemaname = 'public'), 44, 'R5 public still has 44 policies');
+-- BKG-01a (202612091300) adds two NEW tables with their own SELECT policies (booking_requests,
+-- blocked_phones; tested in 060/061): left out, so this still means "no existing policy changed".
+select is((select count(*)::int from pg_policies where schemaname = 'public'
+              and tablename not in ('booking_requests', 'blocked_phones')),
+  44, 'R5 public still has 44 policies (outside the BKG-01a tables)');
 select is((select count(*)::int from pg_policies
             where coalesce(qual, '') ~ '(record_handover|record_return|use_promo_code)'
                or coalesce(with_check, '') ~ '(record_handover|record_return|use_promo_code)'),

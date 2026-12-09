@@ -44,6 +44,10 @@
 --     create_online_request also takes a per-business lock FIRST (business, then
 --     car — never the other way round), so the per-phone limit and the
 --     business-wide cap are exact even for two different cars at once.
+--     GLOBAL LOCK ORDER (no deadlocks): business lock -> car lock -> row locks.
+--     approve_online_request reads the request's car unlocked, takes the car
+--     lock, THEN locks the request row (and re-checks the car is unchanged).
+--     decline/release_hold lock only rows; block_phone: business -> rows.
 --   * Availability (create and approve): open rentals (ACTIVE/RESERVED;
 --     an open-ended one blocks from pickup until returned, ADR-0005), maintenance
 --     blocks on Europe/Tirane local days (inclusive), other LIVE holds
@@ -623,6 +627,7 @@ declare
   v_uid       uuid := auth.uid();
   v_biz       uuid := public.my_tenant_id();
   v_req       public.booking_requests;
+  v_vehicle   uuid;
   v_veh       record;
   v_conflict  text;
   v_today     date := (now() at time zone 'Europe/Tirane')::date;
@@ -647,12 +652,25 @@ begin
     return jsonb_build_object('ok', false, 'code', 'not_found');
   end if;
 
-  -- Row lock first: a second approver waits here, then sees "already handled".
+  -- LOCK ORDER (global, every function): business -> car -> rows. So the car
+  -- lock comes BEFORE the request's row lock: read the request's car without a
+  -- lock, take the car lock, then lock the row and check its car is unchanged.
+  -- A second approver waits on the car lock, then sees "already handled".
+  select q.vehicle_id into v_vehicle from public.booking_requests q
+   where q.id = p_request_id and q.business_id = v_biz;
+  if not found then
+    return jsonb_build_object('ok', false, 'code', 'not_found');
+  end if;
+  perform public.lock_vehicle_for_booking(v_vehicle);
+
   select * into v_req from public.booking_requests q
    where q.id = p_request_id and q.business_id = v_biz
    for update;
   if not found then
     return jsonb_build_object('ok', false, 'code', 'not_found');
+  end if;
+  if v_req.vehicle_id is distinct from v_vehicle then
+    return jsonb_build_object('ok', false, 'code', 'changed_retry');
   end if;
   if v_req.status not in ('pending', 'expired') then
     return jsonb_build_object('ok', false, 'code', 'already_handled', 'status', v_req.status);
@@ -674,9 +692,7 @@ begin
     v_override := true;
   end if;
 
-  perform public.lock_vehicle_for_booking(v_req.vehicle_id);
-
-  -- Re-check everything under the lock.
+  -- Re-check everything under the car lock.
   select v.business_id, v.archived, v.status into v_veh
     from public.vehicles v where v.id = v_req.vehicle_id;
   if not found or v_veh.business_id is distinct from v_biz or v_veh.archived then

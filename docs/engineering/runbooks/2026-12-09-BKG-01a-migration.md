@@ -11,6 +11,8 @@ Nothing here changes any customer, car, rental, payment or team member, and **no
 your customers or your team today**: the website and the Requests screen keep working exactly as
 now. They switch to the new way in the next step (PR 3.13), after this is applied.
 
+> **This sitting is combined with VEH-00b.** Follow the one guide [2026-12-09-VEH-00b-BKG-01a-sitting.md](2026-12-09-VEH-00b-BKG-01a-sitting.md) (VEH-00b first, then this file, fingerprint once at the end). This page keeps the details and the way back for BKG-01a.
+
 ---
 
 ## What it does, in plain words
@@ -44,7 +46,7 @@ comes with the next steps.
 - **Tested** on a local test database: applied twice; 163 new automatic checks plus 50 more written by QA (dates, night rule
   and both clock changes, holds, back-to-back bookings, phone and business limits, blocked numbers,
   approvals, declines, walk-ins, roles, one company never seeing another's requests) all passed;
-  the existing 1,774 database checks still pass. The test run on GitHub (CI) is the final gate:
+  the existing 1,841 database checks (incl. VEH-00b's 67) still pass. The test run on GitHub (CI) is the final gate:
   **don't apply before we tell you that run is green.**
 
 ## ORDER
@@ -64,7 +66,7 @@ how the counts add up). The two files don't depend on each other.
 1. Log in to **supabase.com** and open the MenaxhoRentin project.
 2. Left menu → **SQL Editor** → **New query** (the "+" button).
 3. Open the file on GitHub:
-   https://github.com/alttinkrasniqi/rental-saas/blob/bkg01a-booking-requests/supabase/migrations/202612091300_bkg01a_booking_requests.sql
+   https://github.com/alttinkrasniqi/rental-saas/blob/veh00b-rental-functions/supabase/migrations/202612091300_bkg01a_booking_requests.sql
    and click the **Copy raw file** button (two-squares icon, top right of the file). Paste into the
    empty query box (Ctrl+V). (After the PR is merged, the same file is also in your project folder
    under `supabase\migrations\`.)
@@ -79,7 +81,7 @@ Copy the error text (it contains no customer data) and send it to us.
 ## Step 2: check it (reads only)
 
 New query, paste the whole content of
-https://github.com/alttinkrasniqi/rental-saas/blob/bkg01a-booking-requests/supabase/checks/202612091300_bkg01a_booking_requests.verify.sql
+https://github.com/alttinkrasniqi/rental-saas/blob/veh00b-rental-functions/supabase/checks/202612091300_bkg01a_booking_requests.verify.sql
 (same "Copy raw file" button) and Run. It only reads: the database's description of itself, two
 counts and two small calculations.
 
