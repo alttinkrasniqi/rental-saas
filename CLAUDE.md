@@ -72,7 +72,8 @@ Discovery → Product requirements → Design → Technical planning → **Found
 work only)** → Implementation → Independent QA → **Release go-ahead** — sized to the task
 (XS/S/M/L). Anything touching security, money, availability, pricing, deletion, export or the
 database structure is at least **M**. Significant UI changes need a mockup or interactive
-prototype before implementation. **No implementation of founder-level work before the founder's
+prototype before implementation. **Usage budget:** one agent at a time, Sonnet for specialists, QA
+sized by risk — see workflow.md → *Usage budget*. **No implementation of founder-level work before the founder's
 go-ahead**, given on a plain-language brief.
 
 ## 5. Non-negotiable rules (all agents)

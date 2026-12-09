@@ -69,11 +69,27 @@ What changed · how to test (data, steps) · migrations to apply · known limits
 
 ### QA report — see `docs/engineering/testing-strategy.md`.
 
+## Usage budget (founder instruction, 2026-12-09)
+
+A single task used ~80% of the founder's 5-hour Claude limit. Cost comes from **agent tokens**
+(each agent re-reads docs and code), not from the automated test count — `npm test` runs 1,600+
+tests in ~10 s for free. Rules:
+
+| Rule | Detail |
+|---|---|
+| Models | Main session (orchestrator) Opus; `technical-lead` Opus; `backend-engineer`, `frontend-engineer`, `qa-engineer`, PM, designer **Sonnet**; supporting agents Haiku (set in `.claude/agents/*.md`) |
+| Fewer agents | XS/S: the orchestrator does it directly, no agents. M: **one** implementer agent (backend + frontend together unless the change is large), then QA. Tech Lead/PM/Designer only when the plan or UI genuinely needs them. |
+| QA by risk tier | **XS/S**: no QA agent — CI (tests, guards, pgTAP, fingerprint) plus the orchestrator's diff read. **M**: one QA agent, *lean* brief (below). **L, or money/security/database changes that the founder applies**: full QA. |
+| Lean QA brief | Read only the diff, the acceptance criteria and the risks named in the brief — not the whole doc set. Run `npm test` and the guard scripts **once**. Add at most ~5 tests, only for the highest-risk gaps. No timezone sweeps, mutation runs or PGlite harness (CI runs pgTAP). Report ≤ 1 page: verdict, defects, what to check by eye. |
+| Short briefs and replies | Briefs name the files, the goal and "done". Agents reply in ≤ 15 lines; detail goes in the commit or report, not chat. |
+| No repeat checks | What CI checks (tests, guards, fingerprint, pgTAP) is not re-run by hand by several agents. |
+
 ## Orchestrator rules
 
 1. Read `CLAUDE.md` and the docs relevant to the task first; pass the relevant doc paths to agents.
 2. Route by ownership (see `governance.md`); give each agent a self-contained brief.
-3. Run reviews in parallel when independent; implementation of the same files never in parallel.
+3. **One agent at a time** by default (at most two, only when truly independent); implementation of
+   the same files never in parallel. See *Usage budget* below.
 4. Agents must disagree openly. The responsible owner decides; the orchestrator records the
    disagreement and escalates only if it touches a founder-level decision — with a recommendation.
 5. Never send the founder a technical approval list. Translate every founder-facing message into
