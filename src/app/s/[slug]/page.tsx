@@ -24,7 +24,8 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
   if (!biz?.id) notFound();
 
   const today = localDay(new Date());
-  const [{ data: v }, { data: r }, { data: st }, { data: pr }, { data: mb }] = await Promise.all([
+  const nowIso = new Date().toISOString();
+  const [{ data: v }, { data: r }, { data: st }, { data: pr }, { data: mb }, { data: holds }] = await Promise.all([
     admin
       .from("vehicles")
       .select(
@@ -54,6 +55,16 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
       .select("vehicle_id, start_date, end_date")
       .eq("business_id", biz.id)
       .gte("end_date", today),
+    // BKG-01b (PDR-0007 AC2): LIVE holds of online requests (pending and
+    // hold_until > now) show the car as taken for those dates. Only the car and
+    // the dates are read — never the customer's name, phone or the request id.
+    // An expired hold is simply not returned (no job needed, AC3).
+    admin
+      .from("booking_requests")
+      .select("vehicle_id, pickup_at, return_at")
+      .eq("business_id", biz.id)
+      .eq("status", "pending")
+      .gt("hold_until", nowIso),
   ]);
 
   // NOTE: plate is intentionally NOT selected — it must not reach the public page.
@@ -80,6 +91,11 @@ export default async function PublicBookingPage(props: { params: Promise<{ slug:
         pickup_at: `${b.start_date}T00:00:00`,
         return_at: `${addDays(String(b.end_date), 1)}T00:00:00`,
       })),
+    ...(holds ?? []).filter((b: any) => shownCarIds.has(String(b.vehicle_id))).map((b: any) => ({
+      vehicle_id: b.vehicle_id,
+      pickup_at: b.pickup_at,
+      return_at: b.return_at,
+    })),
   ];
   const settings = mergeSettings(st?.data ?? {});
   // #89: only rules that can still apply (not ended) to a car shown here or to all cars,

@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 
 const BIZ = "11111111-1111-4111-8111-111111111111";
@@ -196,6 +196,15 @@ beforeEach(() => {
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // BKG-01b: public requests check "tomorrow … 12 months" on local days and hash the IP.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+  vi.stubEnv("REQUEST_IP_HASH_SECRET", "test-only-not-a-secret-".padEnd(40, "x"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 const createForm = (over: Record<string, string> = {}) =>
@@ -329,10 +338,12 @@ describe("maintenance is checked on every booking path (#41, Europe/Tirane days)
     block("2027-02-02", "2027-02-02");
     const clientsBefore = db.tables.clients.length;
     const res = await site.createOnlineReservation({}, publicForm());
-    expect(res.ok).toBeUndefined();
+    expect(res.ok).not.toBe(true);
+    expect(res.code).toBe("car_maintenance"); // BKG-01b: checked inside create_online_request
     expect(res.errorKey).toBe("carNotAvailableDates");
     expect(db.tables.rentals).toHaveLength(2);
     expect(db.tables.clients).toHaveLength(clientsBefore);
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
   });
 
   it("public request: the days picked by the customer are used (block on the return day refuses)", async () => {

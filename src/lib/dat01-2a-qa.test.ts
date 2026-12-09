@@ -153,7 +153,9 @@ describe("QA DAT-01 2a — no leftovers of the removed actions", () => {
       "src/app/(app)/rentals/actions.ts",
       "src/app/(app)/calendar/page.tsx",
       "src/app/s/[slug]/page.tsx",
-      "src/app/s/[slug]/actions.ts",
+      // BKG-01b: the public action no longer reads rentals — create_online_request
+      // checks open rentals (status in ACTIVE/RESERVED) inside the database
+      // (booking_request_conflict, pgTAP 060 S4).
     ]) {
       expect(readFileSync(join(REPO, f), "utf8"), f).toMatch(open);
     }

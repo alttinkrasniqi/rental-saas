@@ -64,6 +64,7 @@ describe("EXPORT_TABLES", () => {
       "businesses", "site_settings", "vehicles", "clients", "rentals", "payments", "deposit_transactions",
       "expenses", "traffic_fines", "rental_extras", "price_rules", "promo_codes", "maintenance_blocks",
       "rental_conditions", "leads", "reviews", "email_log", "audit_log", "business_memberships", "role_permissions",
+      "booking_requests", "blocked_phones",
     ]);
     for (const x of EXPORT_EXCLUDED) expect(names).not.toContain(x);
   });
@@ -73,7 +74,7 @@ describe("EXPORT_TABLES", () => {
   });
 
   it("every table, scope column, order column and explicit column exists in the live-schema snapshot", () => {
-    const csv = readFileSync("supabase/checks/expected/2026-12-05/F1.csv", "utf8");
+    const csv = readFileSync("supabase/checks/expected/2026-12-09b/F1.csv", "utf8");
     const cols = new Map<string, Set<string>>();
     for (const line of csv.split(/\r?\n/).slice(1)) {
       const [table, , item, kind] = line.split(",");
@@ -94,6 +95,19 @@ describe("EXPORT_TABLES", () => {
     const m = exportTable("business_memberships")!;
     expect(m.columns).not.toBe("*");
     expect(m.columns).not.toMatch(/token|password|secret|hash|totp/i);
+  });
+
+  it("booking requests export leaves out the IP hash; every other live column is exported", () => {
+    const b = exportTable("booking_requests")!;
+    const cols = b.columns.split(",");
+    expect(cols).not.toContain("client_ip_hash");
+    const csv = readFileSync("supabase/checks/expected/2026-12-09b/F1.csv", "utf8");
+    const live = csv
+      .split(/\r?\n/)
+      .map((l) => l.split(","))
+      .filter((p) => p[0] === "booking_requests" && p[3] === "column")
+      .map((p) => p[2]);
+    expect([...cols].sort()).toEqual(live.filter((c) => c !== "client_ip_hash").sort());
   });
 
   it("exportTable is a whitelist", () => {

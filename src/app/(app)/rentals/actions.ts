@@ -26,8 +26,23 @@ import { loadRentalPricing, priceAddOns } from "@/lib/rental-price.server";
 import { recordReturn, toastFor, claimPromoUse } from "@/lib/rental-functions";
 import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
+import { liveHoldsOverlapping, type LiveHold } from "@/lib/booking-requests.server";
+import { holdWhen } from "@/lib/booking-requests";
 
-export type RentalFormState = { error?: string };
+export type RentalFormState = {
+  error?: string;
+  /**
+   * BKG-01b: set when an online request holds this car for these dates. Show the
+   * warning (`error`) and offer "Continue" — resubmit the same form with
+   * walk_in_confirmed=1; the request is then declined as "walk-in".
+   */
+  holdConflict?: { count: number; holdUntil: string; requestIds: string[] };
+};
+
+// BKG-01b (PDR-0007 §2) i18n keys.
+const WALK_IN_WARNING_MSG =
+  "There is an online request for these dates, held until {time} — if you continue, the request is declined.";
+const WALK_IN_DECLINE_REASON = "Vetura u rezervua në zyrë (klient në vend).";
 
 // i18n keys (src/lib/i18n/dict.ts). Messages are translated here on the server
 // because the forms render `state.error` as-is.
@@ -159,6 +174,28 @@ export async function createRental(
     return { error: (await getT())(MAINTENANCE_MSG) };
   }
 
+  // BKG-01b (PDR-0007 §2, "soft for the office"): a LIVE hold of an online
+  // request on these dates does not block the office, but the person is warned
+  // first. The form resubmits with walk_in_confirmed=1; after the rental is
+  // saved those requests are declined as "walk-in" (below). Checked before the
+  // discount code is used or a client is created, so a warning leaves nothing
+  // behind. Fails closed on a read error (same as the maintenance check).
+  let walkInHolds: LiveHold[] = [];
+  try {
+    walkInHolds = await liveHoldsOverlapping(supabase, business.id, vehicleId, pickup.toISOString(), openEnded ? null : ret.toISOString());
+  } catch {
+    console.error("[rentals] online-hold check failed");
+    return { error: (await getT())("Could not check online requests for this car. Please try again.") };
+  }
+  if (walkInHolds.length > 0 && String(formData.get("walk_in_confirmed") ?? "") !== "1") {
+    const last = walkInHolds.reduce((a, b) => (a.holdUntil > b.holdUntil ? a : b));
+    const time = holdWhen(last.holdUntil, new Date(), "sq");
+    return {
+      error: (await getT())(WALK_IN_WARNING_MSG, { time }),
+      holdConflict: { count: walkInHolds.length, holdUntil: last.holdUntil, requestIds: walkInHolds.map((h) => h.id) },
+    };
+  }
+
   // SEC-02 E2 (plan §4.3 D-8, PRD AC12): the server works out the standard
   // price itself (car prices + price rule on the pickup day + week/month
   // prices — rental-price.ts). A different typed price is saved only for a
@@ -288,6 +325,27 @@ export async function createRental(
     return { error: (await getT())("Could not create the rental.") };
   }
 
+  // BKG-01b (PDR-0007 §2): the walk-in won — decline the online requests whose
+  // live hold overlapped, as "walk-in", in their own database calls (separate
+  // transactions: no lock cycle with approval, QA BKG-01a R-1). The function
+  // checks `rentals` + that an open rental now overlaps; the actor is recorded.
+  // A failure here never undoes the rental (it is logged; the hold ends by itself).
+  let walkInDeclined = 0;
+  for (const h of walkInHolds) {
+    try {
+      const { data: d, error: dErr } = await supabase.rpc("decline_online_request", {
+        p_request_id: h.id,
+        p_reason: WALK_IN_DECLINE_REASON,
+        p_walk_in: true,
+      });
+      if (!dErr && (d as any)?.ok === true) walkInDeclined++;
+      else console.error("[rentals] walk-in decline failed:", dErr?.code ?? String((d as any)?.code ?? "no answer"));
+    } catch {
+      console.error("[rentals] walk-in decline failed: exception");
+    }
+  }
+  if (walkInHolds.length > 0) revalidatePath("/requests");
+
   await logPriceDecision(ctx, inserted.id, "create", priced, { dailyCents: std.dailyCents, totalCents: openEnded ? 0 : std.totalCents }, { dailyCents: typedRate, totalCents: typedTotal });
 
   let paymentSaved = true;
@@ -349,7 +407,7 @@ export async function createRental(
   revalidatePath("/calendar");
   revalidatePath("/dashboard");
   // Honest: the rental exists, but the upfront payment did not save.
-  redirect(`/rentals/${inserted.id}?toast=${paymentSaved ? "created" : "payment_failed"}`);
+  redirect(`/rentals/${inserted.id}?toast=${paymentSaved ? "created" : "payment_failed"}${walkInDeclined > 0 ? `&walkin=${walkInDeclined}` : ""}`);
 }
 
 // ---- SEC-02 phase D: money actions -----------------------------------------

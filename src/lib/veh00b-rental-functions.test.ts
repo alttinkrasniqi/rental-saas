@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 import { claimPromoUse, outcomeFor, recordHandover, recordReturn, toastFor } from "./rental-functions";
 
@@ -387,34 +387,48 @@ describe("createRental → use_promo_code (#20)", () => {
   });
 });
 
-describe("public request → use_promo_code with the service key (#20, #87 unchanged)", () => {
-  it("code counted once through the function, discount on the request", async () => {
+// BKG-01b (#87 closed for this path): the public site no longer counts the code.
+// It only PRICES it into the quote; approve_online_request counts it atomically
+// when the owner approves (pgTAP 060 S9 / 061 Q5).
+describe("public request → the code is priced, NOT counted (#87: counted on approval)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+    vi.stubEnv("REQUEST_IP_HASH_SECRET", "test-only-not-a-secret-".padEnd(40, "x"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("discount on the request's quote; use_promo_code never called; counter unchanged; no rental", async () => {
     const res = await site.createOnlineReservation({}, publicForm());
     expect(res.ok).toBe(true);
-    expect(rpcOpts.calls).toEqual([{ fn: "use_promo_code", args: { p_business: BIZ, p_promo: PROMO } }]);
-    expect(promo().used_count).toBe(1);
+    expect(rpcOpts.calls!.map((c) => c.fn)).toEqual(["create_online_request"]);
+    expect(promo().used_count).toBe(0);
     expect(writesTo("promo_codes")).toEqual([]);
-    expect(newRental()).toMatchObject({ total_cents: 10800, discount_cents: 1200, promo_code: "TEN", approved: false });
+    expect(newRental()).toBeUndefined();
+    const q = db.tables.booking_requests.at(-1)!;
+    expect(q).toMatchObject({ quoted_total_cents: 10800 });
+    expect(q.quote).toMatchObject({ discount_cents: 1200, promo_code: "TEN" });
   });
 
-  it("used up meanwhile: the request is saved at the price without the code", async () => {
-    // The quote sees 0 of 1; another request takes it just before ours is counted.
+  it("code used up (max reached) when the request is priced: no discount, counter untouched", async () => {
     promo().max_uses = 1;
-    rpcOpts.beforeCall = (fn, tables) => {
-      if (fn === "use_promo_code") tables.promo_codes.find((p) => p.id === PROMO)!.used_count = 1;
-    };
+    promo().used_count = 1;
     const res = await site.createOnlineReservation({}, publicForm());
     expect(res.ok).toBe(true);
-    expect(promo().used_count).toBe(1); // never 2
-    expect(newRental()).toMatchObject({ total_cents: 12000, discount_cents: 0, promo_code: null });
+    expect(promo().used_count).toBe(1);
+    expect(db.tables.booking_requests.at(-1)!.quote).toMatchObject({ discount_cents: 0, promo_code: null });
   });
 
-  it("the function fails: nothing saved, the visitor gets a plain message", async () => {
-    rpcOpts.failWith = { use_promo_code: "42501" };
+  it("create_online_request fails (e.g. not applied, PGRST202): nothing saved, plain message, fails closed", async () => {
+    rpcOpts.failWith = { create_online_request: "PGRST202" };
     const clients = db.tables.clients.length;
     const res = await site.createOnlineReservation({}, publicForm());
-    expect(res).toEqual({ error: "Couldn't create the reservation. Please try again." });
+    expect(res).toMatchObject({ ok: false, code: "failed", error: "Kërkesa nuk u dërgua. Provoni përsëri ose na kontaktoni." });
     expect(newRental()).toBeUndefined();
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
     expect(db.tables.clients.length).toBe(clients);
   });
 });

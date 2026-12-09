@@ -1374,4 +1374,34 @@ export const SQ: Record<string, string> = {
   "Write a short reason for voiding (up to 500 characters). Nothing was changed.":
     "Shkruaj shkurt arsyen e anulimit (deri në 500 shkronja). Nuk u ndryshua asgjë.",
   "This was already voided. Nothing was changed.": "Kjo është anuluar tashmë. Nuk u ndryshua asgjë.",
+  // BKG-01b / BKG-02 — online requests with a short hold (PDR-0007)
+  "Request approved. The booking is confirmed.": "Kërkesa u pranua. Rezervimi është i konfirmuar.",
+  "Request declined. Nothing was deleted.": "Kërkesa u refuzua. Nuk u fshi asgjë.",
+  "Hold released. The car is free on the website again; the request stays in the list.":
+    "Mbajtja u lirua. Vetura është sërish e lirë në faqe; kërkesa mbetet në listë.",
+  "Number blocked. Its requests are refused and its holds have ended.":
+    "Numri u bllokua. Kërkesat e tij refuzohen dhe mbajtjet e tij përfunduan.",
+  "This number is already blocked.": "Ky numër është i bllokuar tashmë.",
+  "Number unblocked.": "Numri u zhbllokua.",
+  "This request was already handled by a colleague.": "Kjo kërkesë është trajtuar tashmë nga një koleg.",
+  "The request changed meanwhile. Reload the page and try again.":
+    "Kërkesa ndryshoi ndërkohë. Rifresko faqen dhe provo përsëri.",
+  "This car is archived or no longer available.": "Kjo veturë është arkivuar ose nuk është më në dispozicion.",
+  "This car is marked as in service or unavailable. Change its status first.":
+    "Kjo veturë është shënuar në servis ose jo në dispozicion. Ndrysho fillimisht statusin e saj.",
+  "The pickup date has passed. Decline the request or create a new booking.":
+    "Data e marrjes ka kaluar. Refuzoje kërkesën ose krijo një rezervim të ri.",
+  "This car is no longer free for these dates.": "Kjo veturë nuk është më e lirë për këto data.",
+  "Another customer's online request holds this car for these dates.":
+    "Kërkesa online e një klienti tjetër e mban këtë veturë për këto data.",
+  "This request has no active hold.": "Kjo kërkesë nuk ka mbajtje aktive.",
+  "This phone number doesn't look right.": "Ky numër telefoni nuk duket i saktë.",
+  "Check the values and try again.": "Kontrollo vlerat dhe provo përsëri.",
+  "No office booking overlaps this request.": "Asnjë rezervim në zyrë nuk mbivendoset me këtë kërkesë.",
+  "There is an online request for these dates, held until {time} — if you continue, the request is declined.":
+    "Ka një kërkesë online për këto data, mbahet deri {time} — nëse vazhdon, kërkesa refuzohet.",
+  "Could not check online requests for this car. Please try again.":
+    "Nuk arritëm të kontrollojmë kërkesat online për këtë veturë. Provo përsëri.",
+  "Online requests (CSV)": "Kërkesat online (CSV)",
+  "Blocked numbers (CSV)": "Numrat e bllokuar (CSV)",
 };

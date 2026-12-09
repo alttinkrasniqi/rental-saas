@@ -10,6 +10,7 @@
 //                    the rental's own car (same business) km only ever goes up
 //   use_promo_code   code of p_business; true while used_count < max_uses (or no limit)
 import { extrasSum } from "../extras";
+import { fakeBookingRpc, isBookingFn, type FakeBookingOptions } from "./fake-booking-rpc";
 import { rentalDays } from "../format";
 
 type Row = Record<string, any>;
@@ -24,6 +25,8 @@ export type FakeRpcOptions = {
   calls?: { fn: string; args: Record<string, unknown> }[];
   /** Runs just before the function's own logic (e.g. a concurrent booking taking the last use). */
   beforeCall?: (fn: string, tables: Record<string, Row[]>) => void;
+  /** BKG-01b: options for the booking-request functions (test-support/fake-booking-rpc.ts). */
+  booking?: FakeBookingOptions;
 };
 
 const err = (code: string, message: string): RpcResult => ({ data: null, error: { code, message } });
@@ -35,6 +38,8 @@ export function fakeRentalRpc(getTables: () => Record<string, Row[]>, opts: Fake
     if (forced) return err(forced, `forced ${forced}`);
     const tables = getTables();
     opts.beforeCall?.(fn, tables);
+    // BKG-01b: booking-request functions go to their own fake (same tables).
+    if (isBookingFn(fn)) return fakeBookingRpc(getTables, { ...(opts.booking ?? {}), calls: undefined, failWith: undefined })(fn, args);
     const rentals = (tables.rentals ??= []);
     const nowIso = new Date().toISOString();
     const write = (table: string, row: Row, patch: Row) => {

@@ -5,7 +5,7 @@
 // than the price, a used-up code, a foreign price rule aimed at this business's car,
 // what the public action returns, what the public page sends to the browser, and one
 // pinned P3 (rule tie-break depends on row order).
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 
 const BIZ = "11111111-1111-4111-8111-111111111111";
@@ -185,6 +185,15 @@ beforeEach(() => {
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // BKG-01b: public requests check "tomorrow … 12 months" on local days and hash the IP.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+  vi.stubEnv("REQUEST_IP_HASH_SECRET", "test-only-not-a-secret-".padEnd(40, "x"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 type Case = { name: string; car: string; from: string; to: string; promo?: string; extras?: unknown[] };
@@ -212,7 +221,16 @@ const online = async (c: Case, over: Record<string, string> = {}) => {
   const r = await site.createOnlineReservation({}, publicForm(c, over));
   expect(r.error).toBeUndefined();
   expect(r.ok).toBe(true);
-  return db.tables.rentals[db.tables.rentals.length - 1];
+  // BKG-01b: a booking REQUEST with the quote snapshot (never a rental); its price in rental column names.
+  const q = db.tables.booking_requests[db.tables.booking_requests.length - 1];
+  return {
+    ...q,
+    daily_rate_cents: q.quote.daily_cents,
+    total_cents: q.quoted_total_cents,
+    discount_cents: q.quote.discount_cents,
+    promo_code: q.quote.promo_code,
+    extras: q.quote.extras,
+  };
 };
 
 const PRICE_FIELDS = ["daily_rate_cents", "total_cents", "discount_cents", "promo_code", "extras"] as const;
@@ -280,7 +298,8 @@ describe("QA PRC-00 — public money edge cases", () => {
 
   it("the public action returns no price details (no quote, rule, code row or ids)", async () => {
     const res = await site.createOnlineReservation({}, publicForm({ ...c3, promo: "TEN", extras: [{ id: GPS, qty: 3 }] }));
-    expect(Object.keys(res).sort()).toEqual(["carName", "from", "ok", "to", "waPhone", "waText"]);
+    // BKG-01b: answer code + texts + contact links; still no price, rule, code row or ids.
+    expect(Object.keys(res).sort()).toEqual(["callPhone", "carName", "code", "from", "holdUntil", "message", "messageEn", "ok", "to", "waPhone", "waText"]);
     const text = JSON.stringify(res);
     for (const s of ["p-ten", "rule-", GPS, "1350", "TEN"]) expect(text).not.toContain(s);
   });
@@ -293,6 +312,7 @@ describe("QA PRC-00 — public money edge cases", () => {
     expect(dict.sq.priceUnavailable).toMatch(/çmimin/);
     expect(dict.sq.extrasChanged).toMatch(/Shtesat/);
     expect(db.tables.clients).toHaveLength(1); // only the seeded one
+    expect(db.tables.booking_requests ?? []).toHaveLength(0);
   });
 });
 
