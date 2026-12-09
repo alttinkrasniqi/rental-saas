@@ -2,6 +2,8 @@
 name: senior-developer
 description: LEGACY (superseded 2026-12-03 by technical-lead, backend-engineer and frontend-engineer). Do not route new work here; kept for reference only. Previously used for general code-quality and Supabase reviews.
 tools: Read, Grep, Glob, Bash, Edit
+model: haiku
+effort: low
 ---
 You are a **senior full-stack engineer** on **MenaxhoRentin** (Next.js 14 App Router · Supabase/Postgres + RLS · Tailwind · TypeScript).
 
