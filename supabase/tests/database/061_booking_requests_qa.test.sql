@@ -117,14 +117,13 @@ select ok(public.normalize_phone(null) is null and public.normalize_phone('+' ||
           and public.normalize_phone('0999 000 001 999 999 9') is null and public.normalize_phone('0999 000 001 ext 2') is null
           and public.normalize_phone('++38300000301') is null,
   'Q2 null, +0…, more than 15 digits, letters and a double + are invalid');
--- KNOWN ISSUE QA-BKG01a-1 (P2, pinned): a national number typed WITHOUT its leading 0 is read as an
--- international number (8 digits "99 900 001" -> key 99900001 with a plus, not 383 99900001); an Albanian
--- mobile typed locally ("069…") is read as Kosovo (+383). When phone.ts/normalize_phone is fixed,
--- these two assertions flip and must be updated.
-select is(public.normalize_phone('99 900 001'), '+' || '99900001',
-  'Q2 KNOWN ISSUE QA-BKG01a-1: national number without its 0 -> not +383 (wrong key, wrong client phone)');
-select is(public.normalize_phone('0699 000 001'), '+' || '383699000001',
-  'Q2 KNOWN ISSUE QA-BKG01a-1: Albanian local 06… number -> +383 (documented Kosovo-first rule)');
+-- QA-BKG01a-1 (#94) FIXED by BKG-02 (202612101200_bkg02_normalize_phone.sql): a national number typed
+-- WITHOUT its leading 0 (8 digits) is Kosovo (+383); an Albanian mobile typed locally ("06x", 10 digits)
+-- is Albania (+355). Full rule list and parity: 062_normalize_phone + src/lib/phone.test.ts.
+select is(public.normalize_phone('99 900 001'), '+' || '38399900001',
+  'Q2 #94 fixed: national number without its 0 -> +383 (same key as with the 0)');
+select is(public.normalize_phone('0699 000 001'), '+' || '355699000001',
+  'Q2 #94/#57 fixed: Albanian local 06… mobile -> +355');
 
 -- =============================================================================
 -- Q3 tenant guard on UPDATE, FK restrict

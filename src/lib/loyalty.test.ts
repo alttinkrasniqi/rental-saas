@@ -128,13 +128,18 @@ describe("waNumber (wa.me target)", () => {
     expect(waNumber("+355 69 000 0000")).toBe("355690000000");
   });
 
-  it("00-prefixed international numbers get a wrong 383 prefix", () => {
-    // KNOWN ISSUE #57: "00383 ..." -> "383" + "0383..." = invalid WhatsApp number.
-    expect(waNumber("00383 49 000 000")).toBe("383038349000000");
+  it("00-prefixed international numbers keep their country (#57 fixed by BKG-02 phone.ts)", () => {
+    expect(waNumber("00383 49 000 000")).toBe("38349000000");
+    expect(waNumber("00355 69 000 0000")).toBe("355690000000");
   });
 
-  it("Albanian local numbers are sent to Kosovo's code", () => {
-    // KNOWN ISSUE #57: "069 ..." (Albania) -> "38369...". Matters for the Albania launch.
-    expect(waNumber("069 000 0000")).toBe("383690000000");
+  it("Albanian local 06… mobiles get +355, not Kosovo's code (#57 fixed)", () => {
+    expect(waNumber("069 000 0000")).toBe("355690000000");
+  });
+
+  it("free text around a number is still read (lenient); no digits -> null", () => {
+    expect(waNumber("tel. 049 000 000")).toBe("38349000000");
+    expect(waNumber("phone: +383 49 000 000")).toBe("38349000000");
+    expect(waNumber("call me")).toBeNull();
   });
 });
