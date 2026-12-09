@@ -22,7 +22,7 @@ database for the new way you approved on 2026-12-08:
 |---|---|
 | A separate list of **online requests** | A web request is its own thing, not a booking. It never changes the car's status and never shows up in revenue. Nothing is ever deleted: declined and expired requests stay in the history. |
 | A **short hold** per request | The car is held for the customer for 6 hours (you will be able to choose 2, 6, 12 or 24). A hold that would end at night (after 21:00 or before 09:00) lasts until 10:00 the next morning, and never past the pickup time. When it ends, the car is free again by itself, no background job needed. |
-| **Your safeguards against fake requests** | At most 2 holds per phone number, at most 3 cars held at the same time per business (you can set 1–10). Requests beyond that still arrive, but **without** a hold, so the car stays bookable. Pickup only from tomorrow up to 12 months ahead, at most 30 days. |
+| **Your safeguards against fake requests** | At most 2 holds per phone number, at most 3 holds at the same time per business, so at most 3 cars (you can set 1–10; two holds on the same car for different dates count as two). Requests beyond that still arrive, but **without** a hold, so the car stays bookable. Pickup only from tomorrow up to 12 months ahead, at most 30 days. |
 | A **list of blocked numbers** | Owner or manager can block a number: its new requests are refused and its holds end at once. Unblocking keeps the record. Both are written to the activity log (without the number). |
 | **Approve / decline / release hold**, checked inside the database | Approving re-checks in one step that the car is really free (other bookings, maintenance, other customers' holds) and creates the booking at the price the customer was shown. A second click by a colleague is refused, so only one confirmation email can go out. A discount code is counted only when you approve, not when the form is sent. A counter customer can always be booked over a hold; the web request is then declined automatically and recorded. |
 
@@ -32,7 +32,7 @@ comes with the next steps.
 ## Why it is safe
 
 - **Additive only:** two new lists (tables), two new settings on your business (with defaults
-  6 hours and 3 cars), and the checked functions. No existing rule, list or function is changed or
+  6 hours and 3 holds), and the checked functions. No existing rule, list or function is changed or
   removed. Our automatic tests confirm every existing guard rule is byte-for-byte the same.
 - **Nobody notices:** the app you run today does not use any of it.
 - **Protected from day one:** a visitor who is not logged in cannot read or write the new lists at
@@ -41,7 +41,7 @@ comes with the next steps.
 - **Safe to re-run:** running it twice does nothing the second time.
 - **All-or-nothing:** if anything fails, nothing is changed.
 - **Instant:** no waiting, no downtime.
-- **Tested** on a local test database: applied twice; 163 new automatic checks (dates, night rule
+- **Tested** on a local test database: applied twice; 163 new automatic checks plus 50 more written by QA (dates, night rule
   and both clock changes, holds, back-to-back bookings, phone and business limits, blocked numbers,
   approvals, declines, walk-ins, roles, one company never seeing another's requests) all passed;
   the existing 1,774 database checks still pass. The test run on GitHub (CI) is the final gate:

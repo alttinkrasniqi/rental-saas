@@ -16,7 +16,8 @@
 --   Objects added:
 --   1. businesses.request_hold_hours  int  default 6, CHECK in (2, 6, 12, 24)
 --      businesses.request_hold_cap    int  default 3, CHECK 1..10   (F1 addendum:
---      at most N cars held by web requests at the same time, per business)
+--      at most N live holds by web requests at the same time, per business —
+--      counted as holds, not distinct cars: stricter, QA 2026-12-09 Q7)
 --   2. table booking_requests  — one row per web request; a request is its own
 --      state (pending / approved / declined / expired / cancelled), never a
 --      rental, never changes the car's status (D3-5). "Expired" is CALCULATED:
