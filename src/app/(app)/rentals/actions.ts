@@ -207,6 +207,11 @@ export async function createRental(
   if (!addOns.ok) return { error: t(addOns.error === "extras_changed" ? EXTRAS_CHANGED_MSG : PRICE_LOAD_MSG) };
   const { promoRow, extras, extrasCents } = addOns;
   let { discountCents, promoCode } = addOns;
+  // Last form check BEFORE the code's use is taken below (QA VEH-00b D-1): a
+  // missing new-client name must not use up a discount code.
+  if (clientId === "__new__" && !String(formData.get("new_client_name") || "").trim()) {
+    return { error: "Enter the new client's name." };
+  }
   // VEH-00b (#20): take one use of the code NOW, in one database statement that
   // never goes above the code's limit (use_promo_code). If another booking took
   // the last use since the check above, this booking goes ahead without the

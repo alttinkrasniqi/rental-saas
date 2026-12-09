@@ -373,6 +373,14 @@ describe("createRental → use_promo_code (#20)", () => {
     expect(promo().used_count).toBe(0);
   });
 
+  it("QA D-1: a form error (new client without a name) does not use up the code", async () => {
+    const res = await rentals.createRental({}, createForm({ client_id: "__new__", new_client_name: "" }));
+    expect(res).toEqual({ error: "Enter the new client's name." });
+    expect(rpcOpts.calls).toEqual([]);
+    expect(promo().used_count).toBe(0);
+    expect(newRental()).toBeUndefined();
+  });
+
   it("no code: the function is not called", async () => {
     await expect(rentals.createRental({}, createForm({ promo_code: "" }))).rejects.toThrow(/toast=created/);
     expect(rpcOpts.calls).toEqual([]);
