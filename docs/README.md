@@ -1,8 +1,8 @@
 # MenaxhoRentin knowledge base
 
 This folder is the shared memory of the MenaxhoRentin product & engineering team (the founder plus
-the AI agents in `.claude/agents/`). `CLAUDE.md` at the repo root is the short entry point; this is
-the detail. **Every agent reads the documents relevant to its task before deciding anything.**
+Claude and its on-demand agents/skills in `.claude/`). `CLAUDE.md` at the repo root is the short entry point; this is
+the detail. **Read only the documents relevant to your task (routing table in `CLAUDE.md` §4), never all of them. Owners named below are roles the main session now covers via skills; old agent files are in `process/archive/agents/`.**
 
 ## Map
 
@@ -25,6 +25,7 @@ the detail. **Every agent reads the documents relevant to its task before decidi
 | Engineering | [engineering/engineering-standards.md](engineering/engineering-standards.md) | Technical Lead | writing code |
 | Engineering | [engineering/testing-strategy.md](engineering/testing-strategy.md) | QA Engineer | testing, CI |
 | Decisions | [decisions/README.md](decisions/README.md) (ADR + PDR index) | Tech Lead / PM | changing a past decision |
+| Process | [process/operating-model.md](process/operating-model.md) | Main session | how we work, delegation, models |
 | Process | [process/workflow.md](process/workflow.md) | Orchestrator | starting any task |
 | Process | [process/governance.md](process/governance.md) | Orchestrator | approvals, disagreements |
 | Quality | [quality/known-issues.md](quality/known-issues.md) | Technical Lead | touching an affected area |
