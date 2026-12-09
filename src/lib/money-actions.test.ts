@@ -26,9 +26,11 @@ const db = {
   casInterference: 0,
   audit: [] as any[],
   seq: 0,
+  // PAY-02: every insert as "<client>:<table>" (session = createClient, admin = service role).
+  inserts: [] as string[],
 };
 
-function query(table: string) {
+function query(table: string, client: "session" | "admin" = "session") {
   const filters: ((r: Row) => boolean)[] = [];
   let op: "select" | "update" | "delete" | "insert" = "select";
   let patch: any = null;
@@ -56,7 +58,7 @@ function query(table: string) {
     select: () => q,
     update: (p: any) => ((op = "update"), (patch = p), q),
     delete: () => ((op = "delete"), q),
-    insert: (p: any) => ((op = "insert"), (patch = p), q),
+    insert: (p: any) => (db.inserts.push(`${client}:${table}`), (op = "insert"), (patch = p), q),
     eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
     neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
     in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
@@ -95,7 +97,7 @@ vi.mock("@/lib/supabase/server", () => ({
     from: (t: string) => query(t),
   }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t, "admin") }) }));
 vi.mock("@/lib/audit", () => ({ logAudit: async (x: any) => void db.audit.push(x) }));
 vi.mock("@/lib/notify", () => ({ notifyBookingConfirmed: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -190,6 +192,7 @@ beforeEach(() => {
   db.casInterference = 0;
   db.audit = [];
   db.seq = 0;
+  db.inserts = [];
   seed();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -520,6 +523,51 @@ describe("createRental — upfront money needs payments.record", () => {
     await expect(rentals.createRental({}, form({ paid: "20" }))).rejects.toThrow(/toast=payment_failed/);
     const created = db.tables.rentals[db.tables.rentals.length - 1];
     expect(created.paid_cents).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PAY-02 (202612101300): payments/deposit_transactions.created_by is filled by the
+// DATABASE (default auth.uid()). That only works if every insert runs with the
+// signed-in user's session client, and the app never sends created_by itself
+// (so it can never name somebody else).
+describe("PAY-02 — money lines are written with the user's session (created_by = auth.uid())", () => {
+  const moneyInserts = () => db.inserts.filter((x) => /:(payments|deposit_transactions)$/.test(x));
+  const noCreatedBy = (rows: Row[]) => rows.every((r) => !("created_by" in r));
+
+  it.each(["owner", "manager", "staff"])("%s: recordPayment uses the session client and sends no created_by", async (role) => {
+    who.role = role;
+    await expect(rentals.recordPayment(fd({ rental_id: R, amount: "10" }))).rejects.toThrow("toast=payment");
+    expect(moneyInserts()).toEqual(["session:payments"]);
+    expect(pays()).toHaveLength(1);
+    expect(noCreatedBy(pays())).toBe(true);
+  });
+
+  it("recordRefund uses the session client and sends no created_by", async () => {
+    seed({ paid: 10000 });
+    await expect(rentals.recordRefund(fd({ rental_id: R, amount: "10" }))).rejects.toThrow("toast=refund");
+    expect(moneyInserts()).toEqual(["session:payments"]);
+    expect(noCreatedBy(pays())).toBe(true);
+  });
+
+  it("moveDeposit uses the session client and sends no created_by", async () => {
+    seed({ deposit: 20000 });
+    await expect(rentals.moveDeposit(fd({ rental_id: R, amount: "10", kind: "return" }))).rejects.toThrow("toast=deposit");
+    expect(moneyInserts()).toEqual(["session:deposit_transactions"]);
+    expect(deps()).toHaveLength(1);
+    expect(noCreatedBy(deps())).toBe(true);
+  });
+
+  it("createRental with an upfront payment uses the session client and sends no created_by", async () => {
+    seed({ status: "COMPLETED" });
+    await expect(
+      rentals.createRental(
+        {},
+        fd({ client_id: CLIENT, vehicle_id: CAR, pickup_date: "2027-01-10", return_date: "2027-01-12", daily_rate: "30", paid: "20" })
+      )
+    ).rejects.toThrow(/toast=created/);
+    expect(moneyInserts()).toEqual(["session:payments"]);
+    expect(noCreatedBy(db.tables.payments)).toBe(true);
   });
 });
 
