@@ -22,12 +22,12 @@ select is(
         'maintenance_blocks', 'payments', 'price_rules', 'promo_codes', 'rate_limits',
         'rental_conditions', 'rental_extras', 'rentals', 'reviews', 'role_permissions',
         'site_settings', 'traffic_fines', 'trusted_devices', 'vehicles'],
-  'coverage: the public tables/views are exactly the ones tested here (rate_limits: no policies, see 001; booking_requests and blocked_phones: 050)');
+  'coverage: the public tables/views are exactly the ones tested here (rate_limits: no policies, see 001; booking_requests and blocked_phones: 060)');
 
 -- booking_requests / blocked_phones (BKG-01a) are NOT in the matrix below on purpose: they have
 -- no write privilege for authenticated and none at all for anon (writes only through functions),
 -- so the matrix's "update/delete -> 0 rows" cells would read 42501. Their isolation and role
--- tests are in 050_booking_requests.test.sql (S8).
+-- tests are in 060_booking_requests.test.sql (S8).
 
 select is((select count(*) from public.businesses where slug in ('test-a', 'test-b')), 2::bigint,
   'seed present: businesses test-a and test-b');

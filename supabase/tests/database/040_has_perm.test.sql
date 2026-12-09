@@ -261,7 +261,7 @@ select is((select pg_get_indexdef(i.indexrelid) from pg_index i
 -- The blocking fingerprint F4 compares every policy with production's capture as
 -- well; this pins the same set inside the test run.
 -- BKG-01a (202612091300) adds two NEW tables with their own role-aware SELECT policies
--- (booking_requests, blocked_phones; tested in 050): they are left out here, so these pins
+-- (booking_requests, blocked_phones; tested in 060): they are left out here, so these pins
 -- still mean "no EXISTING policy changed".
 -- =============================================================================
 set local search_path = "$user", public, extensions;
