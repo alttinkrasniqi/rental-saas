@@ -104,7 +104,28 @@ grant or bucket). `202612081200` (SEC-01a) adds exactly 5 rows: F3 +1 (`business
 rows 54→55), F5 +2 and F6 +2 (`has_perm`, `role_default_perms`; rows 21→23 and 33→35); F1, F2, F4,
 F7 unchanged (local PGlite rebuild 2026-12-08, applied twice; CI run on the PR is the gate). Until
 the founder applies it and re-captures F3/F5/F6, db.yml's comparison on that PR shows these 5 rows
-and nothing else (TODO next to `EXPECTED_DIR` in db.yml).
+and nothing else (TODO next to `EXPECTED_DIR` in db.yml). `202612091200` (VEH-00b) adds exactly 6
+rows: F5 +3 and F6 +3 (`record_handover`, `record_return`, `use_promo_code`; rows 23→26 and 35→38);
+F1, F2, F3, F4, F7 unchanged (local PGlite rebuild 2026-12-09 against `expected/2026-12-09`, applied
+twice: exactly these 6 unexplained rows). Until the founder applies it and re-captures F5/F6, db.yml
+shows these 6 rows and nothing else.
+
+### Rental write functions (VEH-00b, not yet applied)
+- `public.record_handover(business, rental)`, `public.record_return(business, rental, km)`,
+  `public.use_promo_code(business, code)` — `security definer`, `search_path = ''`. Each first checks
+  `has_perm(<business argument>, 'rentals')` (constant arguments: once per call), then that the
+  rental/code belongs to that business (`id` AND `business_id` in every statement). Handover/return
+  only for an open rental (RESERVED/ACTIVE; else 55000). Return: open-ended total = max(1, UTC
+  calendar days) × day price + stored extras (same as `rentalDays`/`extrasSum`); the rental's own
+  car km only goes **up**. Promo: one `update … where used_count < max_uses` (no lost update, never
+  above the limit, #20); `false` = used up.
+- EXECUTE: `authenticated` only for handover/return; `use_promo_code` also `service_role` (public
+  booking site; recognised inside by `current_setting('role') = 'service_role'`, which PostgREST
+  sets from the verified key — a signed-in user cannot switch to that role). Revoked from PUBLIC/anon.
+- App: `src/lib/rental-functions.ts` (SQLSTATE → toast/message). **No fallback** to direct writes:
+  the app change merges only after the migration is applied (runbook 2026-12-09-VEH-00b-migration.md).
+- The code is counted **before** the booking is saved (claim first): if the save then fails, that one
+  use stays counted (the counter can be one too high, never too low; never more discounts than allowed).
 
 ### Permission rule in the database (SEC-01a)
 - `public.has_perm(business, perm)` mirrors `decide()` in `src/lib/authz.ts` cell for cell: tenant =
@@ -166,6 +187,7 @@ the file's header. Apply guide for the first batch:
 | `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | 2026-12-06 | founder (SQL editor) | founder reported apply and verification (9 rows) successful; F1 re-captured: rows=288, exactly the 9 new columns added ([runbook](runbooks/2026-12-06-DAT-01-2b-migration.md)) |
 | `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a) | 2026-12-09 | founder (SQL editor) | founder reported apply and verification (5 rows, all present, anon_exec false) successful; F3 rows=55, F5 rows=23, F6 rows=35 — exactly the 5 new objects added ([runbook](runbooks/2026-12-08-SEC-01a-migration.md)) |
+| `supabase/migrations/202612091200_veh00b_rental_functions.sql` (VEH-00b) | — **not yet applied** | founder (SQL editor), before the app PR merges | expected: verification 3 rows (all present, anon_exec false, service_exec false/false/true); F5 rows=26, F6 rows=38 ([runbook](runbooks/2026-12-09-VEH-00b-migration.md)) |
 
 ## Live-database verification checklist (for the founder, read-only)
 

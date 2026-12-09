@@ -67,6 +67,9 @@ env:
   # Production capture after SEC-01a (202612081200_sec01a_has_perm.sql) was applied by the founder
   # on 2026-12-09: F3, F5, F6 re-captured; F1, F2, F4, F7 copied unchanged from 2026-12-06.
   # Never hand-edit or allow-list our own objects.
+  # TODO(VEH-00b, 202612091200): until the founder applies it and re-captures F5/F6, the
+  # comparison shows exactly 6 "only in rebuilt" rows (F5 + F6: record_handover, record_return,
+  # use_promo_code) and nothing else. Then move EXPECTED_DIR to the new capture folder.
   EXPECTED_DIR: supabase/checks/expected/2026-12-09
   LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 

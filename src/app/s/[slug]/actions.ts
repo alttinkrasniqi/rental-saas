@@ -11,6 +11,7 @@ import { parseExtrasField } from "@/lib/extras";
 import { normalizePromoCode } from "@/lib/rental-price";
 import { quoteRental } from "@/lib/rental-price.server";
 import { maintenanceBlocksFor } from "@/lib/rental-guards.server";
+import { claimPromoUse } from "@/lib/rental-functions";
 
 export type BookingState = {
   ok?: boolean;
@@ -124,7 +125,30 @@ export async function createOnlineReservation(
       ? { error: "The extras have changed. Please reload the page.", errorKey: "extrasChanged" }
       : { error: "We couldn't work out the price. Please try again or contact us.", errorKey: "priceUnavailable" };
   }
-  const quote = priced.quote;
+  let quote = priced.quote;
+
+  // VEH-00b (#20): take one use of the code now, in one database statement that
+  // never goes above the code's limit (use_promo_code, allowed for the service
+  // key only inside this business). If the last use was taken since the quote,
+  // the request goes ahead at the price without the code — the same as for a
+  // code that was already used up. Counted on the request, not on approval
+  // (#87, moves with BKG-01a). If saving fails below, the use stays counted.
+  if (quote.promo_code && priced.promoRow) {
+    const use = await claimPromoUse(admin, biz.id, priced.promoRow.id);
+    if (use === "error") return { error: "Couldn't create the reservation. Please try again." };
+    if (use === "used_up") {
+      const plain = await quoteRental(admin, biz.id, {
+        vehicleId,
+        pickupDate: pickupDay,
+        days: rentalDays(pickup, ret),
+        promoCode: "",
+        extrasRaw: extrasField.raw,
+        today: new Date().toISOString().slice(0, 10),
+      });
+      if (!plain.ok) return { error: "We couldn't work out the price. Please try again or contact us.", errorKey: "priceUnavailable" };
+      quote = plain.quote;
+    }
+  }
 
   const { data: client, error: cErr } = await admin
     .from("clients")
@@ -164,16 +188,6 @@ export async function createOnlineReservation(
     if (isOverlapViolation(rErr)) return { error: JUST_BOOKED };
     console.error("[public booking] insert failed:", rErr.code);
     return { error: "Couldn't create the reservation. Please try again." };
-  }
-
-  // Count the code's redemption (best-effort, same as the back office;
-  // the race on the counter is known issue #20, fixed with 3.8).
-  if (quote.promo_code && priced.promoRow) {
-    await admin
-      .from("promo_codes")
-      .update({ used_count: (priced.promoRow.used_count ?? 0) + 1 })
-      .eq("id", priced.promoRow.id)
-      .eq("business_id", biz.id);
   }
 
   // VEH-00a (ADR-0005): an anonymous request no longer writes the car's status

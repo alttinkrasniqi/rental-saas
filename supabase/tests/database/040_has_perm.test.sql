@@ -89,8 +89,9 @@ select tests.cells('S2 custom role defaults (owner ignores them)', 'owner-a', 'a
 select tests.cells('S2 custom role defaults of A do not reach B', 'agent-b', 'b', tests.pdr_defaults('staff'));
 select tests.cells('S2 custom role defaults of A do not reach B', 'manager-b', 'b', tests.pdr_defaults('manager'));
 
--- S2b the seed's own rows (switch keys only, no section key): every section is off
--- for that role, exactly as src/lib/authz.ts decides today. 2 x 16 = 32
+-- S2b rows with switch keys only and no section key (the shape the test seed used
+-- before VEH-00b fixed QA D-1; no app version writes it): every section is off for
+-- that role, exactly as src/lib/authz.ts decides today. 2 x 16 = 32
 delete from public.role_permissions where business_id = tests.biz('a');
 insert into public.role_permissions (business_id, role, permissions) values
   (tests.biz('a'), 'staff',   '{"rentals.create": true, "payments.record": true}'),

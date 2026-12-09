@@ -46,10 +46,23 @@ begin
            (tests.id(l || ':m:agent'),   b, tests.uid('agent-' || l),      'staff',   tests.email('agent-' || l),   'Test Agent ' || up)
     on conflict (id) do nothing;
 
-    -- role_permissions: one row per role (contents = illustrative defaults; not what is tested)
+    -- role_permissions: one row per role, in the shape the Team screen saves
+    -- (src/app/(app)/settings/staff-actions.ts -> parseAccessForm/buildAccessMap):
+    -- all 8 section keys (incl. legacy `calendar`) + the six switches, with the
+    -- PDR-0008 built-in values, so seeded managers/agents behave like a normal
+    -- business under has_perm() (QA SEC-01a D-1). 040_has_perm S1 deletes these
+    -- rows to test the built-in defaults; S2/S2b test other shapes explicitly.
     insert into public.role_permissions (id, business_id, role, permissions)
-    values (tests.id(l || ':rp:manager'), b, 'manager', '{"rentals.create": true, "payments.record": true, "payments.refund": true}'::jsonb),
-           (tests.id(l || ':rp:staff'),   b, 'staff',   '{"rentals.create": true, "payments.record": true}'::jsonb)
+    values (tests.id(l || ':rp:manager'), b, 'manager',
+            '{"rentals": true, "calendar": true, "clients": true, "cars": true, "marketing": true,
+              "finance": true, "website": true, "settings": true,
+              "payments.record": true, "payments.refund": true, "pricing.override": true,
+              "rentals.void": true, "requests.decide": true, "finance.write": true}'::jsonb),
+           (tests.id(l || ':rp:staff'),   b, 'staff',
+            '{"rentals": true, "calendar": true, "clients": true, "cars": false, "marketing": false,
+              "finance": false, "website": false, "settings": false,
+              "payments.record": true, "payments.refund": false, "pricing.override": false,
+              "rentals.void": false, "requests.decide": true, "finance.write": false}'::jsonb)
     on conflict (id) do nothing;
 
     insert into public.vehicles (id, business_id, make, model, year, plate, daily_price_cents, status, mileage)

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize, type AuthzContext } from "@/lib/authorize";
 import { actionErrorMessage, authorizeOrRedirect, ownsOrRedirect, withToast } from "@/lib/action-errors";
 import { getT } from "@/lib/i18n/server";
+import { recordHandover, toastFor } from "@/lib/rental-functions";
 
 export type DocsResult = { ok?: boolean; error?: string };
 
@@ -18,6 +19,7 @@ const FAILED = "That didn't work and nothing was changed. Please try again.";
 // Finish the guided handover: mark the car as handed to the client. If the
 // booking was still a future reservation, it becomes active now, and the car
 // shows as rented. Redirects back to the rental with a success toast.
+// Only an open rental (reserved/active) can be handed over; otherwise "failed".
 export async function completeHandover(formData: FormData) {
   const rentalId = String(formData.get("rental_id") || "");
   const back = UUID_RE.test(rentalId) ? `/rentals/${rentalId}` : "/rentals";
@@ -25,22 +27,12 @@ export async function completeHandover(formData: FormData) {
   await ownsOrRedirect(ctx, "rentals", rentalId, back);
   const supabase = await createClient();
 
-  const { data: rental, error: readErr } = await supabase
-    .from("rentals")
-    .select("vehicle_id, status")
-    .eq("id", rentalId)
-    .eq("business_id", ctx.businessId)
-    .maybeSingle();
-  if (readErr || !rental) redirect(withToast(back, "failed"));
-
-  const nowIso = new Date().toISOString();
-  const patch: Record<string, unknown> = { handed_over_at: nowIso, updated_at: nowIso };
-  if (rental.status === "RESERVED") patch.status = "ACTIVE";
-  const upd = await supabase.from("rentals").update(patch).eq("id", rentalId).eq("business_id", ctx.businessId).select("id");
-  if (upd.error || !Array.isArray(upd.data) || upd.data.length !== 1) redirect(withToast(back, "failed"));
-
-  // VEH-00a (ADR-0005): no `vehicles.status` write — an open rental whose
-  // pickup has arrived already shows the car as Rented (src/lib/availability.ts).
+  // VEH-00b (#39): one permission-checked database function does the write
+  // (has_perm 'rentals' + the rental is this business's + it is still open).
+  // No `vehicles.status` write (VEH-00a, ADR-0005): an open rental whose pickup
+  // has arrived already shows the car as Rented (src/lib/availability.ts).
+  const outcome = await recordHandover(supabase, ctx.businessId, rentalId);
+  if (outcome !== "ok") redirect(withToast(back, toastFor(outcome)));
 
   revalidatePath(`/rentals/${rentalId}`);
   revalidatePath("/rentals");

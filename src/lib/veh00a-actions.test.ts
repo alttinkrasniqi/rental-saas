@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeRentalRpc, type FakeRpcOptions } from "./test-support/fake-rental-rpc";
 
 const BIZ = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -71,13 +72,26 @@ function query(table: string) {
   return q;
 }
 
+// VEH-00b: handover / return / discount-code counter go through supabase.rpc (fake: test-support/fake-rental-rpc.ts).
+// Writes the fake function makes to `vehicles` are recorded like direct writes.
+const rpcOpts: FakeRpcOptions = {
+  calls: [],
+  failWith: {},
+  onWrite: (table, patch) => {
+    if (table === "vehicles") db.vehicleWrites.push({ op: "update", patch });
+  },
+};
+function rentalRpc(fn: string, args: any) {
+  return fakeRentalRpc(() => db.tables, rpcOpts)(fn, args);
+}
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: UID } }, error: null }) },
     from: (t: string) => query(t),
+    rpc: (fn: string, args: any) => rentalRpc(fn, args),
   }),
 }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t) }) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: (t: string) => query(t), rpc: (fn: string, args: any) => rentalRpc(fn, args) }) }));
 vi.mock("@/lib/audit", () => ({ logAudit: async (x: any) => void db.audit.push(x) }));
 vi.mock("@/lib/notify", () => ({ notifyBookingConfirmed: async () => {}, notifyNewBooking: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
