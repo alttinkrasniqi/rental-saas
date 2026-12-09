@@ -20,13 +20,18 @@ import { extrasSum, type ExtraItem } from "@/lib/extras";
 import { getT } from "@/lib/i18n/server";
 import { getPageCaps } from "@/lib/page-caps";
 import { rentalHasMoney } from "@/lib/money-rules";
+import { telHref, waLink } from "@/lib/phone";
+import { walkInDeclineWaText } from "@/lib/booking-requests";
+import { dmyLocal } from "@/lib/request-ui";
+import { WalkInNotice, type WalkInCustomer } from "./walk-in-notice";
 
 function methodLabel(m: string | null) {
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? "—";
 }
 
-export default async function RentalDetailPage(props: { params: Promise<{ id: string }> }) {
+export default async function RentalDetailPage(props: { params: Promise<{ id: string }>; searchParams?: Promise<{ walkin?: string }> }) {
   const params = await props.params;
+  const sp = (await props.searchParams) ?? {};
   const t = await getT();
   const business = await getBusiness();
   // AC13 / D1–D2: what this person may do here, decided once on the server.
@@ -77,6 +82,31 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
     };
   };
 
+  // BKG-01b (mockup 3b): createRental redirects with &walkin=N when this office
+  // booking declined online request(s) whose hold overlapped. Find them (same
+  // car, declined as walk-in after this rental was created, overlapping dates;
+  // RLS + business scope) to offer the prefilled Albanian WhatsApp.
+  const walkInCount = /^\d{1,2}$/.test(sp.walkin ?? "") ? Number(sp.walkin) : 0;
+  let walkInCustomers: WalkInCustomer[] = [];
+  if (walkInCount > 0 && r.vehicle_id) {
+    let q = supabase
+      .from("booking_requests")
+      .select("id, customer_name, phone, pickup_at, return_at")
+      .eq("business_id", r.business_id)
+      .eq("vehicle_id", r.vehicle_id)
+      .eq("status", "declined")
+      .eq("decline_kind", "walk_in")
+      .gte("decided_at", r.created_at)
+      .gt("return_at", r.pickup_at);
+    if (!r.open_ended && r.return_at) q = q.lt("pickup_at", r.return_at);
+    const { data: wk } = await q.order("decided_at", { ascending: false }).limit(10);
+    const carName = r.vehicle ? `${r.vehicle.make} ${r.vehicle.model}` : "";
+    walkInCustomers = ((wk ?? []) as any[]).map((w) => {
+      const text = walkInDeclineWaText(carName, dmyLocal(w.pickup_at), dmyLocal(w.return_at));
+      return { id: w.id, name: w.customer_name ?? "—", text, waHref: waLink(w.phone, text), callHref: telHref(w.phone) };
+    });
+  }
+
   const days = rentalDays(r.pickup_at, r.return_at);
   const openEnded = !!r.open_ended;
   const effStatus = effectiveStatus(r);
@@ -120,6 +150,8 @@ export default async function RentalDetailPage(props: { params: Promise<{ id: st
           </div>
         </div>
       </div>
+
+      {walkInCount > 0 && <WalkInNotice count={walkInCount} customers={walkInCustomers} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Vehicle */}

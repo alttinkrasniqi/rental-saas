@@ -16,6 +16,7 @@ import {
   Tag,
   Sparkles,
   UserCog,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,8 @@ export function isGroup(e: NavEntry): e is NavGroup {
 const DASHBOARD: NavItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
 const CALENDAR: NavItem = { href: "/calendar", label: "Calendar", icon: CalendarDays };
 const RENTALS: NavItem = { href: "/rentals", label: "Rentals", icon: ClipboardList };
+// BKG-01b (mockup M1-03 2e): online requests get their own entry with a count badge.
+const REQUESTS: NavItem = { href: "/requests", label: "Requests", icon: Inbox };
 const CARS: NavItem = { href: "/cars", label: "Cars", icon: Car };
 const CLIENTS: NavItem = { href: "/clients", label: "Clients", icon: Users };
 const MARKETING_PRICING: NavItem = { href: "/marketing", label: "Pricing & promos", icon: Tag };
@@ -74,6 +77,7 @@ export const NAV_TREE: NavEntry[] = [
   DASHBOARD,
   CALENDAR,
   RENTALS,
+  REQUESTS,
   CARS,
   CLIENTS,
   MARKETING_GROUP,

@@ -42,15 +42,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const business = app.business;
   const locale = await getLocale();
 
-  // Pending online booking requests → badge on the Rentals nav item.
+  // Online requests waiting for a decision → count badge (BKG-01b). New
+  // requests (booking_requests still pending / expired — both can be approved)
+  // plus old unapproved online rentals (until PR 3.15). RLS + business_id
+  // scope; a read error simply shows no badge. Sidebar/drawer: on "Requests";
+  // phone bottom bar (no Requests slot): on "Rentals".
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("rentals")
-    .select("id", { count: "exact", head: true })
-    .eq("source", "online")
-    .eq("approved", false)
-    .neq("status", "CANCELLED");
-  const badges = { "/rentals": count ?? 0 };
+  const [{ count: newCount }, { count: oldCount }] = await Promise.all([
+    supabase
+      .from("booking_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", business.id)
+      .in("status", ["pending", "expired"]),
+    supabase
+      .from("rentals")
+      .select("id", { count: "exact", head: true })
+      .eq("business_id", business.id)
+      .eq("source", "online")
+      .eq("approved", false)
+      .neq("status", "CANCELLED"),
+  ]);
+  const waiting = (newCount ?? 0) + (oldCount ?? 0);
+  const badges = { "/requests": waiting };
+  const bottomBadges = { "/rentals": waiting };
 
   // PRD M1-01 AC13 / design D1: the nav shows exactly the sections the server
   // allows (same decision as authorize() and the proxy; the nav maps
@@ -68,7 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="md:pl-64">
         <div className="w-full px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</div>
       </main>
-      <BottomNav badges={badges} allowed={allowed} isOwner={isOwner} />
+      <BottomNav badges={bottomBadges}allowed={allowed} isOwner={isOwner} />
       <SupportWidget />
       <AppToaster />
       <GlobalSearch />
