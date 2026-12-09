@@ -53,8 +53,11 @@ refuse on its own:
 
 1. Log in to **supabase.com** and open the MenaxhoRentin project.
 2. Left menu → **SQL Editor** → **New query** (the "+" button).
-3. Open `F:\projects\rental-saas\rental-saas\supabase\migrations\202612081200_sec01a_has_perm.sql`
-   with Notepad, select everything (Ctrl+A), copy (Ctrl+C), paste into the empty query box (Ctrl+V).
+3. Open the file on GitHub:
+   https://github.com/alttinkrasniqi/rental-saas/blob/sec01a-has-perm/supabase/migrations/202612081200_sec01a_has_perm.sql
+   and click the **Copy raw file** button (two-squares icon, top right of the file). Paste into the
+   empty query box (Ctrl+V). (After the PR is merged, the same file is also in your project folder
+   under `supabase\migrations\`.)
 4. Click **Run** (or Ctrl+Enter).
 
 **Success looks like:** "Success. No rows returned".
