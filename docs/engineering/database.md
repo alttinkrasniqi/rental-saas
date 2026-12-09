@@ -13,7 +13,8 @@ checks (Q0–Q21, decision pack §5.6); items marked `[needs live DB check]` rem
 | `supabase/migrations/202612040000_baseline.sql` | Complete `public` schema (23 tables, constraints, indexes, RLS + 44 policies, `my_business_ids`, `rate_limit_hit`, view `client_stats`), btree_gist, 4 storage buckets + 5 storage policies — production **as it was before M1 step 1** | **Baseline.** Describes what is live; never applied to production (see below) |
 | `supabase/migrations/2026120412xx_*.sql` | M1 step 1 (no-overlap guard, `rate_limit_hit` lock, `clients.deleted`) | Applied to production 2026-12-05 (log below) |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | Nine nullable columns: `rentals.cancel_reason/cancelled_by/cancelled_at`; `expenses` and `traffic_fines` `.voided_at/voided_by/void_reason`. Verify: `supabase/checks/202612061200_financial_cancel_void_metadata.verify.sql` | Applied to production 2026-12-06 (log below) |
-| `supabase/checks/fingerprint.sql` + `expected/2026-12-06/F1–F7.csv` (F1 re-captured 2026-12-06; F2–F7 copied unchanged from 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
+| `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a, PR 3.7) | Functions `has_perm(p_business uuid, p_perm text)` (the permission rule of `src/lib/authz.ts` inside the database: stable, security definer, `search_path = ''`, execute for `authenticated`/`service_role` only) and `role_default_perms(p_role text)` (built-in PDR-0008 role defaults; parity-tested against `permissions.ts`); index `business_memberships_user_id_idx` (#67). No policy uses them yet. Verify: `supabase/checks/202612081200_sec01a_has_perm.verify.sql` · Tests: `supabase/tests/database/040_has_perm.test.sql`, `src/lib/sec01a-parity.test.ts` | Applied to production 2026-12-09 (log below) |
+| `supabase/checks/fingerprint.sql` + `expected/2026-12-09/F1–F7.csv` (F3, F5, F6 re-captured 2026-12-09 after SEC-01a; F1 from 2026-12-06; F2, F4, F7 unchanged since 2026-12-05) | Read-only catalog fingerprint and production's result | The yardstick CI compares against |
 | `supabase/checks/fingerprint-allowlist.json` | Reviewed list of Supabase-platform differences the comparison ignores (each with a reason) | Changes need TL + Backend review |
 | `supabase/schema.sql`, `supabase/*.sql` (root), un-timestamped `supabase/migrations/*.sql` (26 files) | Legacy SQL (fails on an empty DB, unordered, hidden dependencies) | **Superseded by the baseline — do not run.** Kept as history until the founder approves moving them to `supabase/archive/` (ADR-0001 §6). The Supabase CLI skips them (file names have no timestamp) `[assumption — confirmed by the first db.yml run]` |
 
@@ -99,7 +100,29 @@ database on top of everything else); (2) the founder applies the file and re-cap
 (3) the capture goes into `expected/<date>/` and `EXPECTED_DIR` moves to it, after which db.yml is
 green again. Example: `202612061200` adds exactly 9 F1 rows (3 columns × 3 tables, appended after
 each table's last column); no F2–F7 change is expected (no constraint, index, policy, function,
-grant or bucket).
+grant or bucket). `202612081200` (SEC-01a) adds exactly 5 rows: F3 +1 (`business_memberships_user_id_idx`,
+rows 54→55), F5 +2 and F6 +2 (`has_perm`, `role_default_perms`; rows 21→23 and 33→35); F1, F2, F4,
+F7 unchanged (local PGlite rebuild 2026-12-08, applied twice; CI run on the PR is the gate). Until
+the founder applies it and re-captures F3/F5/F6, db.yml's comparison on that PR shows these 5 rows
+and nothing else (TODO next to `EXPECTED_DIR` in db.yml).
+
+### Permission rule in the database (SEC-01a)
+- `public.has_perm(business, perm)` mirrors `decide()` in `src/lib/authz.ts` cell for cell: tenant =
+  every membership row of `auth.uid()` (two businesses → no), `owner_id` fallback only without a
+  membership; owner → every known item; `owner`/`manager` by role only (overrides never read);
+  sections: override → the business's `role_permissions` row (complete list, missing = off) →
+  built-in; switches: parent section first, then override → row (missing key falls through) →
+  built-in; malformed data → no; unknown permission (incl. `calendar`, `self`) → no.
+- Built-in defaults live in `public.role_default_perms()` (an immutable function, not a table: they
+  change only through a reviewed migration, nobody can edit them through the API, and there is no
+  table needing its own RLS). Per-business changes stay in `role_permissions`.
+- Changing the rule means changing **both** `authz.ts`/`permissions.ts` and a new migration; the
+  Vitest parity test and the pgTAP matrix fail otherwise.
+- **For SEC-01b (performance note):** `(select public.has_perm(<constant>, 'x'))` is evaluated once
+  per query (InitPlan). With a row column as argument, e.g. `(select has_perm(business_id, 'x'))`,
+  the sub-select is correlated and runs **once per row** (two small indexed look-ups each). 01b
+  should compare against the caller's single tenant instead (e.g. `business_id in (select
+  my_business_ids())` plus a business-free form of the check) and keep the explain test from plan §5.
 
 ### Drift: production had it, the repo did not → **kept** (now in the baseline)
 | Item | Decision |
@@ -142,6 +165,7 @@ the file's header. Apply guide for the first batch:
 | `supabase/migrations/202612041201_lock_rate_limit_hit.sql` (SEC-08) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612041202_add_clients_deleted.sql` (DAT-02) | 2026-12-05 | founder (SQL editor) | founder reported all three runs and checks successful |
 | `supabase/migrations/202612061200_financial_cancel_void_metadata.sql` (DAT-01 2b) | 2026-12-06 | founder (SQL editor) | founder reported apply and verification (9 rows) successful; F1 re-captured: rows=288, exactly the 9 new columns added ([runbook](runbooks/2026-12-06-DAT-01-2b-migration.md)) |
+| `supabase/migrations/202612081200_sec01a_has_perm.sql` (SEC-01a) | 2026-12-09 | founder (SQL editor) | founder reported apply and verification (5 rows, all present, anon_exec false) successful; F3 rows=55, F5 rows=23, F6 rows=35 — exactly the 5 new objects added ([runbook](runbooks/2026-12-08-SEC-01a-migration.md)) |
 
 ## Live-database verification checklist (for the founder, read-only)
 
