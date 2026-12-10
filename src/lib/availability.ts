@@ -24,15 +24,20 @@
 //
 // Days are Europe/Tirane local days until ADR-0007 (business time zone) ships.
 // The overlap rule for two bookings — pickup < otherReturn AND return >
-// otherPickup, back-to-back allowed — lives in the Supabase queries and the DB
-// constraint `rentals_no_overlap`; it is unchanged.
+// otherPickup, back-to-back allowed — lives in `overlappingOpenRentals` below
+// (BKG-03a: an open-ended rental blocks until its expected return, or until it is
+// returned), the booking-request SQL functions and the DB constraint
+// `rentals_no_overlap` (which cannot see open-ended rentals until BKG-03b).
 
 type R = {
+  id?: string | null;
   vehicle_id?: string | null;
   status?: string | null;
   pickup_at?: string | null;
   return_at?: string | null;
   open_ended?: boolean | null;
+  /** BKG-03a: optional, only used while open_ended. Missing/null = blocked until returned. */
+  expected_return_at?: string | null;
   handed_over_at?: string | null;
 };
 
@@ -97,6 +102,99 @@ export function blocksOverlapDays(blocks: MaintenanceBlock[], fromDay: string, t
 
 export function isOpenStatus(status: string | null | undefined): boolean {
   return status === "ACTIVE" || status === "RESERVED";
+}
+
+// ---------- Blocking window of one rental (BKG-03a, ADR-0005) ----------
+//
+// Same rule as the database functions booking_request_conflict /
+// decline_online_request (migration 202612101400):
+//   open-ended rental  -> blocks [pickup, expected_return_at), or [pickup, forever)
+//                         when no (valid) expected return is set
+//   any other rental   -> blocks [pickup, max(return, pickup))
+// Only OPEN rentals (ACTIVE / RESERVED) block; the caller filters by status.
+
+/** Public site / client-side stand-in for "no end": far beyond any date a customer can pick. */
+export const NO_END_ISO = "9999-12-31T00:00:00.000Z";
+
+function toMs(v: string | null | undefined): number | null {
+  if (!v) return null;
+  const n = new Date(v).getTime();
+  return Number.isNaN(n) ? null : n;
+}
+
+/**
+ * End of the window a rental blocks, in ms. `Infinity` = until it is returned.
+ * `null` = the rental has no usable dates (it blocks nothing).
+ */
+export function rentalBlockEndMs(r: R): number | null {
+  const pickup = toMs(r.pickup_at);
+  if (pickup === null) return null;
+  if (r.open_ended) {
+    const exp = toMs(r.expected_return_at);
+    // A missing or malformed expected return, or one not after pickup, means "until returned".
+    return exp !== null && exp > pickup ? exp : Infinity;
+  }
+  const ret = toMs(r.return_at);
+  return ret === null ? null : Math.max(ret, pickup);
+}
+
+/**
+ * The blocking window as ISO strings (public page, new-rental form). An open-ended
+ * rental without an end uses `noEndIso` (default NO_END_ISO). Callers that expand
+ * the window day by day (the public calendar) pass a bounded date instead.
+ */
+export function blockingWindow(r: R, noEndIso: string = NO_END_ISO): { pickup_at: string; return_at: string } | null {
+  const end = rentalBlockEndMs(r);
+  if (end === null || !r.pickup_at) return null;
+  return { pickup_at: r.pickup_at, return_at: end === Infinity ? noEndIso : new Date(end).toISOString() };
+}
+
+/**
+ * Open rentals of one car that overlap [from, to): `pickup < to AND end > from`
+ * (back-to-back allowed). `to = null` means "no end" (a new open-ended rental
+ * with no expected return). `excludeId` skips the rental being edited/extended.
+ */
+export function overlappingOpenRentals<T extends R>(
+  rentals: T[],
+  from: Date | string,
+  to: Date | string | null,
+  excludeId?: string | null,
+): T[] {
+  const fromMs = new Date(from).getTime();
+  const toMsV = to === null ? Infinity : new Date(to).getTime();
+  if (Number.isNaN(fromMs) || Number.isNaN(toMsV)) return [];
+  return rentals.filter((r) => {
+    if (!isOpenStatus(r.status)) return false;
+    if (excludeId && r.id === excludeId) return false;
+    const pickup = toMs(r.pickup_at);
+    const end = rentalBlockEndMs(r);
+    if (pickup === null || end === null) return false;
+    return pickup < toMsV && end > fromMs;
+  });
+}
+
+/**
+ * The moment a rental is due back, or null (open-ended without an expected return,
+ * or no usable date). Used for the overdue warning.
+ */
+export function dueAtMs(r: R): number | null {
+  if (r.open_ended) {
+    const exp = toMs(r.expected_return_at);
+    const pickup = toMs(r.pickup_at);
+    return exp !== null && (pickup === null || exp > pickup) ? exp : null;
+  }
+  return toMs(r.return_at);
+}
+
+/**
+ * Past its due moment. Fixed rentals: the return date; open-ended: the expected
+ * return, when one was entered (without one there is no due date, so nothing is
+ * overdue). The caller decides "still out" (effective status ACTIVE); this only
+ * compares dates. Never blocks anyone - it is a warning only.
+ */
+export function isPastDue(r: R, now: Date | number = new Date()): boolean {
+  const due = dueAtMs(r);
+  return due !== null && due < (typeof now === "number" ? now : now.getTime());
 }
 
 // Vehicle ids that are physically out right now: an open rental whose pickup

@@ -921,6 +921,17 @@ export const SQ: Record<string, string> = {
   "Flexible — no set return date (open-ended)": "Fleksibël — pa datë kthimi fikse (i hapur)",
   "The car stays out until you mark it returned. The total adds up automatically, one day at a time, from the pickup date.":
     "Makina qëndron jashtë derisa ta shënosh si të kthyer. Totali shtohet automatikisht, ditë pas dite, nga data e marrjes.",
+  // BKG-03a: open-ended rentals block their car (expected return is optional).
+  "Expected return (optional)": "Kthimi i pritur (opsional)",
+  "Expected return time": "Ora e kthimit të pritur",
+  "Without an expected return, this car is blocked for everyone — in the office and on the website — until it is returned.":
+    "Pa datë kthimi të pritur, kjo makinë mbetet e bllokuar për të gjithë — në zyrë dhe në faqe — derisa të kthehet.",
+  "Expected return {date} {time}": "Kthimi i pritur: {date} {time}",
+  "No expected return yet. This car is blocked until it is returned.":
+    "Ende pa datë kthimi të pritur. Kjo makinë mbetet e bllokuar derisa të kthehet.",
+  "Set expected return": "Vendos kthimin e pritur",
+  "Could not check if the car is free. Please try again.": "Nuk u kontrollua nëse makina është e lirë. Provo përsëri.",
+  "The expected return must be a date after the pickup.": "Kthimi i pritur duhet të jetë një datë pas marrjes.",
   "You have no cars yet.": "Ende s'ke makina.",
   "Add a car first": "Shto fillimisht një makinë",
   "Choose your dates above and the free cars will appear here.":

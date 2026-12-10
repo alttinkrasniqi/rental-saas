@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authorize, type AuthzContext } from "@/lib/authorize";
 import { actionErrorMessage } from "@/lib/action-errors";
 import { parseIsoDate } from "@/lib/money-rules";
+import { openRentalClashes } from "@/lib/rental-guards.server";
 import { getT } from "@/lib/i18n/server";
 
 export type BlockState = { error?: string };
@@ -47,17 +48,11 @@ export async function createMaintenanceBlock(formData: FormData): Promise<BlockS
   if (!start || !end) return { error: t("Enter a valid date.") };
   if (end < start) return { error: t("The end date must be on or after the start date.") };
 
-  // Don't block a car that is booked during the window.
-  const { data: ov, error: ovErr } = await supabase
-    .from("rentals")
-    .select("id")
-    .eq("vehicle_id", vehicleId)
-    .eq("business_id", ctx.businessId)
-    .in("status", ["ACTIVE", "RESERVED"])
-    .lt("pickup_at", `${end}T23:59:59`)
-    .gt("return_at", `${start}T00:00:00`);
-  if (ovErr) return { error: t(FAILED) };
-  if (ov && ov.length > 0) return { error: t("This car has a booking in those days. Free it first, or pick other days.") };
+  // Don't block a car that is booked during the window. BKG-03a: an open-ended
+  // rental counts (until its expected return, or until it is returned).
+  const ov = await openRentalClashes(supabase, ctx.businessId, vehicleId, `${start}T00:00:00`, `${end}T23:59:59`);
+  if (!ov.ok) return { error: t(FAILED) };
+  if (ov.clashes.length > 0) return { error: t("This car has a booking in those days. Free it first, or pick other days.") };
 
   const { error } = await supabase.from("maintenance_blocks").insert({
     business_id: ctx.businessId,

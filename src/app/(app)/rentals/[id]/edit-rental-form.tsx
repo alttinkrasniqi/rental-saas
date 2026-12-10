@@ -85,6 +85,9 @@ export function EditRentalForm({
   const [pickupDate, setPickupDate] = useState(p.date);
   const [returnDate, setReturnDate] = useState(rental.open_ended ? "" : r.date);
   const [openEnded, setOpenEnded] = useState(!!rental.open_ended);
+  // BKG-03a: optional expected return of an open-ended rental (until then the car is blocked).
+  const ex = rental.expected_return_at ? splitUTC(rental.expected_return_at) : null;
+  const [expectedDate, setExpectedDate] = useState(ex ? ex.date : "");
   // SEC-02 E2: the price follows the CALCULATED price (same function as the
   // server) until a user with `pricing.override` types another one.
   const [dailyRate, setDailyRate] = useState("");
@@ -181,6 +184,24 @@ export function EditRentalForm({
           </label>
           {!canOverride && !rental.open_ended && (
             <p className="-mt-2 text-xs text-muted-foreground">{t("Only someone allowed to change prices can make this rental open-ended.")}</p>
+          )}
+
+          {openEnded && (
+            <div className="space-y-3">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>{t("Expected return (optional)")}</Label>
+                  <Input type="date" name="expected_return_date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>{t("Expected return time")}</Label>
+                  <Input type="time" name="expected_return_time" defaultValue={ex ? ex.time : "18:00"} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("Without an expected return, this car is blocked for everyone — in the office and on the website — until it is returned.")}
+              </p>
+            </div>
           )}
 
           {!openEnded && (

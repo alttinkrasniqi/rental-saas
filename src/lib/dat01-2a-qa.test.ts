@@ -150,7 +150,8 @@ describe("QA DAT-01 2a — no leftovers of the removed actions", () => {
   it("availability reads (create/edit overlap, calendar, public site) only count open bookings", () => {
     const open = /\.in\(\s*"status",\s*\[\s*"ACTIVE",\s*"RESERVED"\s*\]\s*\)/;
     for (const f of [
-      "src/app/(app)/rentals/actions.ts",
+      // BKG-03a: the create/edit/extend overlap read moved to rental-guards.server.ts (openRentalClashes).
+      "src/lib/rental-guards.server.ts",
       "src/app/(app)/calendar/page.tsx",
       "src/app/s/[slug]/page.tsx",
       // BKG-01b: the public action no longer reads rentals — create_online_request

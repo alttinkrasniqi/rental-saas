@@ -24,7 +24,7 @@ import { extrasSum, parseExtrasField } from "@/lib/extras";
 import { decidePrice, editCalculatedPrice, normalizePromoCode, standardRentalPrice, totalForRate } from "@/lib/rental-price";
 import { loadRentalPricing, priceAddOns } from "@/lib/rental-price.server";
 import { recordReturn, toastFor, claimPromoUse } from "@/lib/rental-functions";
-import { bookingDay, logPriceDecision, maintenanceBlocksFor } from "@/lib/rental-guards.server";
+import { bookingDay, checkCarWindow, logPriceDecision, parseExpectedReturn, selectWithExpectedReturn, type WindowVerdict } from "@/lib/rental-guards.server";
 import type { RentalStatus } from "@/lib/types";
 import { liveHoldsOverlapping, type LiveHold } from "@/lib/booking-requests.server";
 import { holdWhen } from "@/lib/booking-requests";
@@ -63,28 +63,14 @@ function combine(dateStr: string, timeStr: string, fallbackTime: string): Date |
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-async function findOverlaps(
-  vehicleId: string,
-  pickupISO: string,
-  returnISO: string,
-  excludeId?: string
-) {
-  const supabase = await createClient();
-  let q = supabase
-    .from("rentals")
-    .select("id, pickup_at, return_at, client:clients(full_name)")
-    .eq("vehicle_id", vehicleId)
-    // Only OPEN rentals block a car. A returned (COMPLETED) or cancelled
-    // rental must never cause an "already booked" error — same rule the
-    // rest of the app uses (see src/lib/availability.ts).
-    .in("status", ["ACTIVE", "RESERVED"])
-    .lt("pickup_at", returnISO)
-    .gt("return_at", pickupISO);
-  if (excludeId) q = q.neq("id", excludeId);
-  const { data } = await q;
-  return (data ?? []) as any[];
+// BKG-03a: the verdict of checkCarWindow (overlap incl. open-ended rentals, then
+// maintenance) as the friendly, translated message. `extend` has its own overlap text.
+async function windowMessage(v: Exclude<WindowVerdict, { ok: true }>, extend = false): Promise<string> {
+  const t = await getT();
+  if (v.reason === "overlap") return extend ? t(EXTEND_OVERLAP_MSG) : t(OVERLAP_MSG, { who: v.who });
+  if (v.reason === "maintenance") return t(MAINTENANCE_MSG);
+  return t(AVAILABILITY_READ_MSG);
 }
-
 
 // SEC-02 E2 messages (i18n keys in src/lib/i18n/dict.ts).
 const PRICE_LOAD_MSG = "Could not calculate the price. Please try again.";
@@ -92,6 +78,9 @@ const PRICE_REASON_MSG = "Write a reason for the price change.";
 const PRICE_FORBIDDEN_MSG = "You're not allowed to change the price. Keep the price as it was, or ask the owner.";
 const EXTRAS_CHANGED_MSG = "The extras have changed. Reload the page and try again.";
 const MAINTENANCE_MSG = "This car is blocked for maintenance on those days. Pick different dates or another car.";
+// BKG-03a
+const AVAILABILITY_READ_MSG = "Could not check if the car is free. Please try again.";
+const EXPECTED_RETURN_MSG = "The expected return must be a date after the pickup.";
 const EXTEND_SHORTER_MSG = "The new return date must be after the current one. To shorten the rental, edit it.";
 
 
@@ -146,9 +135,14 @@ export async function createRental(
   if (!pickup) return { error: "Please choose a pickup date." };
 
   let ret: Date | null;
+  let expectedReturn: Date | null = null;
   if (openEnded) {
     // Placeholder return equal to pickup; the real end is set when returned.
     ret = pickup;
+    // BKG-03a: optional expected return; until then the car stays blocked.
+    const exp = parseExpectedReturn(formData.get("expected_return_date"), formData.get("expected_return_time"), pickup);
+    if (!exp.ok) return { error: (await getT())(EXPECTED_RETURN_MSG) };
+    expectedReturn = exp.value;
   } else {
     ret = combine(
       String(formData.get("return_date") || ""),
@@ -157,22 +151,27 @@ export async function createRental(
     );
     if (!ret) return { error: "Please choose a return date (or turn on the flexible option)." };
     if (ret <= pickup) return { error: "The return date must be after the pickup date." };
-
-    const overlaps = await findOverlaps(vehicleId, pickup.toISOString(), ret.toISOString());
-    if (overlaps.length > 0) {
-      const o = overlaps[0];
-      const who = o.client?.full_name ? ` (${o.client.full_name})` : "";
-      return { error: (await getT())(OVERLAP_MSG, { who }) };
-    }
   }
 
-  // VEH-00a (#41): maintenance compared on the local days typed in the form.
+  // BKG-03a (ADR-0005): the SAME two checks for fixed and open-ended rentals —
+  // another open rental on the car (an open-ended one blocks until its expected
+  // return, or until returned), then maintenance days (VEH-00a #41: local days
+  // typed in the form). An open-ended rental with no expected return needs the
+  // car free of other rentals from the pickup on, and of maintenance on the pickup day.
   const pickupDay = bookingDay(formData.get("pickup_date"), pickup);
-  const returnDay = openEnded ? pickupDay : bookingDay(formData.get("return_date"), ret);
-  const maint = await maintenanceBlocksFor(supabase, business.id, vehicleId, pickupDay, returnDay);
-  if (maint.blocked) {
-    return { error: (await getT())(MAINTENANCE_MSG) };
-  }
+  const windowEnd = openEnded ? expectedReturn : ret;
+  const windowEndDay = openEnded
+    ? expectedReturn
+      ? bookingDay(formData.get("expected_return_date"), expectedReturn)
+      : null
+    : bookingDay(formData.get("return_date"), ret);
+  const free = await checkCarWindow(supabase, business.id, vehicleId, {
+    pickup,
+    pickupDay,
+    end: windowEnd,
+    endDay: windowEndDay,
+  });
+  if (!free.ok) return { error: await windowMessage(free) };
 
   // BKG-01b (PDR-0007 §2, "soft for the office"): a LIVE hold of an online
   // request on these dates does not block the office, but the person is warned
@@ -182,7 +181,7 @@ export async function createRental(
   // behind. Fails closed on a read error (same as the maintenance check).
   let walkInHolds: LiveHold[] = [];
   try {
-    walkInHolds = await liveHoldsOverlapping(supabase, business.id, vehicleId, pickup.toISOString(), openEnded ? null : ret.toISOString());
+    walkInHolds = await liveHoldsOverlapping(supabase, business.id, vehicleId, pickup.toISOString(), openEnded ? (expectedReturn ? expectedReturn.toISOString() : null) : ret.toISOString());
   } catch {
     console.error("[rentals] online-hold check failed");
     return { error: (await getT())("Could not check online requests for this car. Please try again.") };
@@ -301,6 +300,8 @@ export async function createRental(
       open_ended: openEnded,
       pickup_at: pickup.toISOString(),
       return_at: ret.toISOString(),
+      // BKG-03a: only sent when set, so a missing column (migration not applied) never breaks a normal booking.
+      ...(expectedReturn ? { expected_return_at: expectedReturn.toISOString() } : {}),
       daily_rate_cents: dailyRateCents,
       total_cents: grandTotalCents,
       discount_cents: discountCents,
@@ -699,12 +700,11 @@ export async function extendRental(
   );
   if (!ret) return { error: t("Please choose a new return date.") };
 
-  const { data: rental } = await supabase
-    .from("rentals")
-    .select("pickup_at, return_at, open_ended, daily_rate_cents, total_cents, discount_cents, extras, vehicle_id")
-    .eq("id", rentalId)
-    .eq("business_id", ctx.businessId)
-    .maybeSingle();
+  const { data: rental, hasColumn } = await selectWithExpectedReturn(
+    (cols) =>
+      supabase.from("rentals").select(cols).eq("id", rentalId).eq("business_id", ctx.businessId).maybeSingle(),
+    "pickup_at, return_at, open_ended, daily_rate_cents, total_cents, discount_cents, extras, vehicle_id",
+  );
   if (!rental) return { error: t("Rental not found.") };
   const vehicleId = String((rental as any).vehicle_id || "");
   const wasOpenEnded = !!(rental as any).open_ended;
@@ -716,22 +716,17 @@ export async function extendRental(
   }
 
   if (vehicleId) {
-    const overlaps = await findOverlaps(vehicleId, rental.pickup_at, ret.toISOString(), rentalId);
-    if (overlaps.length > 0) {
-      return { error: t(EXTEND_OVERLAP_MSG) };
-    }
-
-    // VEH-00a (#41): Europe/Tirane local days (stored pickup, typed new return).
-    const maint = await maintenanceBlocksFor(
-      supabase,
-      ctx.businessId,
-      vehicleId,
-      bookingDay(null, rental.pickup_at),
-      bookingDay(formData.get("return_date"), ret),
-    );
-    if (maint.blocked) {
-      return { error: t(MAINTENANCE_MSG) };
-    }
+    // BKG-03a: other open rentals (incl. open-ended ones) then maintenance, for
+    // the rental's own car. VEH-00a (#41): Europe/Tirane local days (stored
+    // pickup, typed new return).
+    const free = await checkCarWindow(supabase, ctx.businessId, vehicleId, {
+      pickup,
+      pickupDay: bookingDay(null, rental.pickup_at),
+      end: ret,
+      endDay: bookingDay(formData.get("return_date"), ret),
+      excludeId: rentalId,
+    });
+    if (!free.ok) return { error: await windowMessage(free, true) };
   }
 
   const days = rentalDays(pickup, ret);
@@ -753,7 +748,14 @@ export async function extendRental(
 
   const { data: extended, error: extErr } = await supabase
     .from("rentals")
-    .update({ return_at: ret.toISOString(), total_cents: totalCents, open_ended: false, updated_at: new Date().toISOString() })
+    .update({
+      return_at: ret.toISOString(),
+      total_cents: totalCents,
+      open_ended: false,
+      // BKG-03a: it has a real return date now; the expected return is no longer used.
+      ...(hasColumn && (rental as any).expected_return_at ? { expected_return_at: null } : {}),
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", rentalId)
     .eq("business_id", ctx.businessId)
     .select("id");

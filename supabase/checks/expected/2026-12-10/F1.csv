@@ -1,0 +1,334 @@
+table_name,item_no,item,kind,data_type,not_null,default_value,identity_kind,generated_kind,details
+audit_log,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+audit_log,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+audit_log,2,business_id,column,uuid,false,-,-,-,-
+audit_log,3,user_id,column,uuid,false,-,-,-,-
+audit_log,4,action,column,text,true,-,-,-,-
+audit_log,5,entity,column,text,false,-,-,-,-
+audit_log,6,entity_id,column,text,false,-,-,-,-
+audit_log,7,metadata,column,jsonb,false,-,-,-,-
+audit_log,8,ip,column,text,false,-,-,-,-
+audit_log,9,created_at,column,timestamp with time zone,true,now(),-,-,-
+blocked_phones,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+blocked_phones,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+blocked_phones,2,business_id,column,uuid,true,-,-,-,-
+blocked_phones,3,phone_normalized,column,text,true,-,-,-,-
+blocked_phones,4,reason,column,text,false,-,-,-,-
+blocked_phones,5,blocked_by,column,uuid,false,-,-,-,-
+blocked_phones,6,blocked_at,column,timestamp with time zone,true,now(),-,-,-
+blocked_phones,7,unblocked_by,column,uuid,false,-,-,-,-
+blocked_phones,8,unblocked_at,column,timestamp with time zone,false,-,-,-,-
+booking_requests,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+booking_requests,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+booking_requests,2,business_id,column,uuid,true,-,-,-,-
+booking_requests,3,vehicle_id,column,uuid,true,-,-,-,-
+booking_requests,4,status,column,text,true,'pending'::text,-,-,-
+booking_requests,5,source,column,text,true,'public_site'::text,-,-,-
+booking_requests,6,customer_name,column,text,true,-,-,-,-
+booking_requests,7,phone,column,text,true,-,-,-,-
+booking_requests,8,phone_normalized,column,text,true,-,-,-,-
+booking_requests,9,email,column,text,false,-,-,-,-
+booking_requests,10,customer_note,column,text,false,-,-,-,-
+booking_requests,11,client_id,column,uuid,false,-,-,-,-
+booking_requests,12,pickup_at,column,timestamp with time zone,true,-,-,-,-
+booking_requests,13,return_at,column,timestamp with time zone,true,-,-,-,-
+booking_requests,14,quoted_total_cents,column,integer,true,-,-,-,-
+booking_requests,15,quote,column,jsonb,true,-,-,-,-
+booking_requests,16,hold_until,column,timestamp with time zone,false,-,-,-,-
+booking_requests,17,no_hold_reason,column,text,false,-,-,-,-
+booking_requests,18,hold_released_at,column,timestamp with time zone,false,-,-,-,-
+booking_requests,19,hold_released_by,column,uuid,false,-,-,-,-
+booking_requests,20,decided_at,column,timestamp with time zone,false,-,-,-,-
+booking_requests,21,decided_by,column,uuid,false,-,-,-,-
+booking_requests,22,decline_kind,column,text,false,-,-,-,-
+booking_requests,23,decline_reason,column,text,false,-,-,-,-
+booking_requests,24,rental_id,column,uuid,false,-,-,-,-
+booking_requests,25,approved_total_cents,column,integer,false,-,-,-,-
+booking_requests,26,price_override_reason,column,text,false,-,-,-,-
+booking_requests,27,client_ip_hash,column,text,false,-,-,-,-
+booking_requests,28,created_at,column,timestamp with time zone,true,now(),-,-,-
+booking_requests,29,updated_at,column,timestamp with time zone,true,now(),-,-,-
+business_memberships,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+business_memberships,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+business_memberships,2,business_id,column,uuid,true,-,-,-,-
+business_memberships,3,user_id,column,uuid,true,-,-,-,-
+business_memberships,4,role,column,text,true,'staff'::text,-,-,-
+business_memberships,5,email,column,text,false,-,-,-,-
+business_memberships,6,name,column,text,false,-,-,-,-
+business_memberships,7,created_at,column,timestamp with time zone,true,now(),-,-,-
+business_memberships,8,permissions,column,jsonb,false,-,-,-,-
+business_memberships,9,phone,column,text,false,-,-,-,-
+business_memberships,10,position,column,text,false,-,-,-,-
+business_memberships,11,avatar_url,column,text,false,-,-,-,-
+businesses,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+businesses,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+businesses,2,owner_id,column,uuid,true,-,-,-,-
+businesses,3,slug,column,text,false,-,-,-,-
+businesses,4,name,column,text,true,-,-,-,-
+businesses,5,phone,column,text,false,-,-,-,-
+businesses,6,email,column,text,false,-,-,-,-
+businesses,7,address,column,text,false,-,-,-,-
+businesses,8,currency,column,text,true,'EUR'::text,-,-,-
+businesses,9,timezone,column,text,true,'Europe/Tirane'::text,-,-,-
+businesses,10,created_at,column,timestamp with time zone,true,now(),-,-,-
+businesses,11,welcome_seen,column,boolean,true,false,-,-,-
+businesses,12,fiscal_number,column,text,false,-,-,-,-
+businesses,13,business_no,column,text,false,-,-,-,-
+businesses,14,vat_number,column,text,false,-,-,-,-
+businesses,15,bank_name,column,text,false,-,-,-,-
+businesses,16,bank_iban,column,text,false,-,-,-,-
+businesses,17,vat_rate,column,integer,true,0,-,-,-
+businesses,18,deposits_enabled,column,boolean,true,false,-,-,-
+businesses,19,monthly_revenue_target_cents,column,integer,true,0,-,-,-
+businesses,20,google_review_url,column,text,false,-,-,-,-
+businesses,21,loyalty_min_rentals,column,integer,true,3,-,-,-
+businesses,22,winback_days,column,integer,true,60,-,-,-
+businesses,23,loyalty_discount_pct,column,integer,true,10,-,-,-
+businesses,24,mk_pricing_on,column,boolean,true,false,-,-,-
+businesses,25,mk_discounts_on,column,boolean,true,false,-,-,-
+businesses,26,mk_loyalty_on,column,boolean,true,false,-,-,-
+businesses,27,request_hold_hours,column,integer,true,6,-,-,-
+businesses,28,request_hold_cap,column,integer,true,3,-,-,-
+clients,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+clients,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+clients,2,business_id,column,uuid,true,-,-,-,-
+clients,3,full_name,column,text,true,-,-,-,-
+clients,4,phone,column,text,false,-,-,-,-
+clients,5,email,column,text,false,-,-,-,-
+clients,6,address,column,text,false,-,-,-,-
+clients,7,country,column,text,false,-,-,-,-
+clients,8,id_number,column,text,false,-,-,-,-
+clients,9,license_number,column,text,false,-,-,-,-
+clients,10,notes,column,text,false,-,-,-,-
+clients,11,created_at,column,timestamp with time zone,true,now(),-,-,-
+clients,12,updated_at,column,timestamp with time zone,true,now(),-,-,-
+clients,13,documents,column,jsonb,true,'[]'::jsonb,-,-,-
+clients,14,deleted,column,boolean,true,false,-,-,-
+deposit_transactions,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+deposit_transactions,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+deposit_transactions,2,business_id,column,uuid,true,-,-,-,-
+deposit_transactions,3,rental_id,column,uuid,true,-,-,-,-
+deposit_transactions,4,kind,column,text,true,-,-,-,-
+deposit_transactions,5,amount_cents,column,integer,true,-,-,-,-
+deposit_transactions,6,reason,column,text,false,-,-,-,-
+deposit_transactions,7,created_at,column,timestamp with time zone,true,now(),-,-,-
+deposit_transactions,8,created_by,column,uuid,false,auth.uid(),-,-,-
+email_log,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+email_log,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+email_log,2,business_id,column,uuid,false,-,-,-,-
+email_log,3,user_id,column,uuid,false,-,-,-,-
+email_log,4,kind,column,text,true,-,-,-,-
+email_log,5,recipient,column,text,false,-,-,-,-
+email_log,6,subject,column,text,false,-,-,-,-
+email_log,7,status,column,text,true,-,-,-,-
+email_log,8,provider_id,column,text,false,-,-,-,-
+email_log,9,error,column,text,false,-,-,-,-
+email_log,10,attempts,column,integer,true,1,-,-,-
+email_log,11,created_at,column,timestamp with time zone,true,now(),-,-,-
+expenses,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+expenses,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+expenses,2,business_id,column,uuid,true,-,-,-,-
+expenses,3,vehicle_id,column,uuid,false,-,-,-,-
+expenses,4,category,column,text,true,'other'::text,-,-,-
+expenses,5,amount_cents,column,integer,true,0,-,-,-
+expenses,6,expense_date,column,date,true,-,-,-,-
+expenses,7,method,column,text,false,-,-,-,-
+expenses,8,vendor,column,text,false,-,-,-,-
+expenses,9,notes,column,text,false,-,-,-,-
+expenses,10,created_at,column,timestamp with time zone,true,now(),-,-,-
+expenses,11,voided_at,column,timestamp with time zone,false,-,-,-,-
+expenses,12,voided_by,column,uuid,false,-,-,-,-
+expenses,13,void_reason,column,text,false,-,-,-,-
+leads,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+leads,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+leads,2,business_id,column,uuid,true,-,-,-,-
+leads,3,name,column,text,true,-,-,-,-
+leads,4,phone,column,text,false,-,-,-,-
+leads,5,email,column,text,false,-,-,-,-
+leads,6,pickup_date,column,date,false,-,-,-,-
+leads,7,return_date,column,date,false,-,-,-,-
+leads,8,car_type,column,text,false,-,-,-,-
+leads,9,note,column,text,false,-,-,-,-
+leads,10,status,column,text,true,'new'::text,-,-,-
+leads,11,source,column,text,true,'public'::text,-,-,-
+leads,12,created_at,column,timestamp with time zone,true,now(),-,-,-
+login_locations,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+login_locations,1,user_id,column,uuid,true,-,-,-,-
+login_locations,2,country,column,text,true,-,-,-,-
+login_locations,3,first_seen,column,timestamp with time zone,true,now(),-,-,-
+login_locations,4,last_seen,column,timestamp with time zone,true,now(),-,-,-
+maintenance_blocks,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+maintenance_blocks,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+maintenance_blocks,2,vehicle_id,column,uuid,true,-,-,-,-
+maintenance_blocks,3,business_id,column,uuid,true,-,-,-,-
+maintenance_blocks,4,start_date,column,date,true,-,-,-,-
+maintenance_blocks,5,end_date,column,date,true,-,-,-,-
+maintenance_blocks,6,reason,column,text,false,-,-,-,-
+maintenance_blocks,7,created_at,column,timestamp with time zone,true,now(),-,-,-
+payments,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+payments,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+payments,2,business_id,column,uuid,true,-,-,-,-
+payments,3,rental_id,column,uuid,true,-,-,-,-
+payments,4,amount_cents,column,integer,true,-,-,-,-
+payments,5,method,column,text,false,-,-,-,-
+payments,6,paid_at,column,timestamp with time zone,true,now(),-,-,-
+payments,7,note,column,text,false,-,-,-,-
+payments,8,kind,column,text,true,'payment'::text,-,-,-
+payments,9,created_by,column,uuid,false,auth.uid(),-,-,-
+price_rules,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+price_rules,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+price_rules,2,business_id,column,uuid,true,-,-,-,-
+price_rules,3,vehicle_id,column,uuid,false,-,-,-,-
+price_rules,4,label,column,text,false,-,-,-,-
+price_rules,5,start_date,column,date,true,-,-,-,-
+price_rules,6,end_date,column,date,false,-,-,-,-
+price_rules,7,adjust_type,column,text,true,-,-,-,-
+price_rules,8,adjust_value,column,integer,true,-,-,-,-
+price_rules,9,created_at,column,timestamp with time zone,true,now(),-,-,-
+promo_codes,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+promo_codes,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+promo_codes,2,business_id,column,uuid,true,-,-,-,-
+promo_codes,3,code,column,text,true,-,-,-,-
+promo_codes,4,discount_type,column,text,true,-,-,-,-
+promo_codes,5,discount_value,column,integer,true,-,-,-,-
+promo_codes,6,min_total_cents,column,integer,false,-,-,-,-
+promo_codes,7,valid_from,column,date,false,-,-,-,-
+promo_codes,8,valid_to,column,date,false,-,-,-,-
+promo_codes,9,max_uses,column,integer,false,-,-,-,-
+promo_codes,10,used_count,column,integer,true,0,-,-,-
+promo_codes,11,active,column,boolean,true,true,-,-,-
+promo_codes,12,created_at,column,timestamp with time zone,true,now(),-,-,-
+rate_limits,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+rate_limits,1,key,column,text,true,-,-,-,-
+rate_limits,2,count,column,integer,true,0,-,-,-
+rate_limits,3,window_start,column,timestamp with time zone,true,now(),-,-,-
+rental_conditions,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+rental_conditions,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+rental_conditions,2,rental_id,column,uuid,true,-,-,-,-
+rental_conditions,3,business_id,column,uuid,true,-,-,-,-
+rental_conditions,4,phase,column,text,true,-,-,-,-
+rental_conditions,5,fuel,column,smallint,false,-,-,-,-
+rental_conditions,6,odometer,column,integer,false,-,-,-,-
+rental_conditions,7,notes,column,text,false,-,-,-,-
+rental_conditions,8,photos,column,jsonb,true,'[]'::jsonb,-,-,-
+rental_conditions,9,created_at,column,timestamp with time zone,true,now(),-,-,-
+rental_conditions,10,updated_at,column,timestamp with time zone,true,now(),-,-,-
+rental_extras,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+rental_extras,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+rental_extras,2,business_id,column,uuid,true,-,-,-,-
+rental_extras,3,name,column,text,true,-,-,-,-
+rental_extras,4,kind,column,text,true,'flat'::text,-,-,-
+rental_extras,5,unit_cents,column,integer,true,0,-,-,-
+rental_extras,6,active,column,boolean,true,true,-,-,-
+rental_extras,7,sort,column,integer,true,0,-,-,-
+rental_extras,8,created_at,column,timestamp with time zone,true,now(),-,-,-
+rentals,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+rentals,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+rentals,2,business_id,column,uuid,true,-,-,-,-
+rentals,3,vehicle_id,column,uuid,true,-,-,-,-
+rentals,4,client_id,column,uuid,true,-,-,-,-
+rentals,5,status,column,text,true,'ACTIVE'::text,-,-,-
+rentals,6,source,column,text,true,'manual'::text,-,-,-
+rentals,7,approved,column,boolean,true,true,-,-,-
+rentals,8,open_ended,column,boolean,true,false,-,-,-
+rentals,9,pickup_at,column,timestamp with time zone,true,-,-,-,-
+rentals,10,return_at,column,timestamp with time zone,true,-,-,-,-
+rentals,11,daily_rate_cents,column,integer,true,0,-,-,-
+rentals,12,total_cents,column,integer,true,0,-,-,-
+rentals,13,deposit_cents,column,integer,true,0,-,-,-
+rentals,14,paid_cents,column,integer,true,0,-,-,-
+rentals,15,payment_method,column,text,false,-,-,-,-
+rentals,16,returned_at,column,timestamp with time zone,false,-,-,-,-
+rentals,17,return_mileage,column,integer,false,-,-,-,-
+rentals,18,notes,column,text,false,-,-,-,-
+rentals,19,created_at,column,timestamp with time zone,true,now(),-,-,-
+rentals,20,updated_at,column,timestamp with time zone,true,now(),-,-,-
+rentals,21,invoice_no,column,integer,false,-,-,-,-
+rentals,22,invoice_issued_at,column,timestamp with time zone,false,-,-,-,-
+rentals,23,promo_code,column,text,false,-,-,-,-
+rentals,24,discount_cents,column,integer,true,0,-,-,-
+rentals,25,pickup_reminded_at,column,timestamp with time zone,false,-,-,-,-
+rentals,26,return_reminded_at,column,timestamp with time zone,false,-,-,-,-
+rentals,27,overdue_reminded_at,column,timestamp with time zone,false,-,-,-,-
+rentals,28,handed_over_at,column,timestamp with time zone,false,-,-,-,-
+rentals,29,extras,column,jsonb,true,'[]'::jsonb,-,-,-
+rentals,30,signature,column,text,false,-,-,-,-
+rentals,31,signed_at,column,timestamp with time zone,false,-,-,-,-
+rentals,32,signer_name,column,text,false,-,-,-,-
+rentals,33,cancel_reason,column,text,false,-,-,-,-
+rentals,34,cancelled_by,column,uuid,false,-,-,-,-
+rentals,35,cancelled_at,column,timestamp with time zone,false,-,-,-,-
+rentals,36,expected_return_at,column,timestamp with time zone,false,-,-,-,-
+reviews,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+reviews,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+reviews,2,business_id,column,uuid,true,-,-,-,-
+reviews,3,rating,column,integer,false,-,-,-,-
+reviews,4,comment,column,text,false,-,-,-,-
+reviews,5,name,column,text,false,-,-,-,-
+reviews,6,created_at,column,timestamp with time zone,true,now(),-,-,-
+role_permissions,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+role_permissions,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+role_permissions,2,business_id,column,uuid,true,-,-,-,-
+role_permissions,3,role,column,text,true,-,-,-,-
+role_permissions,4,permissions,column,jsonb,true,'{}'::jsonb,-,-,-
+role_permissions,5,updated_at,column,timestamp with time zone,true,now(),-,-,-
+site_settings,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+site_settings,1,business_id,column,uuid,true,-,-,-,-
+site_settings,2,data,column,jsonb,true,'{}'::jsonb,-,-,-
+site_settings,3,updated_at,column,timestamp with time zone,true,now(),-,-,-
+traffic_fines,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+traffic_fines,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+traffic_fines,2,business_id,column,uuid,true,-,-,-,-
+traffic_fines,3,vehicle_id,column,uuid,false,-,-,-,-
+traffic_fines,4,rental_id,column,uuid,false,-,-,-,-
+traffic_fines,5,client_id,column,uuid,false,-,-,-,-
+traffic_fines,6,fine_date,column,date,true,-,-,-,-
+traffic_fines,7,amount_cents,column,integer,true,0,-,-,-
+traffic_fines,8,reference,column,text,false,-,-,-,-
+traffic_fines,9,location,column,text,false,-,-,-,-
+traffic_fines,10,notes,column,text,false,-,-,-,-
+traffic_fines,11,status,column,text,true,'new'::text,-,-,-
+traffic_fines,12,created_at,column,timestamp with time zone,true,now(),-,-,-
+traffic_fines,13,voided_at,column,timestamp with time zone,false,-,-,-,-
+traffic_fines,14,voided_by,column,uuid,false,-,-,-,-
+traffic_fines,15,void_reason,column,text,false,-,-,-,-
+trusted_devices,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+trusted_devices,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+trusted_devices,2,user_id,column,uuid,true,-,-,-,-
+trusted_devices,3,token_hash,column,text,true,-,-,-,-
+trusted_devices,4,label,column,text,false,-,-,-,-
+trusted_devices,5,created_at,column,timestamp with time zone,true,now(),-,-,-
+trusted_devices,6,expires_at,column,timestamp with time zone,false,-,-,-,-
+vehicles,0,(table),table,-,-,-,-,-,rls_enabled=true; rls_forced=false; persistence=p; replica_identity=d; options=-
+vehicles,1,id,column,uuid,true,gen_random_uuid(),-,-,-
+vehicles,2,business_id,column,uuid,true,-,-,-,-
+vehicles,3,make,column,text,true,-,-,-,-
+vehicles,4,model,column,text,true,-,-,-,-
+vehicles,5,year,column,integer,false,-,-,-,-
+vehicles,6,plate,column,text,true,-,-,-,-
+vehicles,7,color,column,text,false,-,-,-,-
+vehicles,8,fuel_type,column,text,false,-,-,-,-
+vehicles,9,transmission,column,text,false,-,-,-,-
+vehicles,10,mileage,column,integer,false,-,-,-,-
+vehicles,11,seats,column,integer,false,-,-,-,-
+vehicles,12,doors,column,integer,false,-,-,-,-
+vehicles,13,daily_price_cents,column,integer,true,0,-,-,-
+vehicles,14,status,column,text,true,'AVAILABLE'::text,-,-,-
+vehicles,15,description,column,text,false,-,-,-,-
+vehicles,16,photos,column,jsonb,true,'[]'::jsonb,-,-,-
+vehicles,17,notes,column,text,false,-,-,-,-
+vehicles,18,archived,column,boolean,true,false,-,-,-
+vehicles,19,created_at,column,timestamp with time zone,true,now(),-,-,-
+vehicles,20,updated_at,column,timestamp with time zone,true,now(),-,-,-
+vehicles,21,cover_position,column,text,false,-,-,-,-
+vehicles,22,weekly_price_cents,column,integer,false,-,-,-,-
+vehicles,23,monthly_price_cents,column,integer,false,-,-,-,-
+vehicles,24,insurance_expiry,column,date,false,-,-,-,-
+vehicles,25,registration_expiry,column,date,false,-,-,-,-
+vehicles,26,inspection_expiry,column,date,false,-,-,-,-
+vehicles,27,service_due,column,date,false,-,-,-,-
+vehicles,28,documents,column,jsonb,true,'[]'::jsonb,-,-,-
+vehicles,29,vin,column,text,false,-,-,-,-
+vehicles,30,service_interval_km,column,integer,false,-,-,-,-
+vehicles,31,last_service_km,column,integer,false,-,-,-,-
+~END F1,0,-,-,-,-,-,-,-,rows=332
