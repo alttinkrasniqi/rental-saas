@@ -1,5 +1,11 @@
 # Development workflow
 
+> **Superseded in part (2026-12-10):** the main session now does most of the work itself and uses three
+> on-demand agents (`implementer`, `qa-engineer`, `technical-lead`) plus skills in `.claude/skills/`.
+> Where this file says "route to the PM / Designer / engineers", read: "use the `feature-brief`,
+> `design-check` and `tech-plan` skills yourself". The gates, sizing table and usage rules below still apply.
+> See [operating-model.md](operating-model.md). Old agent roles: `archive/agents/`.
+
 **Discovery → Product requirements → Design → Technical planning → Founder go-ahead (only when
 founder-level) → Implementation → Independent QA → Release go-ahead.** The main Claude Code
 session is the **orchestrator**: it routes work to the right agent, makes the specialists
@@ -69,20 +75,20 @@ What changed · how to test (data, steps) · migrations to apply · known limits
 
 ### QA report — see `docs/engineering/testing-strategy.md`.
 
-## Usage budget (founder instruction, 2026-12-09)
+## Usage budget (updated 2026-12-10)
 
-A single task used ~80% of the founder's 5-hour Claude limit. Cost comes from **agent tokens**
-(each agent re-reads docs and code), not from the automated test count — `npm test` runs 1,600+
+Cost comes from agent tokens (each agent re-reads docs and code), not from tests — `npm test` runs 1,600+
 tests in ~10 s for free. Rules:
 
 | Rule | Detail |
 |---|---|
-| Models | Main session (orchestrator) Opus; `technical-lead` Opus; `backend-engineer`, `frontend-engineer`, `qa-engineer`, PM, designer **Sonnet**; supporting agents Haiku (set in `.claude/agents/*.md`) |
-| Fewer agents | XS/S: the orchestrator does it directly, no agents. M: **one** implementer agent (backend + frontend together unless the change is large), then QA. Tech Lead/PM/Designer only when the plan or UI genuinely needs them. |
-| QA by risk tier | **XS/S**: no QA agent — CI (tests, guards, pgTAP, fingerprint) plus the orchestrator's diff read. **M**: one QA agent, *lean* brief (below). **L, or money/security/database changes that the founder applies**: full QA. |
-| Lean QA brief | Read only the diff, the acceptance criteria and the risks named in the brief — not the whole doc set. Run `npm test` and the guard scripts **once**. Add at most ~5 tests, only for the highest-risk gaps. No timezone sweeps, mutation runs or PGlite harness (CI runs pgTAP). Report ≤ 1 page: verdict, defects, what to check by eye. |
-| Short briefs and replies | Briefs name the files, the goal and "done". Agents reply in ≤ 15 lines; detail goes in the commit or report, not chat. |
-| No repeat checks | What CI checks (tests, guards, fingerprint, pgTAP) is not re-run by hand by several agents. |
+| Models | Main session does the thinking; `implementer` and `qa-engineer` **Sonnet**; `technical-lead` **Opus** only for critical decisions; Haiku (`model: haiku` override) for mechanical jobs |
+| Delegation | XS/S: main session alone. M: main session plans and builds; at most one `implementer` for an independent chunk. L: split into small PRs; specialists only for independent pieces. No Agent Teams |
+| QA by risk | XS/S: none — CI plus a diff read. M: one lean QA. L, or money/security/DB changes the founder applies: full QA |
+| Lean QA brief | Diff + acceptance criteria + named risks only; run `npm test` and guards once; <= ~5 added tests; report <= 1 page |
+| Short briefs and replies | Briefs name files, goal and "done"; agents reply in <= 15 lines |
+| No repeat checks | What CI checks is not re-run by hand |
+| Context | Read docs on demand (routing table in CLAUDE.md §4); start a fresh session when a PR merges or the chat gets heavy |
 
 ## Orchestrator rules
 
